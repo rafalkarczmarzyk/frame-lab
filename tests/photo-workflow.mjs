@@ -1,0 +1,99 @@
+import { expect } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+const fixture = (name) =>
+  fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+export const landscapeName = '20260520-IMG_3843.jpg';
+export const portraitName = '20261021-IMG_0469.jpg';
+export const landscape = fixture(landscapeName);
+export const portrait = fixture(portraitName);
+export const png = {
+  name: 'frame.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+};
+
+export const pickerLabel = 'Choose photos';
+export const preview = (page, name) =>
+  page.getByRole('img', { name: `Photo preview: ${name}`, exact: true });
+export const viewport = (page) =>
+  page.getByLabel('Photo viewport', { exact: true });
+export const frame = (page, name) =>
+  page.getByRole('button', { name: new RegExp(`^Photo \\d+: ${name}$`) });
+
+export async function choosePhotos(page, files) {
+  const [dialog] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Add photos', exact: true }).click(),
+  ]);
+  expect(dialog.isMultiple()).toBe(true);
+  await dialog.setFiles(files);
+}
+
+export async function checkPhotoWorkflow(page, resize) {
+  const exportAction = page.getByRole('button', {
+    name: 'Export · Coming soon',
+  });
+  await expect(exportAction).toBeDisabled();
+  await choosePhotos(page, landscape);
+  await expect(preview(page, landscapeName)).toBeVisible();
+  await expect(frame(page, landscapeName)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await choosePhotos(page, [portrait, fixture('20261021-IMG_9959.jpg')]);
+  await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
+    3,
+  );
+  await expect(preview(page, portraitName)).toBeVisible();
+  await choosePhotos(page, png);
+  await expect(preview(page, png.name)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
+    4,
+  );
+
+  await frame(page, landscapeName).click();
+  await expect(preview(page, landscapeName)).toBeVisible();
+  const canvas = viewport(page);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'fit');
+  await page.getByRole('button', { name: '100%', exact: true }).click();
+  await expect(canvas).toHaveAttribute('data-view-scale', '1');
+  const before = Number(await canvas.getAttribute('data-view-x'));
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('Photo viewport is hidden');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(
+    box.x + box.width / 2 + 95,
+    box.y + box.height / 2 + 40,
+  );
+  await page.mouse.up({ button: 'middle' });
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-view-x')))
+    .toBeGreaterThan(before);
+  const panned = await canvas.getAttribute('data-view-x');
+  await frame(page, portraitName).click();
+  await expect(canvas).toHaveAttribute('data-view-mode', 'fit');
+  await expect(preview(page, portraitName)).toBeVisible();
+  await frame(page, landscapeName).click();
+  await expect(canvas).toHaveAttribute('data-view-scale', '1');
+  await expect(canvas).toHaveAttribute('data-view-x', panned);
+
+  const zoom = page.getByRole('slider', { name: 'Toolbar zoom', exact: true });
+  await zoom.focus();
+  await zoom.press('ArrowRight');
+  await expect(canvas).toHaveAttribute('data-view-scale', '1.01');
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await expect(canvas).toHaveAttribute('data-view-mode', 'fit');
+  const fitScale = Number(await canvas.getAttribute('data-view-scale'));
+  await resize();
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-view-scale')))
+    .toBeLessThan(fitScale);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'fit');
+  await expect(exportAction).toBeDisabled();
+}

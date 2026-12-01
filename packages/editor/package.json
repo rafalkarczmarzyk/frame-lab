@@ -1,0 +1,11 @@
+{
+  "name": "@framelab/editor",
+  "private": true,
+  "version": "0.1.0-beta",
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@framelab/core": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

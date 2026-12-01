@@ -1,0 +1,13 @@
+{
+  "name": "@framelab/web",
+  "private": true,
+  "version": "0.1.0-beta",
+  "type": "module",
+  "scripts": {
+    "build": "vite build --config ../../vite.config.ts"
+  },
+  "dependencies": {
+    "@framelab/editor": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

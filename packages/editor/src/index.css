@@ -1,0 +1,1392 @@
+@import 'tailwindcss';
+@source './';
+@import './caption-fonts.css';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/montserrat/wght-italic.css';
+
+@theme static {
+  --font-sans: 'Montserrat Variable', sans-serif;
+  --font-display: 'Montserrat Variable', sans-serif;
+  --color-charcoal: #383f51;
+  --color-charcoal-dark: #292e3b;
+  --color-charcoal-light: #454e64;
+  --color-porcelain: #fdfffc;
+  --color-slate: #9cafb7;
+  /* Caption presets, independent of UI roles. */
+  --color-caption-charcoal: #292b30;
+  --color-caption-graphite: #45474c;
+  --color-caption-warm-gray: #756c62;
+  --color-caption-champagne: #e7d8b8;
+  --color-caption-muted-gold: #c6aa70;
+  --color-caption-steel-blue: #718c9e;
+  --color-caption-white: #ffffff;
+  --color-caption-dark-gray: #555555;
+  --color-caption-silver: #dedede;
+  --color-caption-gray: #a3a3a3;
+  --color-caption-black: #000000;
+  --color-caption-ivory: #f3ecdf;
+  --color-caption-sand: #d9c9b2;
+  --color-caption-blush: #e4c6c3;
+  --color-caption-sage: #c4d2bf;
+  --color-caption-mist: #c3d4df;
+  --color-caption-lavender: #d2c9df;
+  --color-film-base: #d18b4c;
+  --color-emulsion: #653c29;
+  --color-emerald: #14cc60;
+  /* Supplied film-roll artwork, independent of interface surfaces. */
+  --color-film-shell: #191c20;
+  --color-film-shell-mid: #282c31;
+  --color-film-shell-highlight: #4b5056;
+  --color-film-stock: #211f1d;
+  --color-film-label-start: #f0b318;
+  --color-film-label-light: #fdd20d;
+  --color-film-label-mid: #da8817;
+  --color-film-label-end: #c26b2b;
+  --color-film-emerald-start: #359465;
+  --color-film-emerald-light: #8dcca3;
+  --color-film-emerald-mid: #4f9f72;
+  --color-film-emerald-end: #286443;
+  --color-film-ivory-start: #d2c7ad;
+  --color-film-ivory-light: #f3ecda;
+  --color-film-ivory-mid: #d9cdb5;
+  --color-film-ivory-end: #aa987b;
+  --color-film-coral-start: #b87661;
+  --color-film-coral-light: #e7b29a;
+  --color-film-coral-mid: #c88870;
+  --color-film-coral-end: #965e4c;
+  --color-film-ink: #172019;
+  --color-film-light-core: #fff3cf;
+  --color-film-photo-base: #000000;
+  /* Section accents; primary remains independent. */
+  --color-violet: #731dd8;
+  --color-turquoise: #00bfb3;
+  --color-yellow: #ffd400;
+  --color-red: #ff8585;
+  --color-crimson: #ef233c;
+  --color-rose-brown: #8b635c;
+}
+
+/* Base palette above is also used by photo captions. UI roles below are independent. */
+:root {
+  --control-height: 36px;
+  --button-icon-size: 14px;
+  --button-icon-only-size: 18px;
+  --button-icon-only-size-inset: 16px;
+  --button-icon-size-inset: 12px;
+  --control-group-padding: 4px;
+  --control-height-inline-button: 28px;
+  --control-square-size: 36px;
+  --film-tabletop-base: color-mix(
+    in srgb,
+    var(--sidebar-base) 85%,
+    var(--color-porcelain)
+  );
+  --film-tabletop-soft: color-mix(
+    in srgb,
+    var(--sidebar-base) 94%,
+    var(--color-porcelain)
+  );
+  --film-tabletop-deep: color-mix(
+    in srgb,
+    var(--sidebar-base) 65%,
+    var(--workspace-base)
+  );
+  --film-tabletop-grain: color-mix(
+    in srgb,
+    var(--color-porcelain) 3%,
+    transparent
+  );
+  --film-tabletop-texture:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px 1px,
+      var(--film-tabletop-grain) 1px 2px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px 2px,
+      var(--film-tabletop-grain) 2px 3px
+    );
+  --film-overflow-shade: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--color-film-photo-base) 55%, transparent)
+  );
+  --switch-thumb-background: linear-gradient(
+    160deg,
+    var(--color-porcelain),
+    color-mix(in srgb, var(--color-porcelain) 75%, var(--color-slate))
+  );
+  --switch-track-background: var(--tone-surface);
+  --switch-edge: var(--color-porcelain);
+  --switch-shadow: var(--color-charcoal-dark);
+  color-scheme: dark;
+  --radius: 0.5rem;
+  --tone-surface: color-mix(
+    in srgb,
+    var(--color-porcelain) 6%,
+    var(--color-charcoal)
+  );
+  --tone-hover: color-mix(
+    in srgb,
+    var(--color-porcelain) 10%,
+    var(--color-charcoal)
+  );
+  --tone-selected: color-mix(
+    in srgb,
+    var(--color-porcelain) 18%,
+    var(--color-charcoal)
+  );
+  --tone-accent-hover: color-mix(
+    in srgb,
+    var(--accent-color) 75%,
+    var(--color-porcelain)
+  );
+  --tone-text-secondary: color-mix(
+    in srgb,
+    var(--color-porcelain) 70%,
+    transparent
+  );
+  --tone-text-muted: color-mix(
+    in srgb,
+    var(--color-porcelain) 50%,
+    transparent
+  );
+  --tone-edge: color-mix(in srgb, var(--color-porcelain) 16%, transparent);
+  --tone-overlay: color-mix(in srgb, var(--color-porcelain) 5%, transparent);
+  --tone-shadow: color-mix(in srgb, var(--color-charcoal) 40%, transparent);
+  --tone-focus: color-mix(
+    in srgb,
+    var(--accent-color) 65%,
+    var(--color-porcelain)
+  );
+  --tone-focus-wash: color-mix(in srgb, var(--accent-color) 16%, transparent);
+  --tone-thumb-glass: color-mix(
+    in srgb,
+    var(--color-porcelain) 35%,
+    transparent
+  );
+
+  /* Usage roles: these are the public color tokens for Tailwind. */
+  --app-base: var(--color-charcoal);
+  --header-base: var(--app-base);
+  --sidebar-base: var(--app-base);
+  --workspace-base: var(--color-charcoal-dark);
+  --section-photo: var(--color-turquoise);
+  --section-caption: var(--color-rose-brown);
+  --section-typography: var(--color-violet);
+  --section-sizing: var(--color-yellow);
+  --section-position: var(--color-crimson);
+  --section-export: var(--accent-color);
+  --section-icon: var(--color-porcelain);
+  --section-icon-dark: var(--color-charcoal-dark);
+  --container-settings-base: color-mix(
+    in srgb,
+    var(--color-charcoal-light) 90%,
+    var(--color-porcelain)
+  );
+  --container-settings-border: var(--tone-edge);
+  --layer-preview-base: var(--color-charcoal);
+  --layer-preview-border: var(--tone-edge);
+  --selected-element-base: color-mix(
+    in srgb,
+    var(--container-settings-base) 88%,
+    var(--color-porcelain)
+  );
+  --accordion-base: var(--color-charcoal-light);
+  --accordion-header-hover: var(--tone-overlay);
+  --accordion-label: var(--content-primary);
+  --accordion-icon: var(--content-secondary);
+  --accordion-icon-base: var(--tone-overlay);
+  --content-primary: var(--color-porcelain);
+  --content-secondary: var(--tone-text-secondary);
+  --content-muted: var(--tone-text-muted);
+  --icon-muted: var(--tone-text-muted);
+  --label: var(--content-secondary);
+  --border-subtle: var(--tone-edge);
+  --focus-ring: var(--tone-focus);
+  --input-base: var(--tone-surface);
+  --input-hover: var(--tone-hover);
+  --input-text: var(--content-primary);
+  --input-placeholder: var(--content-muted);
+  --input-border: transparent;
+  --input-focus-ring: var(--focus-ring);
+  --input-unit: var(--content-secondary);
+  --input-invalid-border: var(--content-primary);
+  --button-violet-base: var(--color-violet);
+  --button-violet-hover: color-mix(
+    in srgb,
+    var(--button-violet-base) 85%,
+    var(--color-porcelain)
+  );
+  --button-turquoise-base: var(--color-turquoise);
+  --button-turquoise-hover: color-mix(
+    in srgb,
+    var(--button-turquoise-base) 85%,
+    var(--color-porcelain)
+  );
+  --button-yellow-base: var(--color-yellow);
+  --button-yellow-hover: color-mix(
+    in srgb,
+    var(--button-yellow-base) 85%,
+    var(--color-porcelain)
+  );
+  --button-crimson-base: var(--color-crimson);
+  --button-crimson-hover: color-mix(
+    in srgb,
+    var(--button-crimson-base) 85%,
+    var(--color-porcelain)
+  );
+  --button-rose-brown-base: var(--color-rose-brown);
+  --button-rose-brown-hover: color-mix(
+    in srgb,
+    var(--button-rose-brown-base) 85%,
+    var(--color-porcelain)
+  );
+  --button-primary-base: var(--accent-color);
+  --button-primary-hover: var(--tone-accent-hover);
+  --button-primary-text: var(--color-charcoal-dark);
+  --button-secondary-base: var(--tone-surface);
+  --button-secondary-hover: var(--tone-hover);
+  --button-secondary-text: var(--content-primary);
+  --button-border: var(--border-subtle);
+  --button-quiet-hover: var(--tone-hover);
+  --segment-base: var(--tone-surface);
+  --segment-hover: var(--tone-hover);
+  --segment-selected: var(--tone-hover);
+  --segment-selected-hover: var(--tone-selected);
+  --segment-text: var(--content-secondary);
+  --segment-selected-text: var(--content-primary);
+  --slider-track: var(--tone-edge);
+  --slider-fill: var(--accent-color);
+  --slider-fill-highlight: var(--tone-accent-hover);
+  --slider-thumb: var(--color-porcelain);
+  --slider-thumb-drag: var(--tone-thumb-glass);
+  --slider-thumb-border: var(--border-subtle);
+  --slider-scale: var(--content-secondary);
+  --slider-tick: var(--content-muted);
+  --panel-base: var(--sidebar-base);
+  --panel-header-base: var(--accordion-base);
+  --panel-border: var(--border-subtle);
+  --panel-text: var(--content-primary);
+  --menu-base: var(--sidebar-base);
+  --menu-item-hover: var(--tone-hover);
+  --menu-item-selected: var(--tone-hover);
+  --menu-text: var(--content-primary);
+  --accent-color: var(--color-emerald);
+  --notice-warning: var(--color-yellow);
+  --notice-error: var(--color-red);
+  --token-warning-border: color-mix(
+    in srgb,
+    var(--notice-warning) 65%,
+    transparent
+  );
+  --token-warning-base: color-mix(
+    in srgb,
+    var(--notice-warning) 12%,
+    var(--panel-base)
+  );
+  --token-error-border: color-mix(
+    in srgb,
+    var(--notice-error) 65%,
+    transparent
+  );
+  --token-error-base: color-mix(
+    in srgb,
+    var(--notice-error) 12%,
+    var(--panel-base)
+  );
+  --drop-base: var(--color-charcoal-dark);
+  --drop-glass: color-mix(in srgb, var(--color-caption-black) 40%, transparent);
+  --drop-text: var(--color-porcelain);
+  --drop-secondary: color-mix(in srgb, var(--drop-text) 85%, transparent);
+  --drop-border: color-mix(in srgb, var(--drop-text) 45%, transparent);
+  --drop-blur: 8px;
+  --preview-placeholder: var(--tone-surface);
+
+  /* Materials and effects share recipes rather than inventing per-component colors. */
+  --panel-glass: color-mix(in srgb, var(--panel-base) 98%, transparent);
+  --menu-glass: var(--panel-glass);
+  --glass-popover: color-mix(in srgb, var(--panel-base) 42%, transparent);
+  /* Storybook layer-background proposal: raised glass material. */
+  --background-concept-glass-highlight: color-mix(
+    in srgb,
+    var(--color-porcelain) 55%,
+    transparent
+  );
+  --background-concept-glass-soft-light: color-mix(
+    in srgb,
+    var(--color-porcelain) 18%,
+    transparent
+  );
+  --background-concept-glass-shade: color-mix(
+    in srgb,
+    var(--color-caption-black) 40%,
+    transparent
+  );
+  --background-concept-glass-reflection: linear-gradient(
+    135deg,
+    var(--background-concept-glass-soft-light),
+    transparent 45%,
+    var(--tone-shadow)
+  );
+  --background-concept-glass-bevel:
+    inset 0 1px 0 var(--background-concept-glass-highlight),
+    inset 1px 0 0 var(--background-concept-glass-soft-light),
+    inset 0 -1px 0 var(--background-concept-glass-shade),
+    inset 0 0 0 1px var(--tone-edge),
+    inset 0 2px 8px var(--background-concept-glass-soft-light);
+  --background-concept-glass-shadow:
+    0 8px 24px var(--background-concept-glass-shade),
+    0 2px 5px var(--tone-shadow);
+  --tooltip-glass: color-mix(in srgb, var(--panel-base) 22%, transparent);
+  --surface-reflection: linear-gradient(
+    to bottom,
+    var(--tone-edge),
+    transparent
+  );
+  --shadow-inset: inset 0 1px 2px var(--tone-shadow);
+  --shadow-raised: inset 0 1px 0 var(--tone-edge), 0 2px 5px var(--tone-shadow);
+  --button-reflection: var(--surface-reflection);
+  --segment-reflection: var(--surface-reflection);
+  --input-shadow: var(--shadow-inset), inset 0 -1px 0 var(--tone-edge);
+  --input-focus-shadow: 0 0 0 3px var(--tone-focus-wash);
+  --button-shadow: var(--shadow-raised);
+  --button-pressed-shadow: var(--shadow-inset);
+  --segment-shadow: var(--shadow-raised);
+  --slider-track-shadow: var(--shadow-inset);
+  --slider-thumb-shadow: var(--shadow-raised);
+  --panel-shadow:
+    inset 0 1px 0 var(--tone-edge), 0 12px 32px var(--tone-shadow);
+  --menu-shadow: var(--panel-shadow);
+  --control-disabled-opacity: 0.4;
+  --material-blur: 24px;
+}
+
+@theme inline {
+  --color-section-photo: var(--section-photo);
+  --color-section-caption: var(--section-caption);
+  --color-section-typography: var(--section-typography);
+  --color-section-sizing: var(--section-sizing);
+  --color-section-position: var(--section-position);
+  --color-section-export: var(--section-export);
+  --color-section-icon: var(--section-icon);
+  --color-section-icon-dark: var(--section-icon-dark);
+
+  --color-app-base: var(--app-base);
+  --color-header-base: var(--header-base);
+  --color-sidebar-base: var(--sidebar-base);
+  --color-workspace-base: var(--workspace-base);
+  --color-container-settings-base: var(--container-settings-base);
+  --color-container-settings-border: var(--container-settings-border);
+  --color-layer-preview-base: var(--layer-preview-base);
+  --color-layer-preview-border: var(--layer-preview-border);
+  --color-selected-element-base: var(--selected-element-base);
+  --color-accordion-base: var(--accordion-base);
+  --color-accordion-header-hover: var(--accordion-header-hover);
+  --color-accordion-label: var(--accordion-label);
+  --color-accordion-icon: var(--accordion-icon);
+  --color-accordion-icon-base: var(--accordion-icon-base);
+  --color-content-primary: var(--content-primary);
+  --color-content-secondary: var(--content-secondary);
+  --color-content-muted: var(--content-muted);
+  --color-icon-muted: var(--icon-muted);
+  --color-label: var(--label);
+  --color-border-subtle: var(--border-subtle);
+  --color-focus-ring: var(--focus-ring);
+  --color-input-base: var(--input-base);
+  --color-input-hover: var(--input-hover);
+  --color-input-text: var(--input-text);
+  --color-input-placeholder: var(--input-placeholder);
+  --color-input-border: var(--input-border);
+  --color-input-focus-ring: var(--input-focus-ring);
+  --color-input-unit: var(--input-unit);
+  --color-input-invalid-border: var(--input-invalid-border);
+  --color-button-primary-base: var(--button-primary-base);
+  --color-button-primary-hover: var(--button-primary-hover);
+  --color-button-primary-text: var(--button-primary-text);
+  --color-button-secondary-base: var(--button-secondary-base);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+  --color-button-secondary-text: var(--button-secondary-text);
+  --color-button-border: var(--button-border);
+  --color-button-quiet-hover: var(--button-quiet-hover);
+  --color-segment-base: var(--segment-base);
+  --color-segment-hover: var(--segment-hover);
+  --color-segment-selected: var(--segment-selected);
+  --color-segment-selected-hover: var(--segment-selected-hover);
+  --color-segment-text: var(--segment-text);
+  --color-segment-selected-text: var(--segment-selected-text);
+  --color-slider-track: var(--slider-track);
+  --color-slider-fill: var(--slider-fill);
+  --color-slider-fill-highlight: var(--slider-fill-highlight);
+  --color-slider-thumb: var(--slider-thumb);
+  --color-slider-thumb-drag: var(--slider-thumb-drag);
+  --color-slider-thumb-border: var(--slider-thumb-border);
+  --color-slider-scale: var(--slider-scale);
+  --color-slider-tick: var(--slider-tick);
+  --color-panel-base: var(--panel-base);
+  --color-panel-header-base: var(--panel-header-base);
+  --color-panel-border: var(--panel-border);
+  --color-panel-text: var(--panel-text);
+  --color-menu-base: var(--menu-base);
+  --color-menu-item-hover: var(--menu-item-hover);
+  --color-menu-item-selected: var(--menu-item-selected);
+  --color-menu-text: var(--menu-text);
+  --color-accent-color: var(--accent-color);
+  --color-notice-warning: var(--notice-warning);
+  --color-notice-error: var(--notice-error);
+  --color-drop-base: var(--drop-base);
+  --color-drop-text: var(--drop-text);
+  --color-drop-secondary: var(--drop-secondary);
+  --color-drop-border: var(--drop-border);
+  --color-preview-placeholder: var(--preview-placeholder);
+  --shadow-panel: var(--panel-shadow);
+  --shadow-menu: var(--menu-shadow);
+}
+
+@layer base {
+  * {
+    @apply border-border-subtle;
+  }
+  button:not(:disabled):not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  body {
+    @apply m-0 bg-app-base font-sans antialiased;
+    min-width: 320px;
+  }
+}
+
+@layer components {
+  .photo-drop-overlay {
+    background: var(--drop-base);
+    animation: photo-drop-fade-in 180ms ease-out;
+  }
+
+  @keyframes photo-drop-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-drop-overlay {
+      animation: none;
+    }
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    .photo-drop-overlay {
+      background: var(--drop-glass);
+      backdrop-filter: blur(var(--drop-blur));
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .photo-drop-overlay {
+      background: var(--drop-base);
+      backdrop-filter: none;
+    }
+  }
+
+  .control-field,
+  .control-button,
+  .control-segment,
+  .control-disclosure,
+  .control-slider-thumb {
+    outline: none;
+    transition:
+      background-color 140ms ease,
+      box-shadow 140ms ease,
+      border-color 140ms ease;
+  }
+  .control-field {
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius);
+    background: var(--input-base);
+    color: var(--input-text);
+    box-shadow: var(--input-shadow);
+  }
+  .control-field::placeholder {
+    color: var(--input-placeholder);
+  }
+  .control-field:hover:not(:disabled) {
+    background: var(--input-hover);
+  }
+  .control-field:focus-visible {
+    border-color: var(--input-focus-ring);
+    box-shadow: var(--input-focus-shadow);
+  }
+  .control-field[aria-invalid='true'] {
+    border-color: var(--input-invalid-border);
+    border-style: dashed;
+  }
+  .control-button {
+    border-radius: var(--radius);
+  }
+  .button-primary,
+  .control-neutral {
+    border: 1px solid var(--button-border);
+    box-shadow: var(--button-shadow);
+  }
+  .button-color-violet {
+    --button-primary-base: var(--button-violet-base);
+    --button-primary-hover: var(--button-violet-hover);
+    --button-primary-text: var(--color-porcelain);
+  }
+  .button-color-turquoise {
+    --button-primary-base: var(--button-turquoise-base);
+    --button-primary-hover: var(--button-turquoise-hover);
+    --button-primary-text: var(--color-charcoal-dark);
+  }
+  .button-color-yellow {
+    --button-primary-base: var(--button-yellow-base);
+    --button-primary-hover: var(--button-yellow-hover);
+    --button-primary-text: var(--color-charcoal-dark);
+  }
+  .button-color-crimson {
+    --button-primary-base: var(--button-crimson-base);
+    --button-primary-hover: var(--button-crimson-hover);
+    --button-primary-text: var(--color-porcelain);
+  }
+  .button-color-rose-brown {
+    --button-primary-base: var(--button-rose-brown-base);
+    --button-primary-hover: var(--button-rose-brown-hover);
+    --button-primary-text: var(--color-porcelain);
+  }
+  .button-primary {
+    background-color: var(--button-primary-base);
+    background-image: var(--button-reflection);
+    color: var(--button-primary-text);
+  }
+  .button-primary:hover:not(:disabled) {
+    background-color: var(--button-primary-hover);
+  }
+  .control-neutral {
+    color: var(--button-secondary-text);
+    background: var(--button-secondary-base);
+  }
+  .control-neutral:hover:not(:disabled) {
+    background: var(--button-secondary-hover);
+  }
+  .control-quiet:hover:not(:disabled) {
+    background: var(--button-quiet-hover);
+  }
+  .control-button:active:not(:disabled) {
+    box-shadow: var(--button-pressed-shadow);
+  }
+  .control-button:focus-visible,
+  .control-segment:focus-visible,
+  .control-disclosure:focus-visible,
+  .control-slider-thumb:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .control-segments {
+    height: var(--control-height);
+    box-sizing: border-box;
+    padding: var(--control-group-padding);
+    align-items: center;
+    border-width: 0;
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--segment-base);
+    box-shadow: var(--shadow-inset);
+  }
+  .control-segments > .control-segment,
+  .control-segments > .control-button,
+  .control-segments > .numeric-input,
+  .control-segments > .control-field {
+    height: var(--control-height-inline-button);
+    min-height: var(--control-height-inline-button);
+  }
+  .control-segment {
+    border-radius: var(--radius);
+    color: var(--segment-text);
+  }
+  .control-segment:hover:not(:disabled) {
+    background-color: var(--segment-hover);
+    color: var(--segment-selected-text);
+  }
+  .control-segment[data-state='on'],
+  .control-segment[aria-pressed='true'],
+  .control-segment.control-selected {
+    background-color: var(--segment-selected);
+    background-image: var(--segment-reflection);
+    color: var(--segment-selected-text);
+    box-shadow: var(--segment-shadow);
+  }
+
+  .control-segment[data-state='on']:hover:not(:disabled),
+  .control-segment[aria-pressed='true']:hover:not(:disabled),
+  .control-segment.control-selected:hover:not(:disabled) {
+    background-color: var(--segment-selected-hover);
+  }
+
+  .control-menu {
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--menu-base);
+    box-shadow: var(--menu-shadow);
+  }
+  .control-option:not([data-disabled]):hover,
+  .control-option[data-highlighted]:not([data-disabled]) {
+    background: var(--menu-item-hover);
+  }
+
+  .slider-field {
+    --slider-thumb-width: 1.75rem;
+  }
+  .slider-scale {
+    position: relative;
+    height: 1.75rem;
+    margin-inline: calc(var(--slider-thumb-width) / 2);
+    color: var(--slider-scale);
+  }
+  .slider-mark {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+  .slider-tick {
+    width: 1px;
+    height: 5px;
+    background: var(--slider-tick);
+  }
+  .slider-mark-label {
+    margin-top: 5px;
+    font-size: 10px;
+    line-height: 1rem;
+    white-space: nowrap;
+  }
+  .slider-field:has(.control-slider[data-disabled]) .slider-scale {
+    opacity: var(--control-disabled-opacity);
+  }
+  .control-slider-track {
+    background: var(--slider-track);
+    box-shadow: var(--slider-track-shadow);
+  }
+  .control-slider-range {
+    background: linear-gradient(
+      to bottom,
+      var(--slider-fill-highlight),
+      var(--slider-fill)
+    );
+    box-shadow: var(--slider-track-shadow);
+  }
+  .control-slider-thumb {
+    width: var(--slider-thumb-width);
+    background-color: var(--slider-thumb);
+    border: 1px solid var(--slider-thumb-border);
+    backdrop-filter: blur(4px);
+    box-shadow: var(--slider-thumb-shadow);
+    cursor: grab;
+    transition:
+      background-color 140ms ease,
+      transform 140ms ease;
+  }
+  .control-slider[data-dragging] .control-slider-thumb {
+    transform: scale(1.1);
+    background-color: var(--slider-thumb-drag);
+    cursor: grabbing;
+  }
+  .control-slider[data-disabled] .control-slider-thumb {
+    cursor: not-allowed;
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .control-slider[data-dragging] .control-slider-thumb {
+      background-color: var(--slider-thumb);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .control-slider .control-slider-thumb {
+      background: var(--slider-thumb);
+      backdrop-filter: none;
+    }
+  }
+
+  .control-disclosure {
+    background: transparent;
+  }
+  .control-disclosure:hover {
+    background: var(--accordion-header-hover);
+  }
+  .control-disclosure:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .control-field:disabled,
+  .control-button:disabled,
+  .control-segment:disabled {
+    opacity: var(--control-disabled-opacity);
+    cursor: not-allowed;
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    .control-menu {
+      background: var(--menu-glass);
+      backdrop-filter: blur(var(--material-blur)) saturate(120%);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .control-menu {
+      background: var(--menu-base);
+      backdrop-filter: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .control-field,
+    .control-button,
+    .control-segment,
+    .control-disclosure,
+    .control-slider-thumb {
+      transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .control-field,
+    .control-button,
+    .control-segments,
+    .control-segment,
+    .control-menu,
+    .control-slider-track,
+    .control-slider-thumb {
+      border: 1px solid ButtonText;
+    }
+    .control-segment[data-state='on'],
+    .control-segment.control-selected {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: var(--panel-base);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .glass-panel {
+      background: var(--panel-glass);
+      backdrop-filter: blur(var(--material-blur)) saturate(130%);
+      box-shadow: var(--panel-shadow);
+    }
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel {
+      background: var(--panel-base);
+      backdrop-filter: none;
+    }
+  }
+}
+
+@layer components {
+  .margin-editor-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 36px 72px 36px;
+    grid-template-areas: '. top .' 'left center right' '. bottom .';
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px dashed var(--border-subtle);
+    border-radius: 8px;
+    background: var(--tone-surface);
+  }
+  .margin-editor-compact {
+    grid-template-rows: var(--control-height) 56px var(--control-height);
+    gap: 0;
+    padding: 8px;
+  }
+  .margin-editor-compact .margin-diagram {
+    justify-self: center;
+    align-self: center;
+    width: 72px;
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
+  .margin-editor-compact .margin-edge-top,
+  .margin-editor-compact .margin-edge-bottom {
+    left: -1px;
+    right: -1px;
+  }
+  .margin-editor-compact .margin-edge-left,
+  .margin-editor-compact .margin-edge-right {
+    top: -1px;
+    bottom: -1px;
+  }
+  .margin-model-value .numeric-input {
+    height: var(--control-height);
+    padding-inline: 3px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .margin-model-value .numeric-input:not(:focus-within) .numeric-unit {
+    display: none;
+  }
+  .margin-model-value .numeric-input:focus-within {
+    background: var(--input-base);
+    border-color: var(--input-focus-ring);
+    box-shadow: var(--input-focus-shadow);
+  }
+  .margin-model-value .numeric-input input {
+    text-align: center;
+  }
+  .margin-diagram {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    background: var(--workspace-base);
+  }
+  .margin-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .margin-edge {
+    position: absolute;
+    background: transparent;
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .margin-edge-top,
+  .margin-edge-bottom {
+    left: 8px;
+    right: 8px;
+    height: 2px;
+  }
+  .margin-edge-left,
+  .margin-edge-right {
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+  }
+  .margin-edge-top {
+    top: -1px;
+  }
+  .margin-edge-bottom {
+    bottom: -1px;
+  }
+  .margin-edge-left {
+    left: -1px;
+  }
+  .margin-edge-right {
+    right: -1px;
+  }
+  .margin-edge-active {
+    background: var(--accent-color);
+  }
+}
+
+@layer components {
+  .control-height {
+    height: var(--control-height);
+  }
+  .control-min-height {
+    min-height: var(--control-height);
+  }
+  .control-square {
+    width: var(--control-square-size);
+    height: var(--control-square-size);
+  }
+  .inline-input-group {
+    display: flex;
+    height: var(--control-height);
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+  }
+  .picker-controls-grid button {
+    height: var(--control-height);
+    min-width: 40px;
+  }
+  .numeric-input {
+    display: flex;
+    height: var(--control-height);
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .numeric-steppers {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 14px;
+    height: 100%;
+    order: 2;
+  }
+  .numeric-steppers button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    border-radius: 2px;
+    cursor: ns-resize;
+  }
+  .numeric-steppers button:hover {
+    background: var(--tone-hover);
+  }
+  .numeric-steppers button:focus-visible {
+    outline: 1px solid var(--input-focus-ring);
+  }
+  .numeric-steppers button:disabled {
+    opacity: var(--control-disabled-opacity);
+    cursor: default;
+  }
+  .numeric-steppers svg {
+    width: 12px;
+    height: 12px;
+  }
+  .numeric-input input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 0%;
+    height: 100%;
+    appearance: textfield;
+    background: transparent;
+    font-size: 12px;
+    outline: none;
+  }
+  .numeric-input input::-webkit-inner-spin-button,
+  .numeric-input input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .numeric-unit {
+    flex: none;
+    white-space: nowrap;
+    font-size: 10px;
+    color: var(--input-unit);
+  }
+  .numeric-unit-multiplier {
+    min-width: 1rem;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--input-text);
+  }
+  .numeric-input:has(input:focus-visible) {
+    border-color: var(--input-focus-ring);
+    box-shadow: var(--input-focus-shadow);
+  }
+  .numeric-input[data-invalid] {
+    border-color: var(--input-invalid-border);
+    border-style: dashed;
+  }
+  .numeric-input[data-disabled] {
+    opacity: var(--control-disabled-opacity);
+    cursor: not-allowed;
+  }
+  .numeric-input input:disabled {
+    cursor: not-allowed;
+  }
+  .numeric-input[data-disabled]:hover {
+    background: var(--input-base);
+  }
+}
+
+/* Decorative full-spectrum thumbnail for custom caption colors. */
+.color-spectrum {
+  mask-image: radial-gradient(circle closest-side, black 94%, transparent 100%);
+  background: conic-gradient(
+    var(--color-crimson),
+    var(--color-yellow),
+    var(--color-emerald),
+    var(--color-turquoise),
+    var(--color-violet),
+    var(--color-crimson)
+  );
+}
+
+/* Shared switch material: colors derive exclusively from semantic UI roles. */
+.glass-switch {
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--input-border);
+  background: var(--switch-track-background);
+  box-shadow: inset 0 1px 2px var(--switch-shadow);
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+.glass-switch[aria-checked='true'] {
+  background: var(--accent-color);
+}
+.glass-switch-thumb {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--switch-thumb-background);
+  border: 1px solid var(--switch-edge);
+  box-shadow:
+    0 1px 3px var(--color-charcoal-dark),
+    inset 0 1px 1px var(--color-porcelain);
+  transition: transform 180ms ease;
+}
+.glass-switch[aria-checked='true'] .glass-switch-thumb {
+  transform: translateX(18px);
+}
+.glass-switch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.glass-switch:disabled,
+fieldset:disabled .glass-switch {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-switch,
+  .glass-switch-thumb {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-switch {
+    border: 1px solid ButtonText;
+  }
+  .glass-switch-thumb {
+    background: ButtonText;
+    border-color: ButtonText;
+  }
+  .glass-switch[aria-checked='true'] {
+    background: Highlight;
+  }
+  .glass-switch[aria-checked='true'] .glass-switch-thumb {
+    background: HighlightText;
+  }
+}
+
+@layer components {
+  .about-frosted {
+    backdrop-filter: blur(var(--material-blur));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .about-frosted {
+      backdrop-filter: none;
+    }
+  }
+  .modal-surface::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+}
+
+@layer components {
+  .photo-settings-feedback {
+    position: absolute;
+    z-index: 50;
+    inset-inline: 0;
+    bottom: 32px;
+    display: flex;
+    justify-content: center;
+    padding-inline: 12px;
+    pointer-events: none;
+    animation:
+      settings-feedback-overlay-in 160ms ease-out,
+      settings-feedback-out 250ms ease-in 1.75s forwards;
+  }
+  .settings-feedback-toast {
+    color: var(--content-primary);
+    text-shadow:
+      0 1px 4px var(--tone-shadow),
+      0 0 14px var(--tone-shadow);
+  }
+  @keyframes settings-feedback-overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes settings-feedback-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .photo-settings-feedback {
+      animation: none;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .settings-feedback-toast {
+      text-shadow: 0 1px 4px var(--tone-shadow);
+    }
+  }
+
+  .glass-popover {
+    background: var(--panel-base);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .glass-popover {
+      background: var(--glass-popover);
+      backdrop-filter: blur(16px) saturate(160%);
+    }
+    .glass-popover.glass-tooltip {
+      background: var(--tooltip-glass);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-popover,
+    .glass-popover.glass-tooltip {
+      background: var(--panel-base);
+      backdrop-filter: none;
+    }
+  }
+}
+
+/* Keep hover reflections stable inside the shared layer-action surface. */
+.layer-glass-button {
+  background: transparent;
+  box-shadow: none;
+}
+.layer-glass-button:hover:not(:disabled),
+.layer-glass-button:focus-visible {
+  background-color: var(--segment-selected-hover);
+  background-image: var(--segment-reflection);
+  box-shadow: var(--segment-shadow);
+}
+
+/* Shared surface for the selected editor element or effect. */
+.selected-settings-panel {
+  border: 1px solid var(--container-settings-border);
+  border-radius: var(--radius);
+  background: var(--selected-element-base);
+  padding: 12px;
+}
+
+/* Compact layer selector: shared recessed tray and raised active row. */
+.layer-selector {
+  margin-inline: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--segment-base);
+  box-shadow: var(--shadow-inset);
+}
+.layer-selector-full {
+  margin-inline: 0;
+}
+.layer-selector [data-picker-row] {
+  margin-block: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.layer-selector [data-picker-row] + [data-picker-row] {
+  margin-top: 8px;
+}
+.layer-selector
+  [data-picker-row]:has([data-picker-choice][aria-pressed='true']) {
+  background-color: var(--segment-selected-hover);
+  background-image: var(--segment-reflection);
+  color: var(--segment-selected-text);
+  box-shadow: var(--segment-shadow);
+}
+.layer-selector
+  [data-picker-row]:not(:has([data-picker-choice][aria-pressed='true'])):hover {
+  background-color: var(--segment-hover);
+}
+.layer-glass-button[aria-pressed='true'] {
+  background-color: var(--segment-selected);
+  background-image: var(--segment-reflection);
+  color: var(--segment-selected-text);
+  box-shadow: var(--segment-shadow);
+}
+.layer-glass-button[aria-pressed='true']:hover:not(:disabled) {
+  background-color: var(--segment-selected-hover);
+}
+
+/* Storybook comparison of primary selection against the neutral glass material. */
+.layer-selector-primary-preview
+  .layer-selector
+  [data-picker-row]:has([data-picker-choice][aria-pressed='true']) {
+  background-color: var(--button-primary-base);
+  color: var(--button-primary-text);
+}
+.layer-selector-primary-preview
+  .layer-selector
+  [data-picker-row]:has([data-picker-choice][aria-pressed='true'])
+  [role='img'] {
+  color: inherit;
+}
+
+/* Shared badge colors, including metadata status. */
+.badge[data-tone='muted'] {
+  color: var(--content-secondary);
+  border-color: var(--border-subtle);
+}
+.badge[data-tone='neutral'] {
+  color: var(--button-secondary-text);
+  border-color: var(--button-border);
+  background: var(--button-secondary-base);
+  box-shadow: var(--button-shadow);
+}
+.badge[data-tone='warning'] {
+  color: var(--notice-warning);
+  border-color: var(--token-warning-border);
+  background: var(--token-warning-base);
+}
+.badge[data-tone='error'] {
+  color: var(--notice-error);
+  border-color: var(--token-error-border);
+  background: var(--token-error-base);
+}
+.badge[data-tone='accent'] {
+  color: var(--button-primary-text);
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+}
+.badge[data-tone='inverse'] {
+  color: var(--button-primary-text);
+  border-color: var(--content-primary);
+  background: var(--content-primary);
+}
+
+/* Editor-only decorations preserve source spaces and line-break geometry. */
+.caption-whitespace-space {
+  position: relative;
+}
+.caption-whitespace-space::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--content-primary);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+}
+.caption-whitespace-newline {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 32px;
+  vertical-align: middle;
+  overflow: visible;
+  color: var(--content-primary);
+  pointer-events: none;
+  user-select: none;
+}
+.caption-whitespace-newline svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+
+/* Leave room around 32 px inline badges on explicit and wrapped lines. */
+.caption-content-editor {
+  line-height: 2.5rem;
+  letter-spacing: 0.04em;
+  word-spacing: 0.2em;
+}
+.caption-content-editor .caption-token {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+
+@layer components {
+  .control-segments > .control-segments {
+    height: var(--control-height-inline-button);
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Anchor selection is a three-row grid, independent of inline control sizing. */
+@layer components {
+  .control-segments.anchor-picker {
+    height: auto;
+  }
+  .control-segments.anchor-picker > .control-segment {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+/* Shared icon geometry for text buttons, icon buttons and toggle buttons. */
+@layer utilities {
+  :is(.control-button, .control-segment) > svg {
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+    flex-shrink: 0;
+  }
+  .control-segments :is(.control-button, .control-segment) > svg {
+    width: var(--button-icon-size-inset);
+    height: var(--button-icon-size-inset);
+  }
+  :is(.control-button, .control-segment)[data-button-content='icon'] > svg {
+    width: var(--button-icon-only-size);
+    height: var(--button-icon-only-size);
+  }
+  .control-segments
+    :is(.control-button, .control-segment)[data-button-content='icon']
+    > svg {
+    width: var(--button-icon-only-size-inset);
+    height: var(--button-icon-only-size-inset);
+  }
+  .anchor-picker .control-segment > svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Icon picker rows grow independently of inline control group heights. */
+@layer components {
+  .control-segments.icon-picker-grid {
+    height: auto;
+    align-items: stretch;
+  }
+  .control-segments.icon-picker-grid > .control-segment {
+    height: auto;
+    min-height: 56px;
+  }
+}
+
+/* Color palettes need full-height rows for their swatches and labels. */
+@layer components {
+  .control-segments.color-picker-grid {
+    height: auto;
+    align-items: stretch;
+  }
+  .control-segments.color-picker-grid > .control-segment {
+    height: auto;
+    min-height: 88px;
+    justify-content: flex-start;
+  }
+}
+
+/* Native macOS controls sit over this separate, compact title bar. */
+.app-window-titlebar {
+  user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}

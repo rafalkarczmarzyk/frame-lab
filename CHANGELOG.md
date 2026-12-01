@@ -1,0 +1,14 @@
+# Changelog
+
+## Unreleased
+
+- Bootstrap FrameLab from FrameNote with shared web and Electron entry points.
+- Import JPEG and PNG into a local photo roll, switch frames, and inspect them
+  using the inherited Navigator, Fit, zoom and pan controls.
+- Add FrameLab branding and an export placeholder.
+- Use the FrameLab Icon Composer artwork for the macOS app icon.
+- Open Canon CR3 photos in the macOS desktop app using the system RAW decoder.
+
+## 0.1.0-beta
+
+Initial development version.

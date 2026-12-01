@@ -1,0 +1,11 @@
+{
+  "name": "@framelab/core",
+  "private": true,
+  "version": "0.1.0-beta",
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "license": "GPL-3.0-or-later"
+}

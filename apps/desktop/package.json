@@ -1,0 +1,15 @@
+{
+  "name": "@framelab/desktop",
+  "version": "0.1.0-beta",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node ../../scripts/dev-desktop.mjs"
+  },
+  "dependencies": {
+    "@framelab/editor": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "productName": "FrameLab",
+  "license": "GPL-3.0-or-later"
+}

@@ -1,0 +1,41 @@
+# Development
+
+Run commands from the workspace root with the Node.js version in `.nvmrc`
+and the pnpm version pinned in `package.json`.
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | Install the pinned workspace dependencies |
+| `pnpm dev` | Web development server on port 3000 |
+| `pnpm desktop` | Electron and loopback live development server on port 3001 |
+| `pnpm build` | Typecheck and build to `apps/web/dist` |
+| `pnpm desktop:compile` | Compile the Electron renderer and adapter |
+| `pnpm desktop:preview` | Compile and launch the Electron app |
+| `pnpm desktop:build` | Build a standalone macOS arm64 app |
+| `pnpm desktop:dist` | Package a precompiled app for the current platform |
+| `pnpm typecheck` | Check workspace TypeScript |
+| `pnpm lint` | Check ESLint rules |
+| `pnpm check:tokens` | Check semantic color tokens |
+| `pnpm test:unit` | Run inherited and current Vitest tests |
+| `pnpm test:e2e` | Verify import, the photo session and navigation in Chromium |
+| `pnpm test:visual` | Compare six Chromium compositions with platform references |
+| `pnpm test:desktop` | Smoke-test the compiled Electron app in a macOS graphical session |
+| `pnpm storybook` | Start the shared component catalog on port 6006 |
+| `pnpm build-storybook` | Build the static component catalog |
+
+Install Chromium with `pnpm exec playwright install chromium`. On Linux CI
+use `--with-deps`. Browser tests serve the production bundle. Run desktop and
+browser suites sequentially. Review visual changes before accepting references.
+See [visual scenarios](UI_VISUAL_TESTS.md).
+
+`apps/web` and `apps/desktop` mount the editor in `packages/editor`;
+`packages/core` holds shared models and platform-independent logic.
+Desktop packages use ID `com.framelab.desktop` and the private dev bundle
+uses `com.framelab.desktop.dev`. Electron profile data lives in
+`app.getPath('appData')/FrameLab`. App configuration uses
+`~/FrameLab/config.json`. Both paths are separate from FrameNote.
+
+GitHub Actions runs web checks and packages macOS arm64, Windows x64, and
+Linux x64. Package outputs are workflow artifacts with seven-day retention.
+Publication remains a separate release step. See [source distribution](SOURCE_DISTRIBUTION.md)
+and [licensing](../LICENSING.md) before distributing builds.

@@ -1,0 +1,115 @@
+import { SettingsDialog } from '@/features/settings/settings-dialog';
+import { Tooltip } from '@/components/ui/tooltip';
+import { useEffect, useState, type ReactNode } from 'react';
+import { platform as platformServices } from '@/lib/platform';
+import { usePlatform } from '@/hooks/use-platform';
+import { MacOSTitleBar } from './macos-title-bar';
+import { cn } from '@/lib/utils';
+import { AboutSplash } from '@/features/about/about-splash';
+import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
+import { FrameLabIcon } from '@/components/brand/frame-lab-icon';
+import { Button } from '@/components/ui/button';
+
+export function AppHeader({
+  children,
+  photoAction,
+  historyAction,
+  zoomAction,
+}: {
+  children?: ReactNode;
+  photoAction?: ReactNode;
+  historyAction?: ReactNode;
+  zoomAction?: ReactNode;
+}) {
+  const [aboutOpen, setAboutOpen] = useState(
+    () => platformServices().startupAbout?.show ?? false,
+  );
+  useEffect(() => {
+    if (aboutOpen) platformServices().startupAbout?.markShown();
+  }, [aboutOpen]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const configuration = platformServices().configuration;
+  useEffect(() => {
+    const show = () => {
+      setAboutOpen(false);
+      setSettingsOpen(true);
+    };
+    const unsubscribe = platformServices().onSettings?.(show);
+    window.addEventListener('framelab-open-settings', show);
+    return () => {
+      unsubscribe?.();
+      window.removeEventListener('framelab-open-settings', show);
+    };
+  }, []);
+  const { platform, isWeb, isMacOS } = usePlatform();
+  useEffect(
+    () =>
+      platformServices().onAbout?.(() => {
+        setSettingsOpen(false);
+        setAboutOpen(true);
+      }),
+    [],
+  );
+  return (
+    <>
+      {settingsOpen && configuration && (
+        <SettingsDialog
+          initial={configuration.current()}
+          warning={configuration.warning()}
+          onSave={(values) => configuration.save(values)}
+          onReveal={() => configuration.reveal()}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {isMacOS && <MacOSTitleBar />}
+      <header
+        data-platform={platform}
+        className={cn(
+          '@container flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle bg-header-base text-content-primary sm:gap-4',
+          isWeb ? 'min-h-12 px-3 sm:px-5' : 'p-1.5',
+        )}
+      >
+        {isWeb && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip content="About FrameLab">
+              <button
+                type="button"
+                aria-label="About FrameLab"
+                className="control-button control-height inline-flex min-w-10 shrink-0 items-center justify-center px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring"
+                onClick={() => setAboutOpen(true)}
+              >
+                <span className="inline-flex shrink-0 items-center">
+                  <FrameLabLogo className="hidden h-[22px] w-auto sm:block" />
+                  <FrameLabIcon className="size-[22px] sm:hidden" />
+                </span>
+              </button>
+            </Tooltip>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAboutOpen(true)}
+            >
+              About
+            </Button>
+          </div>
+        )}
+        {aboutOpen && <AboutSplash onClose={() => setAboutOpen(false)} />}
+        {(photoAction || historyAction) && (
+          <div className="flex shrink-0 items-center gap-1">
+            {photoAction}
+            {historyAction}
+          </div>
+        )}
+        {zoomAction && (
+          <div className="order-last basis-full @min-[1120px]:order-none @min-[1120px]:basis-80">
+            {zoomAction}
+          </div>
+        )}
+        <div className="min-w-0 flex-1" />
+        {children && (
+          <div className="flex shrink-0 items-center">{children}</div>
+        )}
+      </header>
+    </>
+  );
+}

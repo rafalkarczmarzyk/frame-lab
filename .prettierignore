@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+
+.pnpm-store/
+
+storybook-static/
+
+apps/desktop/renderer/
+release/
+playwright-visual-report/
+visual-test-results/
+
+glass-test-results/
