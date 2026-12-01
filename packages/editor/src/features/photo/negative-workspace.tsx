@@ -29,6 +29,8 @@ export function NegativeWorkspace({
   onCancelLoading,
   draggingPhoto = false,
   onPreviewReady,
+  onRequestPhotoDetail,
+  detailLoading,
 }: {
   photo: LoadedPhoto | null;
   thumbnail?: string;
@@ -41,6 +43,8 @@ export function NegativeWorkspace({
   onCancelLoading?: () => void;
   draggingPhoto?: boolean;
   onPreviewReady?: (photo: LoadedPhoto) => void;
+  onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
+  detailLoading?: LoadedPhoto | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
@@ -83,6 +87,11 @@ export function NegativeWorkspace({
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
   const pixelRatio = navigation.pixelRatio;
+  useEffect(() => {
+    if (photo?.embeddedPreview && ready && !loading && !detailLoading) {
+      onRequestPhotoDetail?.(photo);
+    }
+  }, [photo, ready, loading, detailLoading, onRequestPhotoDetail]);
   useLayoutEffect(() => {
     layer.current?.getCanvas().setPixelRatio(pixelRatio);
     layer.current?.batchDraw();
@@ -119,6 +128,20 @@ export function NegativeWorkspace({
         >
           {photo ? (
             <>
+              {detailLoading === photo && (
+                <div
+                  role="status"
+                  className="pointer-events-none absolute bottom-3 right-3 z-20 w-40 rounded-md bg-panel-base px-3 py-2 text-xs text-content-primary"
+                >
+                  <p>Loading RAW detail…</p>
+                  <div
+                    aria-hidden="true"
+                    className="mt-1.5 h-1 overflow-hidden rounded-full bg-input-base"
+                  >
+                    <div className="h-full w-1/3 rounded-full bg-accent-color motion-safe:animate-[raw-detail-progress_1.2s_ease-in-out_infinite_alternate]" />
+                  </div>
+                </div>
+              )}
               {loadingLabel && <PhotoLoadingIndicator label={loadingLabel} onCancel={onCancelLoading} />}
               {draggingPhoto && <PhotoDropOverlay />}
               <div role="img" aria-label={`Photo preview: ${photo.document.photo.name}`}>

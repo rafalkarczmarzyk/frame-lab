@@ -8,6 +8,8 @@
 - Add FrameLab branding and an export placeholder.
 - Use the FrameLab Icon Composer artwork for the macOS app icon.
 - Open Canon CR3 photos in the macOS desktop app using the system RAW decoder.
+- Show embedded CR3 previews immediately and load full detail for the active
+  frame in the background. Cache recent previews for faster navigation.
 
 ## 0.1.0-beta
 

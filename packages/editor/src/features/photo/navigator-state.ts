@@ -121,16 +121,22 @@ export function resizeNavigator(
   viewport: Size,
 ): NavigatorState {
   state = finishZoom(state);
+  const resolutionScale = state.photo.width / photo.width;
   const center = {
-    x: (state.viewport.width / 2 - state.view.x) / state.view.scale,
-    y: (state.viewport.height / 2 - state.view.y) / state.view.scale,
+    x:
+      (state.viewport.width / 2 - state.view.x) /
+      state.view.scale /
+      resolutionScale,
+    y:
+      ((state.viewport.height / 2 - state.view.y) / state.view.scale) *
+      (photo.height / state.photo.height),
   };
   const next = { ...state, photo, viewport };
   const view = zoomView(
     state.view,
     next.setting === 'fit'
       ? resolve(next.setting, next)
-      : roundManualScale(next.setting, photo, viewport),
+      : roundManualScale(next.setting * resolutionScale, photo, viewport),
     photo,
     viewport,
   );
@@ -146,6 +152,10 @@ export function resizeNavigator(
   return {
     ...next,
     setting: next.setting === 'fit' ? 'fit' : view.scale,
+    previous:
+      next.previous === 'fit' || resolutionScale === 1
+        ? next.previous
+        : roundManualScale(next.previous * resolutionScale, photo, viewport),
     view:
       next.setting === 'fit'
         ? constrainView({ ...view, x: 0, y: 0 }, photo, viewport)

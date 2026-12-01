@@ -1385,6 +1385,12 @@ fieldset:disabled .glass-switch {
 }
 
 /* Native macOS controls sit over this separate, compact title bar. */
+@keyframes raw-detail-progress {
+  to {
+    transform: translateX(200%);
+  }
+}
+
 .app-window-titlebar {
   user-select: none;
   -webkit-app-region: drag;

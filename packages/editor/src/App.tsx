@@ -45,6 +45,8 @@ export default function App() {
     disposeRoll,
     cancelImport,
     previewReady,
+    requestPhotoDetail,
+    detailLoading,
   } = usePhotoSession();
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
@@ -152,7 +154,7 @@ export default function App() {
         : undefined;
   const canvasProps = {
     loadingLabel,
-    onCancelLoading: progress ? stopImport : undefined,
+    onCancelLoading: progress || previewLoading ? stopImport : undefined,
     draggingPhoto: isDragging,
   };
 
@@ -221,10 +223,12 @@ export default function App() {
           <NegativeWorkspace
             {...canvasProps}
             photo={photo}
-            loading={loading}
+            loading={previewLoading}
             documentKey={session.activeId ?? 'empty'}
             viewKeys={viewKeys}
             onPreviewReady={previewReady}
+            onRequestPhotoDetail={requestPhotoDetail}
+            detailLoading={detailLoading}
             zoomHost={zoomHost}
             thumbnail={
               session.items.find(({ id }) => id === session.activeId)
@@ -241,7 +245,6 @@ export default function App() {
                   }))}
                   activePhotoId={session.activeId ?? undefined}
                   onSelectPhoto={(id) => void selectPhoto(id)}
-                  disabled={loading}
                 />
               )
             }

@@ -12,6 +12,7 @@ export interface LoadedPhoto {
   document: PhotoDocument;
   image: HTMLImageElement;
   previewImage?: ImageBitmap;
+  embeddedPreview?: boolean;
   dispose: () => void;
 }
 

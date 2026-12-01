@@ -3,15 +3,60 @@ import { createId } from '@/lib/create-id';
 import { loadPhoto, type LoadedPhoto } from './load-photo';
 import { removeSessionFrame, type PhotoRollState } from './session-state';
 import { photoThumbnail } from './photo-thumbnail';
+import { readCr3Preview } from './cr3-preview';
+import { platform } from '@/lib/platform';
+
+const previewCacheLimit = 160 * 1024 * 1024;
+
+function previewBytes(photo: LoadedPhoto) {
+  const { width, height } = photo.document.photo.dimensions;
+  const preview = photo.previewImage;
+  return 4 * (width * height + (preview ? preview.width * preview.height : 0));
+}
+
+async function loadEmbeddedPreview(
+  file: File,
+): Promise<LoadedPhoto | undefined> {
+  if (!platform().decodeCr3 || !/\.cr3$/iu.test(file.name)) return;
+  const jpeg = await readCr3Preview(file);
+  if (!jpeg) return;
+  const loaded = await loadPhoto(jpeg, { preview: false }).catch(
+    () => undefined,
+  );
+  if (!loaded) return;
+  return {
+    ...loaded,
+    embeddedPreview: true,
+    sourceFile: file,
+    document: {
+      ...loaded.document,
+      photo: {
+        ...loaded.document.photo,
+        name: file.name,
+        byteLength: file.size,
+      },
+    },
+  };
+}
 
 export function usePhotoSession() {
-  const [session, setSession] = useState<PhotoRollState>({ items: [], activeId: null });
+  const [session, setSession] = useState<PhotoRollState>({
+    items: [],
+    activeId: null,
+  });
   const state = useRef(session);
   const [photo, setPhoto] = useState<LoadedPhoto | null>(null);
   const currentPhoto = useRef<LoadedPhoto | null>(null);
   const resources = useRef(new Set<LoadedPhoto>());
+  const cache = useRef(new Map<string, LoadedPhoto>());
   const thumbnails = useRef(new Set<string>());
   const generation = useRef(0);
+  const selection = useRef(0);
+  const requested = useRef<string | null>(null);
+  const selectionWork = useRef(Promise.resolve());
+  const detailRequest = useRef<LoadedPhoto | null>(null);
+  const failedDetails = useRef(new WeakSet<LoadedPhoto>());
+  const [detailLoading, setDetailLoading] = useState<LoadedPhoto | null>(null);
   const busy = useRef(false);
   const [progress, setProgress] = useState<{
     done: number;
@@ -29,8 +74,125 @@ export function usePhotoSession() {
     setPhoto(loaded);
   }, []);
   const previewReady = useCallback((loaded: LoadedPhoto) => {
-    if (currentPhoto.current === loaded) setPreviewLoading(false);
+    if (!requested.current && currentPhoto.current === loaded)
+      setPreviewLoading(false);
   }, []);
+  const showFrame = useCallback(
+    (id: string, loaded: LoadedPhoto) => {
+      cache.current.delete(id);
+      cache.current.set(id, loaded);
+      let bytes = 0;
+      for (const photo of cache.current.values()) bytes += previewBytes(photo);
+      for (const [key, photo] of cache.current) {
+        if (
+          key === id ||
+          (bytes <= previewCacheLimit && cache.current.size <= 3)
+        )
+          break;
+        cache.current.delete(key);
+        bytes -= previewBytes(photo);
+      }
+      commit({
+        items: state.current.items.map((item) =>
+          item.id === id ? { ...item, photo: loaded.document.photo } : item,
+        ),
+        activeId: id,
+      });
+      showPhoto(loaded);
+    },
+    [commit, showPhoto],
+  );
+
+  const selectPhoto = useCallback(
+    (id: string) => {
+      const item = state.current.items.find((item) => item.id === id);
+      if (!item || requested.current === id) return;
+      if (
+        !requested.current &&
+        state.current.activeId === id &&
+        currentPhoto.current
+      )
+        return;
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
+      const token = ++selection.current;
+      requested.current = null;
+      setError('');
+      if (state.current.activeId === id && currentPhoto.current) {
+        setPreviewLoading(false);
+        return;
+      }
+      setPreviewLoading(true);
+      const cached = cache.current.get(id);
+      if (cached) {
+        showFrame(id, cached);
+        return;
+      }
+      requested.current = id;
+      selectionWork.current = selectionWork.current.then(async () => {
+        if (token !== selection.current) return;
+        try {
+          const embedded = await loadEmbeddedPreview(item.file);
+          if (token !== selection.current) {
+            embedded?.dispose();
+            return;
+          }
+          const loaded = embedded ?? (await loadPhoto(item.file));
+          if (token !== selection.current) {
+            loaded.dispose();
+            return;
+          }
+          requested.current = null;
+          showFrame(id, loaded);
+        } catch (cause) {
+          if (token !== selection.current) return;
+          requested.current = null;
+          setPreviewLoading(false);
+          setError(
+            `${item.file.name}: ${cause instanceof Error ? cause.message : 'Could not open photo.'}`,
+          );
+        }
+      });
+    },
+    [showFrame],
+  );
+
+  const requestPhotoDetail = useCallback(
+    async (preview: LoadedPhoto) => {
+      const id = state.current.activeId;
+      if (
+        !id ||
+        !preview.embeddedPreview ||
+        preview !== currentPhoto.current ||
+        requested.current ||
+        detailRequest.current ||
+        failedDetails.current.has(preview)
+      )
+        return;
+      const token = selection.current;
+      const isCurrent = () =>
+        token === selection.current && preview === currentPhoto.current;
+      detailRequest.current = preview;
+      setDetailLoading(preview);
+      try {
+        const loaded = await loadPhoto(preview.sourceFile);
+        if (isCurrent()) showFrame(id, loaded);
+        else loaded.dispose();
+      } catch {
+        if (isCurrent()) {
+          failedDetails.current.add(preview);
+          setError(
+            `${preview.sourceFile.name}: Could not load full RAW detail.`,
+          );
+        }
+      } finally {
+        detailRequest.current = null;
+        setDetailLoading(null);
+      }
+    },
+    [showFrame],
+  );
+
   const openFiles = useCallback(
     async (files: readonly File[]) => {
       if (!files.length) return;
@@ -46,6 +208,7 @@ export function usePhotoSession() {
         document.activeElement.blur();
       busy.current = true;
       const token = ++generation.current;
+      const initialSelection = selection.current;
       setError('');
       setPreviewLoading(true);
       setProgress({ done: 0, total: files.length });
@@ -61,7 +224,22 @@ export function usePhotoSession() {
           let loaded: LoadedPhoto | undefined;
           let thumbnailUrl: string | undefined;
           try {
-            loaded = await loadPhoto(file, { snapshotSource: true });
+            loaded = await loadEmbeddedPreview(file);
+            if (!loaded && generation.current === token) {
+              // Keep full-decode fallback behind the requested preview.
+              let pending = selectionWork.current;
+              await pending;
+              while (
+                pending !== selectionWork.current &&
+                generation.current === token
+              ) {
+                pending = selectionWork.current;
+                await pending;
+              }
+              if (generation.current === token)
+                loaded = await loadPhoto(file, { snapshotSource: true });
+            }
+            if (!loaded) break;
             if (generation.current !== token) break;
             thumbnailUrl = await photoThumbnail(loaded);
             if (generation.current !== token) break;
@@ -77,13 +255,17 @@ export function usePhotoSession() {
             commit({
               ...state.current,
               items: [...state.current.items, item],
-              activeId: activated ? state.current.activeId : id,
             });
             if (!activated) {
-              setPreviewLoading(true);
-              showPhoto(loaded);
-              loaded = undefined;
               activated = true;
+              if (
+                !requested.current &&
+                initialSelection === selection.current
+              ) {
+                setPreviewLoading(true);
+                showFrame(id, loaded);
+                loaded = undefined;
+              }
             }
           } catch (cause) {
             failures.push(
@@ -103,63 +285,29 @@ export function usePhotoSession() {
         if (generation.current === token) {
           busy.current = false;
           setProgress(null);
-          setError(failures.join('\n'));
-          if (!activated) setPreviewLoading(false);
+          if (failures.length)
+            setError((message) =>
+              [message, ...failures].filter(Boolean).join('\n'),
+            );
+          if (!activated && !requested.current) setPreviewLoading(false);
         }
       }
     },
-    [commit, showPhoto],
-  );
-
-  const selectPhoto = useCallback(
-    async (id: string) => {
-      if (
-        busy.current ||
-        (state.current.activeId === id && currentPhoto.current)
-      )
-        return;
-      const item = state.current.items.find((item) => item.id === id);
-      if (!item) return;
-      if (document.activeElement instanceof HTMLElement)
-        document.activeElement.blur();
-      busy.current = true;
-      const token = ++generation.current;
-      setProgress({ done: 0, total: 1 });
-      setPreviewLoading(true);
-      setError('');
-      try {
-        const loaded = await loadPhoto(item.file);
-        if (token !== generation.current) {
-          loaded.dispose();
-          return;
-        }
-        commit({ ...state.current, activeId: id });
-        showPhoto(loaded);
-      } catch (cause) {
-        if (token === generation.current) {
-          setPreviewLoading(false);
-          setError(
-            cause instanceof Error ? cause.message : 'Could not open photo.',
-          );
-        }
-      } finally {
-        if (token === generation.current) {
-          busy.current = false;
-          setProgress(null);
-        }
-      }
-    },
-    [commit, showPhoto],
+    [commit, showFrame],
   );
 
   const cancelImport = useCallback(() => {
     generation.current++;
+    selection.current++;
+    requested.current = null;
     busy.current = false;
     setProgress(null);
     setPreviewLoading(false);
   }, []);
   const closePhoto = useCallback(() => {
     if (busy.current || !state.current.activeId) return;
+    selection.current++;
+    requested.current = null;
     const next = removeSessionFrame(state.current, state.current.activeId);
     commit(next);
     showPhoto(null);
@@ -175,8 +323,17 @@ export function usePhotoSession() {
   }, [cancelImport, commit, showPhoto]);
 
   useEffect(() => {
+    const ids = new Set(state.current.items.map(({ id }) => id));
+    for (const id of cache.current.keys()) {
+      if (!ids.has(id)) cache.current.delete(id);
+    }
+    const cached = new Set(cache.current.values());
     for (const loaded of resources.current) {
-      if (loaded !== photo && loaded !== currentPhoto.current) {
+      if (
+        loaded !== photo &&
+        loaded !== currentPhoto.current &&
+        !cached.has(loaded)
+      ) {
         loaded.dispose();
         resources.current.delete(loaded);
       }
@@ -196,6 +353,8 @@ export function usePhotoSession() {
   useEffect(
     () => () => {
       generation.current++;
+      selection.current++;
+      cache.current.clear();
       for (const loaded of resources.current) loaded.dispose();
       resources.current.clear();
       for (const url of thumbnails.current) URL.revokeObjectURL(url);
@@ -217,5 +376,7 @@ export function usePhotoSession() {
     disposeRoll,
     cancelImport,
     previewReady,
+    requestPhotoDetail,
+    detailLoading,
   };
 }
