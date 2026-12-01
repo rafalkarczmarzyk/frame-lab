@@ -6,6 +6,7 @@ import type { PresetRepository } from '../features/presets/async-preset-store';
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
   decodeCr3?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
+  decodeCr3Linear?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
   startupAbout?: { readonly show: boolean; markShown(): void };
   configuration?: {
     current(): DesktopConfig;

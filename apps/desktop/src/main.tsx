@@ -15,6 +15,7 @@ declare global {
     frameLabDesktop?: {
       platform: string;
       decodeCr3(bytes: ArrayBuffer): Promise<ArrayBuffer>;
+      decodeCr3Linear(bytes: ArrayBuffer): Promise<ArrayBuffer>;
       readConfiguration(
         quality: number,
       ): Promise<{ config: DesktopConfig; warning: string }>;
@@ -79,7 +80,9 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
 }));
 const configListeners = new Set<() => void>();
 configurePlatform({
-  ...(desktop.platform === 'darwin' ? { decodeCr3: desktop.decodeCr3 } : {}),
+  ...(desktop.platform === 'darwin'
+    ? { decodeCr3: desktop.decodeCr3, decodeCr3Linear: desktop.decodeCr3Linear }
+    : {}),
   configuration: {
     current: () => configState.config,
     warning: () => configState.warning,

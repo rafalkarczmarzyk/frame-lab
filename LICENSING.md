@@ -57,6 +57,11 @@ retroactively. Published archives and tags remain unchanged.
 
 ## Upstream notices and source overrides
 
+The macOS bundle includes LibRaw's unmodified `dcraw_emu` tool in
+`Contents/Resources/libraw`, with its copyright, license texts and pinned
+upstream source location. Include its corresponding source when preparing
+downloadable macOS releases.
+
 `licenses/third-party/react-remove-scroll-bar-LICENSE.txt` supplies the MIT text
 for react-remove-scroll-bar 2.3.8, whose npm package omits a LICENSE file.
 Its package.json and README explicitly declare MIT. The full notice is preserved

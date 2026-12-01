@@ -35,6 +35,11 @@ uses `com.framelab.desktop.dev`. Electron profile data lives in
 `app.getPath('appData')/FrameLab`. App configuration uses
 `~/FrameLab/config.json`. Both paths are separate from FrameNote.
 
+On macOS, the development launcher and packaging scripts cache the pinned
+LibRaw command-line decoder in `release/native-tools`. The first run downloads
+and verifies the upstream archive. The development launcher can fall back to
+the system RAW decoder if the download or LibRaw preview fails.
+
 GitHub Actions runs web checks and packages macOS arm64, Windows x64, and
 Linux x64. Package outputs are workflow artifacts with seven-day retention.
 Publication remains a separate release step. See [source distribution](SOURCE_DISTRIBUTION.md)

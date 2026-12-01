@@ -1,7 +1,8 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: import progresywny zapisany w `b01b110`. Porównanie dekoderów
-wykonane, wybór do odbioru. Gałąź: `codex/progressive-cr3-import`.
+Stan: natywny podgląd LibRaw i automatyczny pozytyw przyjęte przez
+użytkownika. Następny etap: korekty wyglądu klatki.
+Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność
 
@@ -74,8 +75,15 @@ w Electronie ani całej sesji rolki.
 | LibRaw 0.22.3, `dcraw_emu -4 -w -o 1 -T` | 0,96–0,99 s | 250 MiB | 6022 × 4024, liniowe sRGB 16-bit |
 | LibRaw 0.22.3, te same opcje + `-h` | 0,31 s na plik | 105 MiB | 3011 × 2012, liniowe sRGB 16-bit |
 
-Proponowany dekoder desktopu: natywny LibRaw w osobnym procesie,
-z liniowym RGB w pamięci, bez zapisu pośredniego TIFF lub PNG.
+Dekoder desktopu: natywny LibRaw w osobnym procesie. Pełny podgląd
+używa RGB ze stdout i koduje JPEG do wyświetlenia; przy awarii wraca
+do `sips`. Pozytyw w podglądzie korzysta z osobnego liniowego RGB16
+z LibRaw w połowie rozdzielczości. JPEG i PNG korzystają z tego samego
+silnika po linearyzacji w Web Workerze. Do odbioru otworzyć obie klatki
+referencyjne, porównać **Negative / Positive** i przełączyć klatkę podczas
+konwersji. Kontrola typów i kompilacja desktopu przeszły. Testy i próba
+w oknie aplikacji pozostają niewykonane. Pełna rozdzielczość pozytywu
+i korekty pozostają otwarte.
 Połowa rozdzielczości jest kandydatem na szybki podgląd edycji.
 Wersja pełna ma inny obszar obrazu niż wynik `sips`. Uzgodnić orientację
 i kadr, zanim podmienimy podgląd. Porównać jakość pozytywów z
@@ -94,6 +102,13 @@ więc do porównania należy odtworzyć geometrię na pochodnej CR3 i
 porównywać ten sam fragment w tej samej przestrzeni barw. Użyć par
 do oceny skóry, cieni i zachowania różnych dominant światła.
 Pliki źródłowe i ich pochodne pozostają poza Git.
+
+Próbka konwersji porównuje prototyp automatyczny z TIFF-ami w
+`release/decoder-evaluation/negative-comparison.jpg`. Użyto liniowego
+RGB LibRaw, estymacji bazy per kanał z wnętrza klatki i tej samej krzywej
+dla obu zdjęć. W prototypie kadr jest przybliżony i odbity poziomo.
+Pozytywy mają za jasne cienie. Druga klatka ma żółtą dominantę względem
+referencji. Dopasowanie balansu i krzywej pozostaje częścią odbioru.
 
 ### Pozostałe prace
 

@@ -9,12 +9,15 @@ import { execFileSync } from 'node:child_process';
 import { stageDesktopLegal } from './stage-desktop-legal.mjs';
 import { verifyPackagedLegal } from './verify-packaged-legal.mjs';
 import { configureDesktopTools } from './tools-desktop.mjs';
+import { desktopLibRawDirectory } from './desktop-libraw.mjs';
 
 // Isolated staging avoids packaging workspace dependencies or stale local builds.
 const stage = await mkdtemp(join(tmpdir(), 'framelab-dist-'));
 const root = process.cwd();
 const useComposer =
   process.platform === 'darwin' && (await configureDesktopTools());
+const libraw =
+  process.platform === 'darwin' ? await desktopLibRawDirectory() : undefined;
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 const electron = JSON.parse(
   await readFile('node_modules/electron/package.json', 'utf8'),
@@ -94,6 +97,7 @@ await build({
     artifactName: 'FrameLab-${version}-${os}-${arch}.${ext}',
     mac: {
       target: ['dmg'],
+      extraResources: libraw ? [{ from: libraw, to: 'libraw' }] : [],
       icon: resolve(
         root,
         useComposer

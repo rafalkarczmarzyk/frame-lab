@@ -10,6 +10,8 @@
 - Open Canon CR3 photos in the macOS desktop app using the system RAW decoder.
 - Show embedded CR3 previews immediately and load full detail for the active
   frame in the background. Cache recent previews for faster navigation.
+- Use native LibRaw to load full CR3 previews on macOS, with a system decoder fallback.
+- Automatically invert color negative scans, with a Negative / Positive preview switch.
 
 ## 0.1.0-beta
 

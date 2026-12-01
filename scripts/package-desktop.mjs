@@ -8,6 +8,7 @@ import { packager } from '@electron/packager';
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { stageDesktopLegal } from './stage-desktop-legal.mjs';
 import { verifyPackagedLegal } from './verify-packaged-legal.mjs';
+import { desktopLibRawDirectory } from './desktop-libraw.mjs';
 const signed = process.argv.includes('--signed');
 const identity = process.env.DEVELOPER_ID?.trim();
 if (signed) {
@@ -53,6 +54,9 @@ for (const name of [
   await cp(`apps/desktop/${name}`, `${stage}/${name}`, { recursive: true });
 await cp('release/desktop-build/update-check.cjs', `${stage}/update-check.cjs`);
 await stageDesktopLegal(stage);
+const libraw = await desktopLibRawDirectory();
+const librawResource = `${stage}/libraw`;
+await cp(libraw, librawResource, { recursive: true });
 const result = await packager({
   dir: stage,
   out: 'release',
@@ -74,6 +78,8 @@ const result = await packager({
     .version,
   electronZipDir: process.env.FRAMELAB_ELECTRON_ZIP_DIR,
   icon,
+  ignore: [/^\/libraw(?:\/|$)/u],
+  extraResource: [librawResource],
   osxSign: {
     identity: signed ? identity : '-',
     identityValidation: signed,

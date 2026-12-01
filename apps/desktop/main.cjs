@@ -1,6 +1,7 @@
 const {
   app,
   BrowserWindow,
+  nativeImage,
   protocol,
   net,
   session,
@@ -56,12 +57,52 @@ function trusted(event) {
     isRendererUrl(event.senderFrame.url)
   );
 }
+async function decodeLibRawPreview(executable, source) {
+  const { stdout } = await runFile(
+    executable,
+    ['-w', '-o', '1', '-Z', '-', source],
+    { encoding: 'buffer', timeout: 60_000, maxBuffer: 150_001_024 },
+  );
+  const header = /^P6\n(\d+) (\d+)\n255\n/u.exec(
+    stdout.toString('ascii', 0, 64),
+  );
+  if (!header) throw Error('Invalid LibRaw preview header.');
+  const width = Number(header[1]);
+  const height = Number(header[2]);
+  const pixels = width * height;
+  const rgb = stdout.subarray(header[0].length);
+  if (
+    width < 1 ||
+    height < 1 ||
+    width > 16_384 ||
+    height > 16_384 ||
+    pixels > 50_000_000 ||
+    rgb.length !== pixels * 3
+  )
+    throw Error('Invalid LibRaw preview dimensions.');
+  const bitmap = Buffer.allocUnsafe(pixels * 4);
+  for (let input = 0, output = 0; input < rgb.length; input += 3, output += 4) {
+    bitmap[output] = rgb[input + 2];
+    bitmap[output + 1] = rgb[input + 1];
+    bitmap[output + 2] = rgb[input];
+    bitmap[output + 3] = 255;
+  }
+  const jpeg = nativeImage
+    .createFromBitmap(bitmap, { width, height })
+    .toJPEG(98);
+  if (!jpeg.length) throw Error('Could not encode the LibRaw preview.');
+  return Uint8Array.from(jpeg).buffer;
+}
 app.whenReady().then(async () => {
   await configuration.load();
   if (process.platform === 'darwin') {
-    ipcMain.handle('photo-decode-cr3', async (event, bytes) => {
+    const libraw = app.isPackaged
+      ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
+      : process.env.FRAMELAB_LIBRAW;
+    ipcMain.handle('photo-decode-cr3', async (event, bytes, linear = false) => {
       if (
         !trusted(event) ||
+        typeof linear !== 'boolean' ||
         !(bytes instanceof ArrayBuffer) ||
         bytes.byteLength < 16 ||
         bytes.byteLength > 100_000_000 ||
@@ -75,6 +116,25 @@ app.whenReady().then(async () => {
         const source = path.join(directory, 'source.cr3');
         const output = path.join(directory, 'preview.png');
         await writeFile(source, Buffer.from(bytes));
+        if (linear) {
+          if (!libraw) throw Error('LibRaw is unavailable.');
+          const { stdout } = await runFile(
+            libraw,
+            ['-4', '-w', '-o', '1', '-h', '-Z', '-', source],
+            { encoding: 'buffer', timeout: 60_000, maxBuffer: 80_001_024 },
+          );
+          return Uint8Array.from(stdout).buffer;
+        }
+        if (libraw) {
+          try {
+            return await decodeLibRawPreview(libraw, source);
+          } catch (error) {
+            console.warn(
+              'LibRaw preview failed; falling back to macOS RAW.',
+              error.message,
+            );
+          }
+        }
         await runFile(
           '/usr/bin/sips',
           ['-s', 'format', 'png', source, '--out', output],

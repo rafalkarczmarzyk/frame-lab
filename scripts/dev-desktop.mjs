@@ -6,9 +6,10 @@ import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { desktopExecutable } from './desktop-runtime.mjs';
+import { desktopLibRawDirectory } from './desktop-libraw.mjs';
 
 const runFile = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -69,6 +70,14 @@ for (const signal of ['SIGINT', 'SIGTERM'])
 
 async function start() {
   const executable = await desktopExecutable();
+  const libraw =
+    process.platform === 'darwin'
+      ? await desktopLibRawDirectory().catch((error) => {
+          console.warn(
+            `LibRaw unavailable, using macOS RAW preview: ${error.message}`,
+          );
+        })
+      : undefined;
   if (stopping) return;
   await buildAdapter();
   if (stopping) return;
@@ -88,6 +97,10 @@ async function start() {
   }
   const url = server.resolvedUrls.local[0];
   const env = { ...process.env, FRAMELAB_DEV_SERVER_URL: url };
+  if (libraw) {
+    env.FRAMELAB_LIBRAW = join(libraw, 'dcraw_emu');
+    console.log('RAW decoder: LibRaw');
+  }
   delete env.ELECTRON_RUN_AS_NODE;
   const launch = () => {
     if (stopping) return;

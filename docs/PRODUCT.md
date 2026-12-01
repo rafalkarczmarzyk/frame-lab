@@ -7,6 +7,8 @@ color negatives. Photos are processed locally. The interface is English.
 
 - Import JPEG or PNG scans individually or in batches and append to the current roll.
 - On macOS, import Canon CR3 files using the system RAW decoder for the preview.
+- Automatically preview a color negative as a positive. Use **Negative / Positive**
+  to compare against the original scan.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Show a disabled **Export · Coming soon** action.
@@ -18,5 +20,5 @@ color negatives. Photos are processed locally. The interface is English.
 3. Correct individual frames.
 4. Export 16-bit TIFF files for Lightroom Classic.
 
-Negative conversion, corrections, and file output are planned for later
+Roll calibration, frame corrections, and file output are planned for later
 iterations.

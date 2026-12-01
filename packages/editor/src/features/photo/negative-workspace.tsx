@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ScanLine } from 'lucide-react';
 import { Stage, Layer, Group, Rect, Image as CanvasImage } from 'react-konva';
 import type Konva from 'konva';
 import { EditorWorkspace, ToolSidebar } from '@/components/layout/editor-workspace';
 import { SidebarSection } from '@/components/layout/sidebar-section';
+import { Select } from '@/components/ui/select';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PhotoIcon } from '@/components/icons/photo-icon';
 import { formatBytes } from '@/lib/format-bytes';
 import { EmptyPhotoCanvas } from './empty-workspace';
@@ -13,9 +16,15 @@ import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
+import { useColorNegative } from './use-color-negative';
 
 const padding = 28;
 const emptyDimensions = { width: 1000, height: 1000 };
+const processes = [{ value: 'color-negative', label: 'Color Negative' }];
+const views = [
+  { value: 'negative', label: 'Negative' },
+  { value: 'positive', label: 'Positive' },
+] as const;
 
 export function NegativeWorkspace({
   photo,
@@ -50,6 +59,15 @@ export function NegativeWorkspace({
   const layer = useRef<Konva.Layer>(null);
   const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
+  const [process, setProcess] = useState('color-negative');
+  const [view, setView] = useState<'negative' | 'positive'>('positive');
+  const conversion = useColorNegative(
+    process === 'color-negative' ? photo?.sourceFile : undefined,
+  );
+  const positive =
+    view === 'positive' && conversion && 'image' in conversion
+      ? conversion
+      : undefined;
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -88,10 +106,16 @@ export function NegativeWorkspace({
   const fit = navigation.state.setting === 'fit';
   const pixelRatio = navigation.pixelRatio;
   useEffect(() => {
-    if (photo?.embeddedPreview && ready && !loading && !detailLoading) {
+    if (
+      view === 'negative' &&
+      photo?.embeddedPreview &&
+      ready &&
+      !loading &&
+      !detailLoading
+    ) {
       onRequestPhotoDetail?.(photo);
     }
-  }, [photo, ready, loading, detailLoading, onRequestPhotoDetail]);
+  }, [view, photo, ready, loading, detailLoading, onRequestPhotoDetail]);
   useLayoutEffect(() => {
     layer.current?.getCanvas().setPixelRatio(pixelRatio);
     layer.current?.batchDraw();
@@ -153,7 +177,11 @@ export function NegativeWorkspace({
                   >
                     <Group x={padding + x} y={padding + y} scaleX={scale} scaleY={scale}>
                       <Rect width={width} height={height} fill={alphaMatte} />
-                      <CanvasImage image={image} width={width} height={height} />
+                      <CanvasImage
+                        image={positive?.image ?? image}
+                        width={width}
+                        height={height}
+                      />
                     </Group>
                   </Layer>
                 </Stage>
@@ -171,7 +199,7 @@ export function NegativeWorkspace({
             photo={dimensions}
             viewport={viewport}
             view={navigation.state.view}
-            preview={thumbnail ?? ''}
+            preview={positive?.overviewUrl ?? thumbnail ?? ''}
             mode={fit ? 'fit' : 'manual'}
             status={loading ? 'busy' : !photo ? 'empty' : disabled || !thumbnail ? 'busy' : 'ready'}
             onZoom={navigation.zoom}
@@ -190,6 +218,35 @@ export function NegativeWorkspace({
                 <div className="flex justify-between gap-2"><dt>File size</dt><dd>{formatBytes(photo.document.photo.byteLength)}</dd></div>
               </dl>
             ) : <p className="text-xs text-content-muted">No photo open</p>}
+          </SidebarSection>
+          <SidebarSection
+            id="process"
+            title="Process"
+            icon={<ScanLine />}
+            iconTone="primary"
+          >
+            <div className="space-y-2">
+              <Select
+                aria-label="Process"
+                options={processes}
+                value={process}
+                onValueChange={setProcess}
+              />
+              <SegmentedControl
+                label="Preview mode"
+                options={views}
+                value={view}
+                onValueChange={setView}
+                disabled={!photo}
+              />
+              {photo && view === 'positive' && !positive && (
+                <p role="status" className="text-xs text-content-secondary">
+                  {conversion && 'error' in conversion
+                    ? conversion.error
+                    : 'Converting negative…'}
+                </p>
+              )}
+            </div>
           </SidebarSection>
         </div>
       </ToolSidebar>
