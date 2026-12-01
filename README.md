@@ -27,8 +27,8 @@ and drag, or the Navigator overview. **Fit** recenters the frame and adapts to
 window size. **Export · Coming soon** marks the future output action.
 
 The planned workflow starts with Canon EOS R6 Mark II CR3 scans, converts the
-entire color-negative roll, allows frame-by-frame correction, then exports
-16-bit TIFF for Lightroom Classic.
+entire color-negative roll, allows frame-by-frame correction, then exports a
+frame or the full roll as 16-bit TIFF, PNG, or JPEG.
 
 See [development](docs/DEVELOPMENT.md), [design system](docs/DESIGN_SYSTEM.md),
 [upstream provenance](docs/UPSTREAM.md), and [licensing](LICENSING.md).

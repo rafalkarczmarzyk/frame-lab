@@ -5,6 +5,11 @@ import { removeSessionFrame, type PhotoRollState } from './session-state';
 import { photoThumbnail } from './photo-thumbnail';
 import { readCr3Preview } from './cr3-preview';
 import { platform } from '@/lib/platform';
+import {
+  changeOrientation,
+  originalOrientation,
+  type OrientationAction,
+} from '../../../../core/src/photo-orientation';
 
 const previewCacheLimit = 160 * 1024 * 1024;
 
@@ -77,6 +82,27 @@ export function usePhotoSession() {
     if (!requested.current && currentPhoto.current === loaded)
       setPreviewLoading(false);
   }, []);
+  const orientPhoto = useCallback(
+    (action: OrientationAction) => {
+      const { activeId, items } = state.current;
+      if (!activeId) return;
+      commit({
+        activeId,
+        items: items.map((item) =>
+          item.id === activeId
+            ? {
+                ...item,
+                orientation: changeOrientation(
+                  item.orientation ?? originalOrientation,
+                  action,
+                ),
+              }
+            : item,
+        ),
+      });
+    },
+    [commit],
+  );
   const showFrame = useCallback(
     (id: string, loaded: LoadedPhoto) => {
       cache.current.delete(id);
@@ -376,6 +402,7 @@ export function usePhotoSession() {
     disposeRoll,
     cancelImport,
     previewReady,
+    orientPhoto,
     requestPhotoDetail,
     detailLoading,
   };

@@ -14,12 +14,15 @@ import { FilmRollFrame } from '@/components/brand/film-roll-frame';
 import { FilmRollLeader } from '@/components/brand/film-roll-leader';
 import { FilmRollEnd } from '@/components/brand/film-roll-end';
 import { cn } from '@/lib/utils';
+import { orientedImageStyle } from '@/lib/oriented-image-style';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import './film-roll.css';
 
 export interface FilmRollPhoto {
   id: string;
   src: string;
   name: string;
+  orientation?: PhotoOrientation;
 }
 
 export interface FilmRollProps {
@@ -286,6 +289,7 @@ export function FilmRoll({
                     alt=""
                     draggable={false}
                     decoding="async"
+                    style={orientedImageStyle(photo.orientation)}
                   />
                 </span>
                 <FilmRollFrame className="film-roll-overlay" />

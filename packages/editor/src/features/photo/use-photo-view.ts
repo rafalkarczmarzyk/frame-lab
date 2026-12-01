@@ -10,6 +10,7 @@ import { usePlatform } from '@/hooks/use-platform';
 import { platformOS, wheelIntent } from '@/lib/platform-os';
 import { NavigatorSession, initialNavigatorState } from './navigator-state';
 import { minimumScale, type Size, type View } from './navigator-geometry';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 
 function blockedTarget(target: EventTarget | null) {
   return (
@@ -26,6 +27,7 @@ export function usePhotoView({
   documentKey,
   disabled,
   liveKeys,
+  orientation,
 }: {
   host: RefObject<HTMLDivElement | null>;
   photo: Size;
@@ -33,6 +35,7 @@ export function usePhotoView({
   documentKey: string;
   disabled: boolean;
   liveKeys?: readonly string[];
+  orientation?: PhotoOrientation;
 }) {
   const [session] = useState(() => new NavigatorSession());
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -73,8 +76,8 @@ export function usePhotoView({
   useLayoutEffect(() => {
     finishPanRef.current();
     editingDrag.current = false;
-    session.configure(documentKey, photo, viewport);
-  }, [session, documentKey, photo, viewport]);
+    session.configure(documentKey, photo, viewport, undefined, orientation);
+  }, [session, documentKey, photo, viewport, orientation]);
   useEffect(() => {
     session.retain(liveKeys);
   }, [session, liveKeys]);

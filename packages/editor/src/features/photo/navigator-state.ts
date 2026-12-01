@@ -6,6 +6,13 @@ import {
   type Size,
   type View,
 } from './navigator-geometry';
+import {
+  originalOrientation,
+  orientedSize,
+  orientPoint,
+  unorientPoint,
+  type PhotoOrientation,
+} from '../../../../core/src/photo-orientation';
 export type ZoomSetting = 'fit' | number;
 export interface NavigatorState {
   setting: ZoomSetting;
@@ -119,18 +126,27 @@ export function resizeNavigator(
   state: NavigatorState,
   photo: Size,
   viewport: Size,
+  previousOrientation = originalOrientation,
+  orientation = originalOrientation,
 ): NavigatorState {
   state = finishZoom(state);
-  const resolutionScale = state.photo.width / photo.width;
-  const center = {
-    x:
-      (state.viewport.width / 2 - state.view.x) /
-      state.view.scale /
-      resolutionScale,
-    y:
-      ((state.viewport.height / 2 - state.view.y) / state.view.scale) *
-      (photo.height / state.photo.height),
-  };
+  const resolutionScale =
+    orientedSize(state.photo, previousOrientation).width /
+    orientedSize(photo, orientation).width;
+  const center = orientPoint(
+    unorientPoint(
+      {
+        x:
+          (state.viewport.width / 2 - state.view.x) /
+          (state.view.scale * state.photo.width),
+        y:
+          (state.viewport.height / 2 - state.view.y) /
+          (state.view.scale * state.photo.height),
+      },
+      previousOrientation,
+    ),
+    orientation,
+  );
   const next = { ...state, photo, viewport };
   const view = zoomView(
     state.view,
@@ -143,8 +159,8 @@ export function resizeNavigator(
   const positioned = constrainView(
     {
       ...view,
-      x: viewport.width / 2 - center.x * view.scale,
-      y: viewport.height / 2 - center.y * view.scale,
+      x: viewport.width / 2 - center.x * photo.width * view.scale,
+      y: viewport.height / 2 - center.y * photo.height * view.scale,
     },
     photo,
     viewport,
@@ -166,6 +182,7 @@ export function resizeNavigator(
 /** Session-only view state. Never passed to the document, presets or edit history. */
 export class NavigatorSession {
   private entries = new Map<string, NavigatorState>();
+  private orientations = new Map<string, PhotoOrientation>();
   private key = '';
   private snapshot: NavigatorState | null = null;
   private listeners = new Set<() => void>();
@@ -181,24 +198,36 @@ export class NavigatorSession {
     photo: Size,
     viewport: Size,
     liveKeys?: readonly string[],
+    orientation = originalOrientation,
   ) {
+    const previousOrientation =
+      this.orientations.get(key) ?? originalOrientation;
     if (
       key === this.key &&
       this.snapshot &&
       this.snapshot.photo.width === photo.width &&
       this.snapshot.photo.height === photo.height &&
       this.snapshot.viewport.width === viewport.width &&
-      this.snapshot.viewport.height === viewport.height
+      this.snapshot.viewport.height === viewport.height &&
+      previousOrientation.quarterTurns === orientation.quarterTurns &&
+      previousOrientation.mirrored === orientation.mirrored
     ) {
       this.prune(liveKeys);
       return;
     }
     this.finish();
     this.key = key;
+    this.orientations.set(key, orientation);
     const prior = this.entries.get(key);
     this.publish(
       prior
-        ? resizeNavigator(prior, photo, viewport)
+        ? resizeNavigator(
+            prior,
+            photo,
+            viewport,
+            previousOrientation,
+            orientation,
+          )
         : initialNavigatorState(photo, viewport),
     );
     this.prune(liveKeys);
@@ -207,7 +236,10 @@ export class NavigatorSession {
   private prune(keys?: readonly string[]) {
     if (keys)
       for (const key of this.entries.keys())
-        if (key !== this.key && !keys.includes(key)) this.entries.delete(key);
+        if (key !== this.key && !keys.includes(key)) {
+          this.entries.delete(key);
+          this.orientations.delete(key);
+        }
   }
   private publish(state: NavigatorState) {
     this.entries.set(this.key, state);

@@ -1,4 +1,5 @@
 import type { Photo } from '../../../../core/src/document';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import type { SessionDocument } from './session-document';
 
 export interface PhotoFrame {
@@ -6,6 +7,7 @@ export interface PhotoFrame {
   file: File;
   photo: Photo;
   thumbnailUrl: string;
+  orientation?: PhotoOrientation;
 }
 export interface SessionPhoto extends PhotoFrame {
   editor: SessionDocument;

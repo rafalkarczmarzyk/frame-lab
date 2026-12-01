@@ -10,6 +10,7 @@ color negatives. Photos are processed locally. The interface is English.
 - Automatically preview a color negative as a positive. Use **Negative / Positive**
   to compare against the original scan.
 - Adjust tone and color per frame, or sample a neutral area on the positive.
+- Rotate or flip individual frames and reset to the source orientation.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Show a disabled **Export · Coming soon** action.
@@ -19,7 +20,8 @@ color negatives. Photos are processed locally. The interface is English.
 1. Import CR3 files from the Canon EOS R6 Mark II.
 2. Automatically convert the whole roll.
 3. Correct individual frames.
-4. Export 16-bit TIFF files for Lightroom Classic.
+4. Export a frame or the full roll as 16-bit TIFF, PNG, or JPEG, with the
+   selected orientation and image corrections applied. TIFF is intended for
+   further editing in Lightroom Classic.
 
-Roll calibration, orientation, metadata editing, and file output are planned for later
-iterations.
+Roll calibration and metadata editing are planned for later iterations.

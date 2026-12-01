@@ -7,7 +7,16 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Contrast, Palette, ScanLine } from 'lucide-react';
+import {
+  Contrast,
+  FlipHorizontal2,
+  FlipVertical2,
+  Palette,
+  RotateCcw,
+  RotateCw,
+  ScanLine,
+  Undo2,
+} from 'lucide-react';
 import { Stage, Layer, Group, Rect, Image as CanvasImage } from 'react-konva';
 import type Konva from 'konva';
 import {
@@ -19,10 +28,18 @@ import { Select } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
+import {
+  originalOrientation,
+  orientedSize,
+  unorientPoint,
+  type OrientationAction,
+  type PhotoOrientation,
+} from '../../../../core/src/photo-orientation';
 import { PhotoIcon } from '@/components/icons/photo-icon';
 import { formatBytes } from '@/lib/format-bytes';
 import { EmptyPhotoCanvas } from './empty-workspace';
@@ -41,6 +58,13 @@ const processes = [{ value: 'color-negative', label: 'Color Negative' }];
 const views = [
   { value: 'negative', label: 'Negative' },
   { value: 'positive', label: 'Positive' },
+] as const;
+const orientationControls = [
+  ['left', 'Rotate left 90°', RotateCcw],
+  ['right', 'Rotate right 90°', RotateCw],
+  ['horizontal', 'Flip horizontally', FlipHorizontal2],
+  ['vertical', 'Flip vertically', FlipVertical2],
+  ['reset', 'Reset orientation', Undo2],
 ] as const;
 const adjustmentSections = [
   {
@@ -80,6 +104,8 @@ export function NegativeWorkspace({
   onPreviewReady,
   onRequestPhotoDetail,
   detailLoading,
+  orientation = originalOrientation,
+  onOrientPhoto,
 }: {
   photo: LoadedPhoto | null;
   thumbnail?: string;
@@ -94,6 +120,8 @@ export function NegativeWorkspace({
   onPreviewReady?: (photo: LoadedPhoto) => void;
   onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
   detailLoading?: LoadedPhoto | null;
+  orientation?: PhotoOrientation;
+  onOrientPhoto?: (action: OrientationAction) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
@@ -161,7 +189,11 @@ export function NegativeWorkspace({
     };
   }, [photo, ready, onPreviewReady]);
 
-  const dimensions = photo?.document.photo.dimensions ?? emptyDimensions;
+  const sourceDimensions = photo?.document.photo.dimensions ?? emptyDimensions;
+  const dimensions = useMemo(
+    () => orientedSize(sourceDimensions, orientation),
+    [sourceDimensions, orientation],
+  );
   const { width, height } = dimensions;
   const viewport = useMemo(
     () => ({
@@ -178,6 +210,7 @@ export function NegativeWorkspace({
     documentKey,
     disabled: disabled || pickingNeutral,
     liveKeys: viewKeys,
+    orientation,
   });
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
@@ -206,8 +239,8 @@ export function NegativeWorkspace({
     photo?.previewImage &&
     scale * pixelRatio <=
       Math.min(
-        photo.previewImage.width / width,
-        photo.previewImage.height / height,
+        photo.previewImage.width / sourceDimensions.width,
+        photo.previewImage.height / sourceDimensions.height,
       )
       ? photo.previewImage
       : photo?.image;
@@ -258,10 +291,11 @@ export function NegativeWorkspace({
               v >= 1
             )
               return;
+            const source = unorientPoint({ x: u, y: v }, orientation);
             const sampled = pickNeutral(
               positive.image,
-              u * positive.image.width,
-              v * positive.image.height,
+              source.x * positive.image.width,
+              source.y * positive.image.height,
               adjustments,
             );
             if (!sampled) {
@@ -317,11 +351,21 @@ export function NegativeWorkspace({
                       scaleY={scale}
                     >
                       <Rect width={width} height={height} fill={alphaMatte} />
-                      <CanvasImage
-                        image={positive?.image ?? image}
-                        width={width}
-                        height={height}
-                      />
+                      <Group
+                        x={width / 2}
+                        y={height / 2}
+                        scaleX={orientation.mirrored ? -1 : 1}
+                      >
+                        <Group rotation={orientation.quarterTurns * 90}>
+                          <CanvasImage
+                            image={positive?.image ?? image}
+                            x={-sourceDimensions.width / 2}
+                            y={-sourceDimensions.height / 2}
+                            width={sourceDimensions.width}
+                            height={sourceDimensions.height}
+                          />
+                        </Group>
+                      </Group>
                     </Group>
                   </Layer>
                 </Stage>
@@ -342,6 +386,7 @@ export function NegativeWorkspace({
             viewport={viewport}
             view={navigation.state.view}
             preview={positive?.overviewUrl ?? thumbnail ?? ''}
+            orientation={orientation}
             mode={fit ? 'fit' : 'manual'}
             status={
               loading
@@ -426,6 +471,36 @@ export function NegativeWorkspace({
               )}
             </div>
           </SidebarSection>
+          {photo && (
+            <SidebarSection
+              id="orientation"
+              title="Orientation"
+              icon={<RotateCw />}
+            >
+              <div
+                role="group"
+                aria-label="Frame orientation"
+                className="flex flex-wrap gap-1"
+              >
+                {orientationControls.map(([action, label, Icon]) => (
+                  <IconButton
+                    key={action}
+                    label={label}
+                    disabled={
+                      !onOrientPhoto ||
+                      loading ||
+                      (action === 'reset' &&
+                        !orientation.quarterTurns &&
+                        !orientation.mirrored)
+                    }
+                    onClick={() => onOrientPhoto?.(action)}
+                  >
+                    <Icon aria-hidden="true" />
+                  </IconButton>
+                ))}
+              </div>
+            </SidebarSection>
+          )}
           {photo &&
             adjustmentSections.map(({ title, icon: Icon, controls }) => (
               <SidebarSection

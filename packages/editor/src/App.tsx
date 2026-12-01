@@ -47,11 +47,13 @@ export default function App() {
     previewReady,
     requestPhotoDetail,
     detailLoading,
+    orientPhoto,
   } = usePhotoSession();
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
     [session.items],
   );
+  const activeFrame = session.items.find(({ id }) => id === session.activeId);
   const loading = !!progress;
   const input = useRef<HTMLInputElement>(null);
   const importQueue = useRef<File[][]>([]);
@@ -230,10 +232,9 @@ export default function App() {
             onRequestPhotoDetail={requestPhotoDetail}
             detailLoading={detailLoading}
             zoomHost={zoomHost}
-            thumbnail={
-              session.items.find(({ id }) => id === session.activeId)
-                ?.thumbnailUrl
-            }
+            thumbnail={activeFrame?.thumbnailUrl}
+            orientation={activeFrame?.orientation}
+            onOrientPhoto={orientPhoto}
             filmRoll={
               session.items.length > 0 && (
                 <FilmRoll
@@ -242,6 +243,7 @@ export default function App() {
                     id: item.id,
                     src: item.thumbnailUrl,
                     name: item.photo.name,
+                    orientation: item.orientation,
                   }))}
                   activePhotoId={session.activeId ?? undefined}
                   onSelectPhoto={(id) => void selectPhoto(id)}

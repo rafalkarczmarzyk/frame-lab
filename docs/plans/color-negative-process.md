@@ -1,7 +1,7 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: korekty tonu i koloru zatwierdzone do lokalnego commita.
-Następny etap: orientacja klatki. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
+Stan: korekty tonu i koloru zapisane w `a11c873`. Orientacja klatki
+do odbioru. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
 Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność
@@ -163,14 +163,17 @@ rolce są otwarte.
    obroty i odbicia użytkownika w osiach aktualnie wyświetlanego obrazu.
    Uzgodnić transformację podglądu, miniatury, Navigatora i współrzędnych
    próbnika. Zmiany niezależne dla każdej klatki.
-4. **Metadane analogowe.** Pola **Camera**, **Lens**, **Film** z ręcznym
-   wpisem, lokalną listą ostatnich wartości i akcją **Apply to roll**.
-   Przełącznik **Remove scanner camera metadata** dla wynikowych danych
-   klatki. Zachować źródłowe metadane do odczytu i żadnych zmian nie
-   zapisywać do oryginału. Przy późniejszym zapisie TIFF weryfikować
-   w Lightroom Classic mapowanie aparatu i obiektywu, zapis filmu w XMP
-   oraz brak danych identyfikujących aparat skanujący, jego obiektyw
-   i MakerNotes po włączeniu opcji. Zapis TIFF jest osobnym etapem.
+   Zaimplementowano obrót ±90°, odbicia w osiach wyświetlanego obrazu i
+   reset. Ręczny odbiór obejmuje zestaw obrót → odbicie, zmianę klatki,
+   podgląd Negative / Positive oraz reset. Oryginał pozostaje bez zmian.
+   Kontrola typów i kompilacja desktopu przeszły. Ręczny odbiór otwarty.
+4. **Pozytyw w pełnej rozdzielczości** z korektami klatki, renderowany w
+   tle po szybkim podglądzie.
+5. **Eksport klatki lub całej rolki** do 16-bitowego TIFF-a, PNG lub JPEG.
+   Zapisać zastosowany obrót, odbicia i korekty obrazu; eksport nie zmienia
+   oryginałów. TIFF służy do dalszej edycji w Lightroom Classic. Edycja
+   [metadanych analogowych](../NICE_TO_HAVE.md#metadane-analogowe) jest
+   odłożona i nie warunkuje eksportu.
 
 ## Kryteria odbioru
 
@@ -220,7 +223,7 @@ Odbiór w aplikacji i pomiary responsywności pozostają otwarte.
 | AC-02 | Jedna próbka maski działa dla zgodnej rolki, a korekta klatki dotyczy tylko tej klatki. | Porównanie CR3 z pozytywami RawTherapee, także przy braku widocznej maski. |
 | AC-03 | Zmiana ustawień i powrót do klatki z podglądem w pamięci nie powtarzają dekodowania RAW. | Pomiar na rolce CR3; próg ustalić po pomiarze bazowym. |
 | AC-04 | Obrót, oba odbicia i reset są spójne w podglądzie, miniaturze i Navigatorze. | Ręczna weryfikacja na asymetrycznym zdjęciu z orientacją EXIF. |
-| AC-05 | Można ustawić aparat, obiektyw i film dla klatki lub rolki, a podgląd metadanych wyniku respektuje usunięcie danych aparatu cyfrowego. | Porównanie źródła i metadanych wyniku. Faktyczny zapis sprawdzić w zadaniu eksportu. |
+| AC-05 | Można wyeksportować pozytyw pojedynczej klatki lub całej rolki jako 16-bitowy TIFF, PNG albo JPEG, z aktualną orientacją i korektami. | Ręczny eksport każdego formatu i zakresu; porównać wymiary, orientację i wygląd z podglądem. |
 
 AC-03 ma zaimplementowany cache podglądów. Pomiary i przeliczanie
 ustawień procesu pozostają otwarte. Pozostałe kryteria oczekują na

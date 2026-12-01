@@ -3,6 +3,8 @@ import { ShipWheel } from 'lucide-react';
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
 import { InlineInputGroup } from '@/components/ui/inline-input-group';
+import { orientedImageStyle } from '@/lib/oriented-image-style';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import { PhotoZoomField, PhotoZoomSlider } from './photo-zoom-slider';
 import {
   constrainView,
@@ -16,6 +18,7 @@ export interface PhotoNavigatorProps {
   viewport: Size;
   view: View;
   preview: string;
+  orientation?: PhotoOrientation;
   mode: 'fit' | 'manual';
   status?: 'ready' | 'empty' | 'busy' | 'error';
   defaultOpen?: boolean;
@@ -30,6 +33,7 @@ export function PhotoNavigator({
   viewport,
   view,
   preview,
+  orientation,
   mode,
   status = 'ready',
   defaultOpen = true,
@@ -105,7 +109,7 @@ export function PhotoNavigator({
               </p>
             ) : (
               <div
-                className="relative cursor-grab touch-none active:cursor-grabbing"
+                className="relative cursor-grab touch-none [container-type:size] active:cursor-grabbing"
                 style={{
                   width: photo.width * thumbScale,
                   height: photo.height * thumbScale,
@@ -170,6 +174,7 @@ export function PhotoNavigator({
                   alt="Composition overview"
                   draggable={false}
                   className="pointer-events-none block h-full w-full select-none object-cover"
+                  style={orientedImageStyle(orientation)}
                 />
                 <div
                   className="pointer-events-none absolute border-2 border-content-primary"

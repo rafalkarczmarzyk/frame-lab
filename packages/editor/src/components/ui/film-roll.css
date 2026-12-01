@@ -72,6 +72,7 @@
 
 /* Native 148 × 129 px frame: aperture x=8, y=21, 132 × 88 (3:2). */
 .film-roll-photo {
+  container-type: size;
   z-index: 2;
   position: absolute;
   left: calc(100% * 8 / 148);

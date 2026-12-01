@@ -205,6 +205,15 @@ export const CassetteProportions: Story = {
 export const CompactCassette: Story = { args: { cassetteScale: 0.9 } };
 export const SmallCassette: Story = { args: { cassetteScale: 0.85 } };
 
+export const OrientedFrames: Story = {
+  args: {
+    photos: [
+      { ...photos[0]!, orientation: { quarterTurns: 1, mirrored: false } },
+      { ...photos[1]!, orientation: { quarterTurns: 0, mirrored: true } },
+    ],
+  },
+};
+
 export const GraphiteTones: Story = {
   render: (args) => (
     <div className="space-y-5">
