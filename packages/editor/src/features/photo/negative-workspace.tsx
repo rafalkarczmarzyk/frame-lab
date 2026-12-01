@@ -1,12 +1,28 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { ScanLine } from 'lucide-react';
+import { Contrast, Palette, ScanLine } from 'lucide-react';
 import { Stage, Layer, Group, Rect, Image as CanvasImage } from 'react-konva';
 import type Konva from 'konva';
-import { EditorWorkspace, ToolSidebar } from '@/components/layout/editor-workspace';
+import {
+  EditorWorkspace,
+  ToolSidebar,
+} from '@/components/layout/editor-workspace';
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Select } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Slider } from '@/components/ui/slider';
+import { Button } from '@/components/ui/button';
+import {
+  defaultNegativeAdjustments,
+  type NegativeAdjustments,
+} from '../../../../core/src/color-negative';
 import { PhotoIcon } from '@/components/icons/photo-icon';
 import { formatBytes } from '@/lib/format-bytes';
 import { EmptyPhotoCanvas } from './empty-workspace';
@@ -17,6 +33,7 @@ import { PhotoNavigator } from './photo-navigator';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
 import { useColorNegative } from './use-color-negative';
+import { pickNeutral } from './pick-neutral';
 
 const padding = 28;
 const emptyDimensions = { width: 1000, height: 1000 };
@@ -24,6 +41,29 @@ const processes = [{ value: 'color-negative', label: 'Color Negative' }];
 const views = [
   { value: 'negative', label: 'Negative' },
   { value: 'positive', label: 'Positive' },
+] as const;
+const adjustmentSections = [
+  {
+    title: 'Tone',
+    icon: Contrast,
+    controls: [
+      ['exposure', 'Exposure'],
+      ['contrast', 'Contrast'],
+      ['highlights', 'Highlights'],
+      ['shadows', 'Shadows'],
+      ['whites', 'Whites'],
+      ['blacks', 'Blacks'],
+    ],
+  },
+  {
+    title: 'Color',
+    icon: Palette,
+    controls: [
+      ['temperature', 'Temperature'],
+      ['tint', 'Tint'],
+      ['saturation', 'Saturation'],
+    ],
+  },
 ] as const;
 
 export function NegativeWorkspace({
@@ -61,13 +101,42 @@ export function NegativeWorkspace({
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [process, setProcess] = useState('color-negative');
   const [view, setView] = useState<'negative' | 'positive'>('positive');
+  const [frameAdjustments, setFrameAdjustments] = useState(
+    () => new Map<string, NegativeAdjustments>(),
+  );
+  const [neutralPicker, setNeutralPicker] = useState<string | null>(null);
+  const [neutralError, setNeutralError] = useState('');
+  const adjustments =
+    frameAdjustments.get(documentKey) ?? defaultNegativeAdjustments;
+  const adjust = (values: Partial<NegativeAdjustments>) => {
+    setFrameAdjustments((previous) => {
+      const next = new Map(
+        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
+      );
+      next.set(documentKey, {
+        ...(previous.get(documentKey) ?? defaultNegativeAdjustments),
+        ...values,
+      });
+      return next;
+    });
+  };
   const conversion = useColorNegative(
     process === 'color-negative' ? photo?.sourceFile : undefined,
+    adjustments,
   );
   const positive =
     view === 'positive' && conversion && 'image' in conversion
       ? conversion
       : undefined;
+  const pickingNeutral = neutralPicker === documentKey && !!positive;
+  useEffect(() => {
+    if (!pickingNeutral) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNeutralPicker(null);
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [pickingNeutral]);
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -94,13 +163,21 @@ export function NegativeWorkspace({
 
   const dimensions = photo?.document.photo.dimensions ?? emptyDimensions;
   const { width, height } = dimensions;
-  const viewport = useMemo(() => ({
-    width: Math.max(1, size.width - padding * 2),
-    height: Math.max(1, size.height - padding * 2),
-  }), [size]);
+  const viewport = useMemo(
+    () => ({
+      width: Math.max(1, size.width - padding * 2),
+      height: Math.max(1, size.height - padding * 2),
+    }),
+    [size],
+  );
   const disabled = !photo || loading || !ready;
   const navigation = usePhotoView({
-    host, photo: dimensions, viewport, documentKey, disabled, liveKeys: viewKeys,
+    host,
+    photo: dimensions,
+    viewport,
+    documentKey,
+    disabled: disabled || pickingNeutral,
+    liveKeys: viewKeys,
   });
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
@@ -121,21 +198,36 @@ export function NegativeWorkspace({
     layer.current?.batchDraw();
   }, [pixelRatio, photo]);
   const [alphaMatte] = useState(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--color-caption-white').trim(),
+    getComputedStyle(document.documentElement)
+      .getPropertyValue('--color-caption-white')
+      .trim(),
   );
-  const image = photo?.previewImage &&
-    scale * pixelRatio <= Math.min(photo.previewImage.width / width, photo.previewImage.height / height)
-    ? photo.previewImage : photo?.image;
+  const image =
+    photo?.previewImage &&
+    scale * pixelRatio <=
+      Math.min(
+        photo.previewImage.width / width,
+        photo.previewImage.height / height,
+      )
+      ? photo.previewImage
+      : photo?.image;
 
   return (
     <EditorWorkspace>
-      {zoomHost && createPortal(
-        <PhotoZoomSlider
-          compact label="Toolbar zoom" fit={fit} scale={scale} photo={dimensions}
-          viewport={viewport} disabled={disabled} onZoom={navigation.zoom}
-        />,
-        zoomHost,
-      )}
+      {zoomHost &&
+        createPortal(
+          <PhotoZoomSlider
+            compact
+            label="Toolbar zoom"
+            fit={fit}
+            scale={scale}
+            photo={dimensions}
+            viewport={viewport}
+            disabled={disabled}
+            onZoom={navigation.zoom}
+          />,
+          zoomHost,
+        )}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-workspace-base">
         <div
           ref={host}
@@ -147,7 +239,39 @@ export function NegativeWorkspace({
           data-view-mode={fit ? 'fit' : 'manual'}
           tabIndex={photo ? 0 : undefined}
           aria-label="Photo viewport"
-          style={{ cursor: navigation.cursor }}
+          style={{ cursor: pickingNeutral ? 'crosshair' : navigation.cursor }}
+          onClick={(event) => {
+            if (!pickingNeutral || !positive) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const localX = event.clientX - rect.left - padding;
+            const localY = event.clientY - rect.top - padding;
+            const u = (localX - x) / (width * scale);
+            const v = (localY - y) / (height * scale);
+            if (
+              localX < 0 ||
+              localY < 0 ||
+              localX >= viewport.width ||
+              localY >= viewport.height ||
+              u < 0 ||
+              v < 0 ||
+              u >= 1 ||
+              v >= 1
+            )
+              return;
+            const sampled = pickNeutral(
+              positive.image,
+              u * positive.image.width,
+              v * positive.image.height,
+              adjustments,
+            );
+            if (!sampled) {
+              setNeutralError('Pick a neutral area with visible detail.');
+              return;
+            }
+            adjust(sampled);
+            setNeutralError('');
+            setNeutralPicker(null);
+          }}
           className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
         >
           {photo ? (
@@ -166,16 +290,32 @@ export function NegativeWorkspace({
                   </div>
                 </div>
               )}
-              {loadingLabel && <PhotoLoadingIndicator label={loadingLabel} onCancel={onCancelLoading} />}
+              {loadingLabel && (
+                <PhotoLoadingIndicator
+                  label={loadingLabel}
+                  onCancel={onCancelLoading}
+                />
+              )}
               {draggingPhoto && <PhotoDropOverlay />}
-              <div role="img" aria-label={`Photo preview: ${photo.document.photo.name}`}>
+              <div
+                role="img"
+                aria-label={`Photo preview: ${photo.document.photo.name}`}
+              >
                 <Stage width={size.width} height={size.height}>
                   <Layer
-                    ref={layer} listening={false}
-                    clipX={padding} clipY={padding}
-                    clipWidth={viewport.width} clipHeight={viewport.height}
+                    ref={layer}
+                    listening={false}
+                    clipX={padding}
+                    clipY={padding}
+                    clipWidth={viewport.width}
+                    clipHeight={viewport.height}
                   >
-                    <Group x={padding + x} y={padding + y} scaleX={scale} scaleY={scale}>
+                    <Group
+                      x={padding + x}
+                      y={padding + y}
+                      scaleX={scale}
+                      scaleY={scale}
+                    >
                       <Rect width={width} height={height} fill={alphaMatte} />
                       <CanvasImage
                         image={positive?.image ?? image}
@@ -188,7 +328,9 @@ export function NegativeWorkspace({
               </div>
             </>
           ) : (
-            <EmptyPhotoCanvas {...{ loadingLabel, onCancelLoading, draggingPhoto }} />
+            <EmptyPhotoCanvas
+              {...{ loadingLabel, onCancelLoading, draggingPhoto }}
+            />
           )}
         </div>
         {filmRoll}
@@ -201,23 +343,56 @@ export function NegativeWorkspace({
             view={navigation.state.view}
             preview={positive?.overviewUrl ?? thumbnail ?? ''}
             mode={fit ? 'fit' : 'manual'}
-            status={loading ? 'busy' : !photo ? 'empty' : disabled || !thumbnail ? 'busy' : 'ready'}
+            status={
+              loading
+                ? 'busy'
+                : !photo
+                  ? 'empty'
+                  : disabled || !thumbnail
+                    ? 'busy'
+                    : 'ready'
+            }
             onZoom={navigation.zoom}
             onPan={navigation.session.pan}
             onPanStart={() => {
               navigation.beginOverviewPan();
               overviewStart.current = { x, y };
             }}
-            onPanCancel={() => navigation.session.pan(overviewStart.current.x, overviewStart.current.y)}
+            onPanCancel={() =>
+              navigation.session.pan(
+                overviewStart.current.x,
+                overviewStart.current.y,
+              )
+            }
           />
-          <SidebarSection id="photo" title="Photo info" iconTone="photo" icon={<PhotoIcon />}>
+          <SidebarSection
+            id="photo"
+            title="Photo info"
+            iconTone="photo"
+            icon={<PhotoIcon />}
+          >
             {photo ? (
               <dl className="space-y-2 text-xs text-content-secondary">
-                <div><dt className="sr-only">Filename</dt><dd className="break-all font-medium">{photo.document.photo.name}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Dimensions</dt><dd>{width} × {height} px</dd></div>
-                <div className="flex justify-between gap-2"><dt>File size</dt><dd>{formatBytes(photo.document.photo.byteLength)}</dd></div>
+                <div>
+                  <dt className="sr-only">Filename</dt>
+                  <dd className="break-all font-medium">
+                    {photo.document.photo.name}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>Dimensions</dt>
+                  <dd>
+                    {width} × {height} px
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>File size</dt>
+                  <dd>{formatBytes(photo.document.photo.byteLength)}</dd>
+                </div>
               </dl>
-            ) : <p className="text-xs text-content-muted">No photo open</p>}
+            ) : (
+              <p className="text-xs text-content-muted">No photo open</p>
+            )}
           </SidebarSection>
           <SidebarSection
             id="process"
@@ -236,7 +411,10 @@ export function NegativeWorkspace({
                 label="Preview mode"
                 options={views}
                 value={view}
-                onValueChange={setView}
+                onValueChange={(next) => {
+                  setView(next);
+                  setNeutralPicker(null);
+                }}
                 disabled={!photo}
               />
               {photo && view === 'positive' && !positive && (
@@ -248,6 +426,89 @@ export function NegativeWorkspace({
               )}
             </div>
           </SidebarSection>
+          {photo &&
+            adjustmentSections.map(({ title, icon: Icon, controls }) => (
+              <SidebarSection
+                key={title}
+                id={title.toLowerCase()}
+                title={title}
+                icon={<Icon />}
+              >
+                {controls.map(([field, label]) => {
+                  const exposure = field === 'exposure';
+                  const value = adjustments[field];
+                  const formatted = `${value > 0 ? '+' : ''}${exposure ? value.toFixed(2) : value}${exposure ? ' EV' : ''}`;
+                  return (
+                    <div key={field}>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span>{label}</span>
+                        <span className="tabular-nums text-content-secondary">
+                          {formatted}
+                        </span>
+                      </div>
+                      <Slider
+                        label={label}
+                        valueText={formatted}
+                        value={value}
+                        min={exposure ? -4 : -100}
+                        max={exposure ? 4 : 100}
+                        step={exposure ? 0.05 : 1}
+                        disabled={view !== 'positive'}
+                        onValueChange={(next) => adjust({ [field]: next })}
+                      />
+                    </div>
+                  );
+                })}
+                {title === 'Color' && (
+                  <div className="space-y-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={pickingNeutral}
+                      disabled={!positive}
+                      onClick={() => {
+                        setNeutralError('');
+                        setNeutralPicker(pickingNeutral ? null : documentKey);
+                      }}
+                    >
+                      {pickingNeutral
+                        ? 'Cancel neutral picker'
+                        : 'Pick neutral'}
+                    </Button>
+                    {pickingNeutral && (
+                      <p
+                        role="status"
+                        className="text-xs text-content-secondary"
+                      >
+                        {neutralError ||
+                          'Click a neutral gray area in the positive.'}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </SidebarSection>
+            ))}
+          {photo && (
+            <div className="mx-3 mb-3 flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  view !== 'positive' ||
+                  !Object.values(adjustments).some(Boolean)
+                }
+                onClick={() =>
+                  setFrameAdjustments((previous) => {
+                    const next = new Map(previous);
+                    next.delete(documentKey);
+                    return next;
+                  })
+                }
+              >
+                Reset adjustments
+              </Button>
+            </div>
+          )}
         </div>
       </ToolSidebar>
     </EditorWorkspace>

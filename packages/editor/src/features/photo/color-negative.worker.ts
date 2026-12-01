@@ -1,8 +1,17 @@
-import { invertColorNegative } from '../../../../core/src/color-negative';
+import {
+  calibrateColorNegative,
+  renderColorNegative,
+  type NegativeAdjustments,
+} from '../../../../core/src/color-negative';
 import { validateImageSize } from './limits';
 
-type Input = { linearPpm: ArrayBuffer } | { file: File };
-type Result = { image: ImageBitmap; overview: Blob } | { error: string };
+export type NegativeWorkerInput =
+  | { linearPpm: ArrayBuffer }
+  | { file: File }
+  | { adjustments: NegativeAdjustments; draft: boolean };
+export type NegativeWorkerResult =
+  { ready: true } | { image: ImageBitmap; overview: Blob } | { error: string };
+let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 
 function readLinearPpm(bytes: ArrayBuffer) {
   const prefix = new TextDecoder().decode(bytes.slice(0, 64));
@@ -56,24 +65,27 @@ async function readRaster(file: File) {
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<Input>) => {
+self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
-    const { rgb, width, height, alpha } =
-      'linearPpm' in data
-        ? readLinearPpm(data.linearPpm)
-        : await readRaster(data.file);
+    if (!('adjustments' in data)) {
+      const { rgb, width, height, alpha } =
+        'linearPpm' in data
+          ? readLinearPpm(data.linearPpm)
+          : await readRaster(data.file);
+      frame = calibrateColorNegative(rgb, width, height, alpha);
+      self.postMessage({ ready: true } satisfies NegativeWorkerResult);
+      return;
+    }
+    if (!frame) throw Error('The scan is not ready.');
+    const { rgba, width, height } = renderColorNegative(
+      frame,
+      data.adjustments,
+      data.draft ? 3 : 1,
+    );
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d');
     if (!context) throw Error('Could not render the positive.');
-    context.putImageData(
-      new ImageData(
-        invertColorNegative(rgb, width, height, alpha),
-        width,
-        height,
-      ),
-      0,
-      0,
-    );
+    context.putImageData(new ImageData(rgba, width, height), 0, 0);
     const scale = Math.min(1, 320 / Math.max(width, height));
     const overviewCanvas = new OffscreenCanvas(
       Math.max(1, Math.round(width * scale)),
@@ -91,7 +103,7 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
     );
     const overview = await overviewCanvas.convertToBlob();
     const image = canvas.transferToImageBitmap();
-    self.postMessage({ image, overview } satisfies Result, {
+    self.postMessage({ image, overview } satisfies NegativeWorkerResult, {
       transfer: [image],
     });
   } catch (error) {
@@ -100,6 +112,6 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
         error instanceof Error
           ? error.message
           : 'Could not render the positive.',
-    } satisfies Result);
+    } satisfies NegativeWorkerResult);
   }
 };

@@ -2,14 +2,29 @@ const levels = 65_536;
 const channelPowers = [1.16, 1.08, 0.93];
 const luminanceWeights = [0.2126, 0.7152, 0.0722];
 
+export const defaultNegativeAdjustments = {
+  exposure: 0,
+  contrast: 0,
+  highlights: 0,
+  shadows: 0,
+  whites: 0,
+  blacks: 0,
+  temperature: 0,
+  tint: 0,
+  saturation: 0,
+};
+export type NegativeAdjustments = typeof defaultNegativeAdjustments;
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
 function percentile(values: number[], fraction: number, fallback: number) {
   if (!values.length) return fallback;
   values.sort((a, b) => a - b);
   return values[Math.floor((values.length - 1) * fraction)] ?? fallback;
 }
 
-/** Render an automatic positive from interleaved linear RGB16 samples. */
-export function invertColorNegative(
+/** Estimate the film base and tonal range once for a decoded frame. */
+export function calibrateColorNegative(
   rgb: Uint16Array,
   width: number,
   height: number,
@@ -56,25 +71,81 @@ export function invertColorNegative(
     ),
   );
   const white = Math.max(0.01, percentile(luminance, 0.992, 1));
+  return { rgb, width, height, alpha, curves, white };
+}
+
+export function renderColorNegative(
+  {
+    rgb,
+    width,
+    height,
+    alpha,
+    curves,
+    white,
+  }: ReturnType<typeof calibrateColorNegative>,
+  adjustments: NegativeAdjustments,
+  step: number,
+) {
+  const exposure = 2 ** adjustments.exposure;
+  const temperature = adjustments.temperature / 100;
+  const tint = adjustments.tint / 100;
+  const gains = [
+    2 ** (0.65 * temperature + 0.25 * tint),
+    2 ** (-0.5 * tint),
+    2 ** (-0.65 * temperature + 0.25 * tint),
+  ];
   const display = curves.map((curve) =>
-    Uint8Array.from(curve, (value) => {
-      const linear = (value / white) ** 1.18;
-      const mapped = Math.min(1, (1.28 * linear) / (linear + 0.72));
-      const srgb =
-        mapped <= 0.0031308
-          ? 12.92 * mapped
-          : 1.055 * mapped ** (1 / 2.4) - 0.055;
-      return Math.round(srgb * 255);
+    Float32Array.from(curve, (value) => {
+      const linear = ((value * exposure) / white) ** 1.18;
+      return (1.28 * linear) / (linear + 0.72);
     }),
   );
-  const rgba = new Uint8ClampedArray(width * height * 4);
+  const tableSize = 4096;
+  const tone = Float32Array.from({ length: tableSize }, (_, index) => {
+    const light = index / (tableSize - 1);
+    const dark = 1 - light;
+    return (
+      (adjustments.contrast * 2.5 * light * dark * (2 * light - 1) +
+        adjustments.highlights * light ** 2 * dark +
+        adjustments.shadows * light * dark ** 2 +
+        adjustments.whites * 0.24 * light ** 3 +
+        adjustments.blacks * 0.15 * dark ** 3) /
+      100
+    );
+  });
+  const srgb = Uint8Array.from({ length: tableSize }, (_, index) => {
+    const linear = index / (tableSize - 1);
+    return Math.round(
+      255 *
+        (linear <= 0.0031308
+          ? 12.92 * linear
+          : 1.055 * linear ** (1 / 2.4) - 0.055),
+    );
+  });
+  const saturation = 1 + adjustments.saturation / 100;
+  const toDisplay = (linear: number) =>
+    srgb[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
+  const outWidth = Math.ceil(width / step);
+  const outHeight = Math.ceil(height / step);
+  const rgba = new Uint8ClampedArray(outWidth * outHeight * 4);
   const [red, green, blue] = display;
-  if (!red || !green || !blue) return rgba;
-  for (let pixel = 0, i = 0, j = 0; j < rgba.length; pixel++, i += 3, j += 4) {
-    rgba[j] = red[rgb[i] ?? 0] ?? 0;
-    rgba[j + 1] = green[rgb[i + 1] ?? 0] ?? 0;
-    rgba[j + 2] = blue[rgb[i + 2] ?? 0] ?? 0;
-    rgba[j + 3] = alpha?.[pixel] ?? 255;
+  const [gainRed, gainGreen, gainBlue] = gains;
+  if (!red || !green || !blue || !gainRed || !gainGreen || !gainBlue)
+    throw Error('Could not prepare color conversion.');
+  for (let y = 0, j = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step, j += 4) {
+      const pixel = y * width + x;
+      const i = pixel * 3;
+      const r = (red[rgb[i] ?? 0] ?? 0) * gainRed;
+      const g = (green[rgb[i + 1] ?? 0] ?? 0) * gainGreen;
+      const b = (blue[rgb[i + 2] ?? 0] ?? 0) * gainBlue;
+      const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const offset = tone[Math.round(clamp(light) * (tableSize - 1))] ?? 0;
+      rgba[j] = toDisplay(light + (r - light) * saturation + offset);
+      rgba[j + 1] = toDisplay(light + (g - light) * saturation + offset);
+      rgba[j + 2] = toDisplay(light + (b - light) * saturation + offset);
+      rgba[j + 3] = alpha?.[pixel] ?? 255;
+    }
   }
-  return rgba;
+  return { rgba, width: outWidth, height: outHeight };
 }

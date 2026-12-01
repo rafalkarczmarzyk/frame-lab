@@ -1,7 +1,7 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: natywny podgląd LibRaw i automatyczny pozytyw przyjęte przez
-użytkownika. Następny etap: korekty wyglądu klatki.
+Stan: korekty tonu i koloru zatwierdzone do lokalnego commita.
+Następny etap: orientacja klatki. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
 Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność
@@ -83,7 +83,7 @@ silnika po linearyzacji w Web Workerze. Do odbioru otworzyć obie klatki
 referencyjne, porównać **Negative / Positive** i przełączyć klatkę podczas
 konwersji. Kontrola typów i kompilacja desktopu przeszły. Testy i próba
 w oknie aplikacji pozostają niewykonane. Pełna rozdzielczość pozytywu
-i korekty pozostają otwarte.
+pozostaje otwarta.
 Połowa rozdzielczości jest kandydatem na szybki podgląd edycji.
 Wersja pełna ma inny obszar obrazu niż wynik `sips`. Uzgodnić orientację
 i kadr, zanim podmienimy podgląd. Porównać jakość pozytywów z
@@ -204,6 +204,13 @@ rolce są otwarte.
   **Whites**, **Blacks**. **Color**: **Temperature**, **Tint**,
   **Saturation**, **Pick neutral**. Regulacje dotyczą aktualnego pozytywu.
   Suwaki startują od zera i mają reset do automatycznego pozytywu.
+
+Podczas zmiany suwaka worker renderuje obraz roboczy co trzeci piksel,
+a po 150 ms bez zmian renderuje aktualny podgląd w jakości źródła
+roboczego. Dane klatki i kalibracja pozostają w workerze podczas
+edycji. W odbiorze porównać ustawienia dwóch klatek, reset i próbnik
+neutralnego szarego obszaru. Kontrola typów i kompilacja desktopu przeszły.
+Odbiór w aplikacji i pomiary responsywności pozostają otwarte.
 
 ### Odbiór etapów
 

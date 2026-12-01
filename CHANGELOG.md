@@ -12,6 +12,7 @@
   frame in the background. Cache recent previews for faster navigation.
 - Use native LibRaw to load full CR3 previews on macOS, with a system decoder fallback.
 - Automatically invert color negative scans, with a Negative / Positive preview switch.
+- Add per-frame tone and color adjustments, with a neutral color picker and live preview.
 
 ## 0.1.0-beta
 
