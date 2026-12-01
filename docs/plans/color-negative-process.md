@@ -1,7 +1,7 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: import progresywny zaakceptowany do lokalnego commita. Baza: `199829e`.
-Gałąź: `codex/progressive-cr3-import`. Następny etap: wybór dekodera do konwersji.
+Stan: import progresywny zapisany w `b01b110`. Porównanie dekoderów
+wykonane, wybór do odbioru. Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność
 
@@ -59,6 +59,43 @@ Gałąź: `codex/progressive-cr3-import`. Następny etap: wybór dekodera do kon
   wydajności i limity zasobów dobierać osobno na każdej platformie.
 
 ## Etapy
+
+### Wynik porównania dekoderów
+
+Na Apple M1 Pro z macOS 27.2.1 wykonano po jednym pomiarze każdego
+wariantu na dwóch lokalnych plikach C-RAW z Canon EOS R6 Mark II. Czas
+obejmuje proces i zapis wyniku na dysk; dla `sips` także kopię wejścia.
+RSS dotyczy procesu narzędzia. Pomiary nie obejmują IPC, renderowania
+w Electronie ani całej sesji rolki.
+
+| Ścieżka | Czas | Maks. RSS | Wynik |
+| ------- | ---- | --------- | ----- |
+| `sips → PNG` | 4,52 s na plik | 680–692 MiB | 6000 × 4000, 16-bitowy Display P3 |
+| LibRaw 0.22.3, `dcraw_emu -4 -w -o 1 -T` | 0,96–0,99 s | 250 MiB | 6022 × 4024, liniowe sRGB 16-bit |
+| LibRaw 0.22.3, te same opcje + `-h` | 0,31 s na plik | 105 MiB | 3011 × 2012, liniowe sRGB 16-bit |
+
+Proponowany dekoder desktopu: natywny LibRaw w osobnym procesie,
+z liniowym RGB w pamięci, bez zapisu pośredniego TIFF lub PNG.
+Połowa rozdzielczości jest kandydatem na szybki podgląd edycji.
+Wersja pełna ma inny obszar obrazu niż wynik `sips`. Uzgodnić orientację
+i kadr, zanim podmienimy podgląd. Porównać jakość pozytywów z
+RawTherapee po wpięciu procesu, doprecyzować przestrzeń roboczą i
+sprawdzić również zwykły RAW. WASM pozostaje kandydatem dla webu.
+LibRaw zgłasza etap i iterację w callbacku. Przed zaprojektowaniem
+paska 0–100% ustalić, które etapy raportują użyteczny postęp.
+
+### Klatki odniesienia
+
+Pary `IMG_4040.CR3` / `IMG_4040.tif` i `IMG_4041.CR3` /
+`IMG_4041.tif` są lokalnymi próbkami użytkownika. TIFF-y to pozytywy
+wyeksportowane z RawTherapee 5.13, RGB 16-bit, profil RTv4_sRGB,
+3400 × 2270. Kadrowanie i odbicie poziome są już zapisane w referencjach,
+więc do porównania należy odtworzyć geometrię na pochodnej CR3 i
+porównywać ten sam fragment w tej samej przestrzeni barw. Użyć par
+do oceny skóry, cieni i zachowania różnych dominant światła.
+Pliki źródłowe i ich pochodne pozostają poza Git.
+
+### Pozostałe prace
 
 Pierwszy etap wdrożenia to desktopowy import progresywny. Pokazać rolkę
 z osadzonych podglądów, gdy są dostępne, i nadać priorytet dekodowaniu
