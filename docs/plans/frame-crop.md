@@ -1,7 +1,6 @@
 # Kadrowanie klatki
 
-Stan: etapy 1 i 2 wdrożone, do odbioru. Eksport wdrożony, do odbioru. Wspólny edytor web i desktop. Prognoza wydania
-`0.2.0-beta`; wersja manifestów na etapie prac pozostaje bez zmian.
+Stan: etapy 1 i 2 wdrożone, do odbioru. Eksport wdrożony, do odbioru. Wspólny edytor web i desktop. Pierwsza wersja produktu: `0.0.1-alpha`.
 
 ## Interfejs
 

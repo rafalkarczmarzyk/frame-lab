@@ -1,8 +1,7 @@
 # Metadane analogowe w eksporcie
 
 Stan: panel, lokalny katalog i historia wpisów gotowe do odbioru.
-Zapis XMP w TIFF, JPG i PNG wdrożony, do odbioru w Lightroom Classic. Wspólny edytor web i desktop. Prognoza wydania
-`0.2.0-beta`; wersja manifestów pozostaje bez zmian podczas prac.
+Zapis XMP w TIFF, JPG i PNG wdrożony, do odbioru w Lightroom Classic. Wspólny edytor web i desktop. Pierwsza wersja produktu: `0.0.1-alpha`.
 
 ## Interfejs i stan
 

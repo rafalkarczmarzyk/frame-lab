@@ -35,15 +35,15 @@ export async function choosePhotos(page, files) {
 
 export async function checkPhotoWorkflow(page, resize) {
   const exportAction = page.getByRole('button', {
-    name: 'Export · Coming soon',
+    name: 'Export JPG',
+    exact: true,
   });
   await expect(exportAction).toBeDisabled();
   await choosePhotos(page, landscape);
   await expect(preview(page, landscapeName)).toBeVisible();
-  await expect(frame(page, landscapeName)).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('region', { name: 'Photo film roll' }),
+  ).toHaveCount(0);
 
   await choosePhotos(page, [portrait, fixture('20261021-IMG_9959.jpg')]);
   await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
@@ -95,5 +95,5 @@ export async function checkPhotoWorkflow(page, resize) {
     .poll(async () => Number(await canvas.getAttribute('data-view-scale')))
     .toBeLessThan(fitScale);
   await expect(canvas).toHaveAttribute('data-view-mode', 'fit');
-  await expect(exportAction).toBeDisabled();
+  await expect(exportAction).toBeEnabled();
 }

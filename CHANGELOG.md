@@ -4,6 +4,8 @@
 
 - Show developed previews in the film roll with each frame’s saved crop and adjustments.
 
+## [0.0.1-alpha] - 2026-12-02
+
 - Bootstrap FrameLab from FrameNote with shared web and Electron entry points.
 - Import JPEG and PNG into a local photo roll, switch frames, and inspect them
   using the inherited Navigator, Fit, zoom and pan controls.
@@ -26,7 +28,3 @@
 - Use the full viewport and allow limited panning past the image edges.
 - Suggest analog cameras, lenses, and films in the Metadata panel, with local recent entries.
 - Embed per-frame camera, lens, film, author, capture time, and film ISO metadata in TIFF, JPG, and PNG exports.
-
-## 0.1.0-beta
-
-Initial development version.

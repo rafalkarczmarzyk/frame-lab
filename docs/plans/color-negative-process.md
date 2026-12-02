@@ -21,9 +21,7 @@ Gałąź: `codex/progressive-cr3-import`.
 - Obrót o 90° w lewo i w prawo, odbicie poziome i pionowe, reset orientacji.
   Edycje są niedestrukcyjne. Dane sprzętu rejestrującego skan i dane analogowego
   zdjęcia są osobnymi elementami modelu.
-- Prognoza kolejnego wydania zawierającego tę funkcję: `0.2.0-beta`.
-  W czasie implementacji wersja pozostaje `0.1.0-beta`, a zmiany trafiają
-  pod Unreleased.
+- Pierwsza wersja produktu: `0.0.1-alpha`.
 
 ## Granica dekodowania i procesu
 
