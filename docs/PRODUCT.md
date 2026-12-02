@@ -17,6 +17,10 @@ color negatives. Photos are processed locally. The interface is English.
 - Rotate or flip individual frames and reset to the source orientation.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
+- Toggle **Histogram** in the toolbar to see RGB distribution over the
+  photo. **Scan** measures the linear preview before inversion and
+  **Positive** measures the developed preview.
+  The chart samples the full preview and reports both channel limits.
 - Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full
   roll as a ZIP containing one developed image per frame.
 

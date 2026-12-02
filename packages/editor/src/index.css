@@ -62,6 +62,9 @@
   --color-turquoise: #00bfb3;
   --color-yellow: #ffd400;
   --color-red: #ff8585;
+  --color-histogram-red: var(--color-red);
+  --color-histogram-green: #78dd92;
+  --color-histogram-blue: #83b3ff;
   --color-crimson: #ef233c;
   --color-rose-brown: #8b635c;
 }

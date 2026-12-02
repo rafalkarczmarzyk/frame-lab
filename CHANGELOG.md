@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Toggle a translucent RGB histogram over the photo to inspect the scan, positive, and per-channel clipping while adjusting it.
+- Put Navigator above Photo info in the photo sidebar.
+
 - Give developed negatives deeper shadows and preserve color through highlight compression using a shared luminance curve.
 - Adjust temperature and tint separately for shadows and highlights in the Color by tone panel.
 

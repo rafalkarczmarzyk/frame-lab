@@ -10,19 +10,25 @@ import {
   readLinearPpm,
   readRaster,
 } from './read-negative-source';
+import {
+  measurePhotoHistogram,
+  type HistogramMode,
+  type PhotoHistogram,
+} from './photo-histogram-data';
 
 export type NegativeWorkerInput =
-  | { linearPpm: ArrayBuffer }
-  | { file: File }
-  | { bitmap: ImageBitmap }
+  | (({ linearPpm: ArrayBuffer } | { file: File } | { bitmap: ImageBitmap }) & {
+      histogramMode?: HistogramMode;
+    })
   | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
-  | { ready: true }
-  | { image: ImageBitmap; overview: Blob }
+  | { ready: true; scanHistogram?: PhotoHistogram }
+  | { image: ImageBitmap; overview: Blob; positiveHistogram?: PhotoHistogram }
   | { filmBase: FilmBase | undefined }
   | { error: string };
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
+let histogramMode: HistogramMode | undefined;
 let sampledFrame:
   { base: FilmBase; frame: NonNullable<typeof frame> } | undefined;
 
@@ -49,8 +55,16 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
           : 'bitmap' in data
             ? readPreviewBitmap(data.bitmap)
             : await readRaster(data.file);
-      frame = calibrateColorNegative(rgb, width, height, alpha);
-      self.postMessage({ ready: true } satisfies NegativeWorkerResult);
+      histogramMode = data.histogramMode;
+      const scanHistogram = histogramMode
+        ? measurePhotoHistogram(rgb, width, height, alpha)
+        : undefined;
+      if (histogramMode !== 'scan')
+        frame = calibrateColorNegative(rgb, width, height, alpha);
+      self.postMessage({
+        ready: true,
+        scanHistogram,
+      } satisfies NegativeWorkerResult);
       return;
     }
     if (!frame) throw Error('The scan is not ready.');
@@ -98,9 +112,14 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
     );
     const overview = await overviewCanvas.convertToBlob();
     const image = canvas.transferToImageBitmap();
-    self.postMessage({ image, overview } satisfies NegativeWorkerResult, {
-      transfer: [image],
-    });
+    const positiveHistogram =
+      histogramMode === 'both'
+        ? measurePhotoHistogram(rgba, width, height)
+        : undefined;
+    self.postMessage(
+      { image, overview, positiveHistogram } satisfies NegativeWorkerResult,
+      { transfer: [image] },
+    );
   } catch (error) {
     self.postMessage({
       error:

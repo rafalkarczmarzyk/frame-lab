@@ -8,6 +8,7 @@ export function useNegativePreview(
   frames: readonly { file: File }[],
   invert: boolean,
   adjustments: NegativeAdjustments,
+  histogramVisible: boolean,
 ) {
   const liveFiles = useMemo(
     () => new Set(frames.map(({ file }) => file)),
@@ -17,10 +18,18 @@ export function useNegativePreview(
     photo?.sourceFile && /\.cr3$/iu.test(photo.sourceFile.name)
       ? photo.sourceFile
       : undefined;
-  const { result: conversion, requestFilmBase } = useColorNegative(
-    invert ? photo?.sourceFile : undefined,
+  const {
+    result: conversion,
+    requestFilmBase,
+    scanHistogram,
+  } = useColorNegative(
+    invert || histogramVisible ? photo?.sourceFile : undefined,
     adjustments,
-    { liveFiles, raster: rawFile ? undefined : photo?.image },
+    {
+      liveFiles,
+      raster: rawFile ? undefined : photo?.image,
+      histogramMode: invert ? 'both' : 'scan',
+    },
   );
   const [detailFile, setDetailFile] = useState<File>();
   const needsRawDetail = !!rawFile && detailFile === rawFile;
@@ -66,6 +75,7 @@ export function useNegativePreview(
     rawDetailPending,
     requestFilmBase,
     requestFullFilmBase,
+    scanHistogram,
     detailFile,
     setDetailFile,
   };

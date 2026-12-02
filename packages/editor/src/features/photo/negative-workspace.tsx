@@ -30,6 +30,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ChartNoAxesCombined,
   Check,
   Contrast,
   CornerUpLeft,
@@ -81,6 +82,7 @@ import type { LoadedPhoto } from './load-photo';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
+import { PhotoHistogram } from './photo-histogram';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
   defaultColorPreset,
@@ -228,6 +230,8 @@ export function NegativeWorkspace({
   const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [process, setProcess] = useState('color-negative');
+  const [histogramVisible, setHistogramVisible] = useState(false);
+  const histogramId = useId();
   const invert = process === 'color-negative';
   const {
     frameAdjustments,
@@ -336,13 +340,20 @@ export function NegativeWorkspace({
     fullPositive,
     fullDimensions,
     previewPositive,
+    scanHistogram,
     positive,
     rawDetailPending,
     requestFilmBase,
     requestFullFilmBase,
     detailFile,
     setDetailFile,
-  } = useNegativePreview(photo, exportPhotos, invert, adjustments);
+  } = useNegativePreview(
+    photo,
+    exportPhotos,
+    invert,
+    adjustments,
+    histogramVisible,
+  );
   const activeColorPicker =
     colorPicker?.documentKey === documentKey && positive
       ? colorPicker.mode
@@ -654,17 +665,29 @@ export function NegativeWorkspace({
     <EditorWorkspace>
       {zoomHost &&
         createPortal(
-          <PhotoZoomSlider
-            compact
-            label="Toolbar zoom"
-            fit={fit}
-            fitMargin={fitMargin}
-            scale={scale}
-            photo={output}
-            viewport={viewport}
-            disabled={disabled}
-            onZoom={navigation.zoom}
-          />,
+          <div className="flex min-w-0 items-center gap-2">
+            <PhotoZoomSlider
+              compact
+              label="Toolbar zoom"
+              fit={fit}
+              fitMargin={fitMargin}
+              scale={scale}
+              photo={output}
+              viewport={viewport}
+              disabled={disabled}
+              onZoom={navigation.zoom}
+            />
+            <IconButton
+              label="Histogram"
+              aria-controls={histogramId}
+              aria-pressed={histogramVisible && !!photo}
+              disabled={!photo}
+              className="aria-pressed:bg-tone-hover"
+              onClick={() => setHistogramVisible((visible) => !visible)}
+            >
+              <ChartNoAxesCombined aria-hidden="true" />
+            </IconButton>
+          </div>,
           zoomHost,
         )}
       {exportTarget &&
@@ -951,6 +974,21 @@ export function NegativeWorkspace({
             />
           )}
         </div>
+        <div
+          id={histogramId}
+          hidden={!histogramVisible || !photo}
+          className="pointer-events-none absolute top-3 left-3 z-10 w-64 max-w-[calc(100%-1.5rem)]"
+        >
+          <PhotoHistogram
+            scan={scanHistogram}
+            positive={previewPositive?.positiveHistogram}
+            hasPhoto={!!photo}
+            inverted={invert}
+            error={
+              conversion && 'error' in conversion ? conversion.error : undefined
+            }
+          />
+        </div>
         {filmRoll?.(rollThumbnails, (item) =>
           settingsActions('film', item.id, item.name),
         )}
@@ -999,35 +1037,6 @@ export function NegativeWorkspace({
               : 'min-h-0 flex-1 overflow-y-auto'
           }
         >
-          <SidebarSection
-            id="photo"
-            title="Photo info"
-            iconTone="photo"
-            icon={<PhotoIcon />}
-          >
-            {photo ? (
-              <dl className="space-y-2 text-xs text-content-secondary">
-                <div>
-                  <dt className="sr-only">Filename</dt>
-                  <dd className="break-all font-medium">
-                    {photo.document.photo.name}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>Dimensions</dt>
-                  <dd>
-                    {width} × {height} px
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>File size</dt>
-                  <dd>{formatBytes(photo.document.photo.byteLength)}</dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="text-xs text-content-muted">No photo open</p>
-            )}
-          </SidebarSection>
           <PhotoNavigator
             panMargin={0.25}
             fitMargin={fitMargin}
@@ -1066,6 +1075,35 @@ export function NegativeWorkspace({
               )
             }
           />
+          <SidebarSection
+            id="photo"
+            title="Photo info"
+            iconTone="photo"
+            icon={<PhotoIcon />}
+          >
+            {photo ? (
+              <dl className="space-y-2 text-xs text-content-secondary">
+                <div>
+                  <dt className="sr-only">Filename</dt>
+                  <dd className="break-all font-medium">
+                    {photo.document.photo.name}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>Dimensions</dt>
+                  <dd>
+                    {width} × {height} px
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>File size</dt>
+                  <dd>{formatBytes(photo.document.photo.byteLength)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="text-xs text-content-muted">No photo open</p>
+            )}
+          </SidebarSection>
           {photo && (
             <SidebarSection
               id="orientation"

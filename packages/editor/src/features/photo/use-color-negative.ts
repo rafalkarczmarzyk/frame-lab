@@ -9,11 +9,14 @@ import type {
   NegativeWorkerInput,
   NegativeWorkerResult,
 } from './color-negative.worker';
+import type { HistogramMode, PhotoHistogram } from './photo-histogram-data';
 
 type Preview = {
   image: ImageBitmap;
   overviewUrl: string;
   adjustments: NegativeAdjustments;
+  scanHistogram?: PhotoHistogram;
+  positiveHistogram?: PhotoHistogram;
 };
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
@@ -35,19 +38,25 @@ export function useColorNegative(
     fullResolution = false,
     liveFiles,
     raster,
+    histogramMode,
   }: {
     fullResolution?: boolean;
     liveFiles?: ReadonlySet<File>;
     raster?: HTMLImageElement;
+    histogramMode?: HistogramMode;
   } = {},
 ) {
   const request = useMemo(
-    () => ({ file, fullResolution, raster }),
-    [file, fullResolution, raster],
+    () => ({ file, fullResolution, raster, histogramMode }),
+    [file, fullResolution, raster, histogramMode],
   );
   const [rendered, setRendered] = useState<{
     request: typeof request;
     result: Result;
+  }>();
+  const [measured, setMeasured] = useState<{
+    request: typeof request;
+    histogram: PhotoHistogram;
   }>();
   const latest = useRef(adjustments);
   const cache = useRef(new Map<File, Preview>());
@@ -68,7 +77,7 @@ export function useColorNegative(
   }, [adjustments]);
 
   useEffect(() => {
-    const { file, fullResolution, raster } = request;
+    const { file, fullResolution, raster, histogramMode } = request;
     if (!file) return;
     let active = true;
     const controller = new AbortController();
@@ -77,7 +86,8 @@ export function useColorNegative(
     let ready = false;
     let settled: Preview | undefined;
     let started = false;
-    const retained = retainedPreviews.get(file);
+    const retained =
+      histogramMode === 'scan' ? undefined : retainedPreviews.get(file);
     if (retained) {
       retainedPreviews.delete(file);
       if (retained.adjustments === latest.current) {
@@ -88,6 +98,7 @@ export function useColorNegative(
     }
     const cached =
       retained?.adjustments === latest.current ? retained : undefined;
+    let scanHistogram = cached?.scanHistogram;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let desired = { adjustments: latest.current, draft: false };
     let inFlight: typeof desired | undefined;
@@ -106,6 +117,7 @@ export function useColorNegative(
     const pump = () => {
       if (
         !ready ||
+        histogramMode === 'scan' ||
         !worker ||
         inFlight ||
         desired === lastSent ||
@@ -116,7 +128,7 @@ export function useColorNegative(
       worker.postMessage(inFlight satisfies NegativeWorkerInput);
     };
     const update = (next: NegativeAdjustments) => {
-      if (desired.adjustments === next) return;
+      if (histogramMode === 'scan' || desired.adjustments === next) return;
       clearTimeout(timer);
       desired = { adjustments: next, draft: true };
       start();
@@ -176,6 +188,11 @@ export function useColorNegative(
           return;
         }
         if ('ready' in data) {
+          if (!active) return;
+          if (data.scanHistogram) {
+            scanHistogram = data.scanHistogram;
+            setMeasured({ request, histogram: scanHistogram });
+          }
           ready = true;
           if (pendingSample) {
             worker?.postMessage({
@@ -197,6 +214,8 @@ export function useColorNegative(
             image: data.image,
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
+            scanHistogram,
+            positiveHistogram: data.positiveHistogram,
           };
           if (!completed.draft) settled = result;
           previews.add(result);
@@ -207,9 +226,10 @@ export function useColorNegative(
         pump();
       };
       worker.onerror = () => fail('Could not render the positive.');
-      if ('linearPpm' in input) worker.postMessage(input, [input.linearPpm]);
-      else if ('bitmap' in input) worker.postMessage(input, [input.bitmap]);
-      else worker.postMessage(input);
+      const source = { ...input, histogramMode } satisfies NegativeWorkerInput;
+      if ('linearPpm' in source) worker.postMessage(source, [source.linearPpm]);
+      else if ('bitmap' in source) worker.postMessage(source, [source.bitmap]);
+      else worker.postMessage(source);
     };
 
     function start() {
@@ -313,5 +333,11 @@ export function useColorNegative(
     if (result) retirePreviews.current?.(result);
   }, [result]);
 
-  return { result, requestFilmBase };
+  const scanHistogram =
+    measured?.request === request
+      ? measured.histogram
+      : result && 'image' in result
+        ? result.scanHistogram
+        : undefined;
+  return { result, requestFilmBase, scanHistogram };
 }
