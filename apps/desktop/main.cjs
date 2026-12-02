@@ -21,6 +21,7 @@ const { requestUpdate } = require('./update-check.cjs');
 const { startupWindowGeometry } = require('./window-geometry.cjs');
 let systemFonts;
 const decodedRawFiles = new Map();
+const rawDecodeRequests = new Map();
 const rawChunkBytes = 8 * 1024 * 1024;
 app.setName('FrameLab');
 app.setAppUserModelId('com.framelab.desktop');
@@ -143,22 +144,37 @@ app.whenReady().then(async () => {
     });
     ipcMain.handle(
       'photo-decode-cr3',
-      async (event, bytes, linear = false, fullResolution = false) => {
+      async (
+        event,
+        bytes,
+        linear = false,
+        fullResolution = false,
+        requestId,
+      ) => {
         if (
           !trusted(event) ||
           typeof linear !== 'boolean' ||
           typeof fullResolution !== 'boolean' ||
           (fullResolution && !linear) ||
+          (linear &&
+            (typeof requestId !== 'string' ||
+              !/^[0-9a-f-]{36}$/u.test(requestId) ||
+              rawDecodeRequests.has(requestId))) ||
           !validCr3(bytes)
         )
           throw Error('Invalid Canon CR3 file.');
-        const directory = await mkdtemp(
-          path.join(app.getPath('temp'), 'framelab-cr3-'),
-        );
+        const controller = linear ? new AbortController() : undefined;
+        if (controller) rawDecodeRequests.set(requestId, controller);
+        const signal = controller?.signal;
+        let directory;
         try {
+          directory = await mkdtemp(
+            path.join(app.getPath('temp'), 'framelab-cr3-'),
+          );
           const source = path.join(directory, 'source.cr3');
           const output = path.join(directory, 'preview.png');
-          await writeFile(source, Buffer.from(bytes));
+          await writeFile(source, Buffer.from(bytes), { signal });
+          signal?.throwIfAborted();
           if (linear) {
             if (!libraw) throw Error('LibRaw is unavailable.');
             const { stdout } = await runFile(
@@ -176,9 +192,11 @@ app.whenReady().then(async () => {
               {
                 encoding: 'buffer',
                 timeout: 120_000,
+                signal,
                 maxBuffer: fullResolution ? 320_001_024 : 80_001_024,
               },
             );
+            signal.throwIfAborted();
             if (fullResolution) {
               const header = /^P6\n(\d+) (\d+)\n65535\n/u.exec(
                 stdout.toString('ascii', 0, 64),
@@ -226,10 +244,16 @@ app.whenReady().then(async () => {
           const preview = await readFile(output);
           return Uint8Array.from(preview).buffer;
         } finally {
-          await rm(directory, { recursive: true, force: true });
+          if (controller) rawDecodeRequests.delete(requestId);
+          if (directory) await rm(directory, { recursive: true, force: true });
         }
       },
     );
+    ipcMain.handle('photo-cancel-cr3-decode', (event, requestId) => {
+      if (!trusted(event) || typeof requestId !== 'string')
+        throw Error('Invalid RAW cancellation request.');
+      rawDecodeRequests.get(requestId)?.abort();
+    });
     ipcMain.handle('photo-read-cr3-linear-chunk', (event, id, offset) => {
       if (
         !trusted(event) ||

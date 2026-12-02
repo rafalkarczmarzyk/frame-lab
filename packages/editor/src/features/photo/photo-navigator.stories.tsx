@@ -243,7 +243,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Navigator: controlled Navigator panel and lightweight photo/ruler demonstrator. The application integrates this same Navigator with PhotoWorkspace.',
+          'Navigator: controlled Navigator panel and lightweight photo/ruler demonstrator. FrameLab uses the same Navigator in the negative workspace.',
       },
     },
   },

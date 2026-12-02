@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import type Konva from 'konva';
-import type { Size } from './navigator-geometry';
+import type { Size } from '../photo/navigator-geometry';
 
 /** Rasterize only composition changes, using the preview's scene and bounded output. */
 export function useCompositionOverview(

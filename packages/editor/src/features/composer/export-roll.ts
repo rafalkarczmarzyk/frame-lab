@@ -6,8 +6,8 @@ import {
   addExportMetadata,
   type ExportMetadataOptions,
 } from '@/features/caption/export-metadata';
-import { loadPhoto } from './load-photo';
-import type { SessionPhoto } from './session-state';
+import { loadPhoto } from '../photo/load-photo';
+import type { SessionPhoto } from '../photo/session-state';
 
 export interface RollExportOptions {
   quality: number;

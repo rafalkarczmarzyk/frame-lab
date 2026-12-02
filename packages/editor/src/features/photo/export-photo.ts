@@ -54,7 +54,7 @@ export async function renderPhotoExport({
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
-      return decode(bytes);
+      return decode(bytes, signal);
     });
     rawExportQueue = pending.then(
       () => {},

@@ -1,16 +1,16 @@
-import { dragSample, fullDragPreview } from './drag-diagnostics';
+import { dragSample, fullDragPreview } from '../photo/drag-diagnostics';
 import { TiledPreview } from '../caption/tiled-preview';
 import type { ExportFormat } from '../caption/export-settings';
 import type Konva from 'konva';
-import { PhotoNavigator } from './photo-navigator';
-import { PhotoZoomSlider } from './photo-zoom-slider';
-import { usePhotoView } from './use-photo-view';
+import { PhotoNavigator } from '../photo/photo-navigator';
+import { PhotoZoomSlider } from '../photo/photo-zoom-slider';
+import { usePhotoView } from '../photo/use-photo-view';
 import { useCompositionOverview } from './use-composition-overview';
 import {
   HistoryInteractions,
   type HistoryActions,
 } from './history-interactions';
-import type { EditOptions } from './session-document';
+import type { EditOptions } from '../photo/session-document';
 import {
   defaultExportQuality,
   readExportQuality,
@@ -29,17 +29,17 @@ import { BackgroundPreview } from '../caption/background-preview';
 import { captionBackgroundRect } from '../caption/background-render';
 import { parseIconToken } from '../../../../core/src/inline-icon';
 import { metadataTokenStatus } from '../caption/editor/token-status';
-import type { SessionDocument } from './session-document';
+import type { SessionDocument } from '../photo/session-document';
 import type { RollExportOptions } from './export-roll';
 import { SplitButton } from '@/components/ui/split-button';
 import { resolveLayout } from '../caption/resolve-layout';
 import type { ReactNode, SetStateAction } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { ColorSelectionSource } from '../../../../core/src/caption-colors';
-import { EmptyPhotoCanvas } from './empty-workspace';
+import { EmptyPhotoCanvas } from '../photo/empty-workspace';
 import type { MetadataField } from '../../../../core/src/metadata';
-import { PhotoDropOverlay } from './photo-drop-overlay';
-import { PhotoLoadingIndicator } from './photo-loading-indicator';
+import { PhotoDropOverlay } from '../photo/photo-drop-overlay';
+import { PhotoLoadingIndicator } from '../photo/photo-loading-indicator';
 import type { FontSelection } from '../../../../core/src/font-style';
 import { CategoryFilter } from '@/components/ui/category-filter';
 import { fontCategories } from '../../../../core/src/fonts';
@@ -55,7 +55,7 @@ import {
   toggleLayerVisibility,
 } from '../../../../core/src/caption-layout';
 import { migrateLogo } from '../../../../core/src/inline-image';
-import { MarginRulers } from './margin-rulers';
+import { MarginRulers } from '../photo/margin-rulers';
 import { MarginPreviewProvider } from '@/components/ui/margin-preview-provider';
 import { InspectorSection } from '@/components/layout/inspector-section';
 import { createId } from '@/lib/create-id';
@@ -136,25 +136,25 @@ import {
   Rect,
   Image as CanvasImage,
 } from 'react-konva';
-import type { LoadedPhoto } from './load-photo';
+import type { LoadedPhoto } from '../photo/load-photo';
 
 // Only control geometry uses this reference before import; export requires a photo.
 const emptyDimensions = { width: 1000, height: 1000 };
 const emptyMetadata: readonly MetadataField[] = [];
 
-export function PhotoWorkspace(
-  props: Parameters<typeof PhotoWorkspaceContent>[0],
+export function ComposerWorkspace(
+  props: Parameters<typeof ComposerWorkspaceContent>[0],
 ) {
   return (
     <MarginPreviewProvider>
       <HistoryInteractions actions={props.historyActions}>
-        <PhotoWorkspaceContent {...props} />
+        <ComposerWorkspaceContent {...props} />
       </HistoryInteractions>
     </MarginPreviewProvider>
   );
 }
 
-function PhotoWorkspaceContent({
+function ComposerWorkspaceContent({
   photo,
   loading = false,
   initialLayout,

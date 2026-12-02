@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Show the decoded scan while the developed preview is loading.
+
+- Cancel obsolete linear RAW decoding when switching frames or cancelling a roll export.
+
+- Write TIFF metadata tags in standard order and count all ZIP records toward the desktop export size limit.
+
 - Show the first imported frame while film roll thumbnails finish in the background.
 
 - Show cached developed previews when revisiting recent frames and load full CR3 detail only when zoom needs it. Render single-frame export files on demand.

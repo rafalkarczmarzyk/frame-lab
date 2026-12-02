@@ -1,13 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import { exportRoll } from './export-roll';
-import { defaultSessionDocument } from './session-document';
-import type { SessionPhoto } from './session-state';
+import { defaultSessionDocument } from '../photo/session-document';
+import type { SessionPhoto } from '../photo/session-state';
 import { defaultExportMetadata } from '../caption/export-metadata';
 import { exportPhotoCaptions } from '../caption/render';
-import { loadPhoto } from './load-photo';
+import { loadPhoto } from '../photo/load-photo';
 
 vi.mock('../caption/resolve-layout', () => ({ resolveLayout: () => [] }));
-vi.mock('./load-photo', () => ({ loadPhoto: vi.fn() }));
+vi.mock('../photo/load-photo', () => ({ loadPhoto: vi.fn() }));
 vi.mock('../caption/render', async (original) => ({
   ...(await original<typeof import('../caption/render')>()),
   exportPhotoCaptions: vi.fn(),

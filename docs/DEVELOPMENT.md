@@ -28,8 +28,21 @@ use `--with-deps`. Browser tests serve the production bundle. Run desktop and
 browser suites sequentially. Review visual changes before accepting references.
 See [visual scenarios](UI_VISUAL_TESTS.md).
 
+The browser export scenario checks TIFF dimensions, bit depth and XMP in a
+single download and in a roll ZIP. The macOS RAW check uses real CR3 files:
+switch frames while detail is loading, cancel a roll export, then save again.
+
+At the export refactor checkpoint, typecheck and the web, desktop and
+Storybook builds passed. The browser export scenario and the macOS RAW
+cancellation check had yet to run. Full lint reported existing
+`no-control-regex` and `no-undef` errors.
+
 `apps/web` and `apps/desktop` mount the editor in `packages/editor`;
 `packages/core` holds shared models and platform-independent logic.
+The Storybook caption composer and its export live in
+`packages/editor/src/features/composer`. Tests for the desktop preset files
+adapter live beside its implementation in `apps/desktop/src`.
+
 Desktop packages use ID `com.framelab.desktop` and the private dev bundle
 uses `com.framelab.desktop.dev`. Electron profile data lives in
 `app.getPath('appData')/FrameLab`. App configuration uses

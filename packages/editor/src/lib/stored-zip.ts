@@ -11,6 +11,8 @@ function header(size: number) {
   return { bytes, view: new DataView(bytes.buffer) };
 }
 
+const archiveByteLimit = 1_000_000_000;
+
 export class StoredZip {
   private parts: BlobPart[] = [];
   private entries: {
@@ -20,12 +22,18 @@ export class StoredZip {
     offset: number;
   }[] = [];
   private size = 0;
+  private centralSize = 0;
 
   async add(name: string, blob: Blob, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const encoded = new TextEncoder().encode(name);
     // Bound retained output blobs; decoded photos are released after each entry.
-    if (this.size + blob.size + encoded.length + 30 > 1_000_000_000)
+    const localSize = 30 + encoded.length + blob.size;
+    const centralSize = 46 + encoded.length;
+    if (
+      this.size + localSize + this.centralSize + centralSize + 22 >
+      archiveByteLimit
+    )
       throw Error(
         'The ZIP would exceed 1 GB. Export a smaller roll or reduce JPEG quality.',
       );
@@ -60,12 +68,12 @@ export class StoredZip {
       offset: this.size,
     });
     this.parts.push(local.bytes, encoded, blob);
-    this.size += 30 + encoded.length + blob.size;
+    this.size += localSize;
+    this.centralSize += centralSize;
   }
 
   finish(): Blob {
     const central: BlobPart[] = [];
-    let centralSize = 0;
     for (const entry of this.entries) {
       const record = header(46);
       record.view.setUint32(0, 0x02014b50, true);
@@ -79,13 +87,12 @@ export class StoredZip {
       record.view.setUint16(28, entry.name.length, true);
       record.view.setUint32(42, entry.offset, true);
       central.push(record.bytes, entry.name);
-      centralSize += 46 + entry.name.length;
     }
     const end = header(22);
     end.view.setUint32(0, 0x06054b50, true);
     end.view.setUint16(8, this.entries.length, true);
     end.view.setUint16(10, this.entries.length, true);
-    end.view.setUint32(12, centralSize, true);
+    end.view.setUint32(12, this.centralSize, true);
     end.view.setUint32(16, this.size, true);
     return new Blob([...this.parts, ...central, end.bytes], {
       type: 'application/zip',

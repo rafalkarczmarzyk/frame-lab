@@ -9,8 +9,14 @@ export interface PlatformServices {
     bytes: ArrayBuffer,
   ) => Promise<{ width: number; height: number } | undefined>;
   decodeCr3?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
-  decodeCr3Linear?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
-  decodeCr3LinearFull?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
+  decodeCr3Linear?: (
+    bytes: ArrayBuffer,
+    signal?: AbortSignal,
+  ) => Promise<ArrayBuffer>;
+  decodeCr3LinearFull?: (
+    bytes: ArrayBuffer,
+    signal?: AbortSignal,
+  ) => Promise<ArrayBuffer>;
   startupAbout?: { readonly show: boolean; markShown(): void };
   configuration?: {
     current(): DesktopConfig;

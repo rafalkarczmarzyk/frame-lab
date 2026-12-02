@@ -71,6 +71,7 @@ export function useColorNegative(
     const { file, fullResolution, raster } = request;
     if (!file) return;
     let active = true;
+    const controller = new AbortController();
     let worker: Worker | undefined;
     const retainedPreviews = cache.current;
     let ready = false;
@@ -223,9 +224,11 @@ export function useColorNegative(
               : platform().decodeCr3Linear;
             if (!decode) throw Error('Linear RAW decoding is unavailable.');
             const bytes = await file.arrayBuffer();
-            if (active) render({ linearPpm: await decode(bytes) });
+            controller.signal.throwIfAborted();
+            render({ linearPpm: await decode(bytes, controller.signal) });
           } catch {
-            fail('LibRaw could not decode this CR3 for conversion.');
+            if (active)
+              fail('LibRaw could not decode this CR3 for conversion.');
           }
         });
       } else {
@@ -260,6 +263,7 @@ export function useColorNegative(
 
     return () => {
       active = false;
+      controller.abort();
       onSample = undefined;
       if (sampleWorker.current === sample) sampleWorker.current = null;
       clearTimeout(timer);

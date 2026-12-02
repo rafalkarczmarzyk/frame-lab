@@ -10,9 +10,9 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { PresetFiles } from '../../../apps/desktop/src/preset-files';
-import { createPreset } from './presets';
-import { createCaptionLayout } from './caption-layout';
+import { PresetFiles } from './preset-files';
+import { createPreset } from '../../../packages/core/src/presets';
+import { createCaptionLayout } from '../../../packages/core/src/caption-layout';
 
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();

@@ -22,7 +22,7 @@ import xmpPortraitUrl from '../../../../tests/fixtures/synthetic-xmp.jpg';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppHeader } from '@/components/layout/app-header';
-import { PhotoWorkspace } from '@/features/photo/photo-workspace';
+import { ComposerWorkspace } from '@/features/composer/composer-workspace';
 import { loadPhoto, type LoadedPhoto } from '@/features/photo/load-photo';
 import brightUrl from '../../../../tests/fixtures/synthetic-bright.jpg';
 import macroUrl from '../../../../tests/fixtures/synthetic-detail.jpg';
@@ -101,7 +101,7 @@ function TestPhotoEditor({
           {error}
         </p>
       ) : photo ? (
-        <PhotoWorkspace
+        <ComposerWorkspace
           photo={photo}
           initialLayout={preset?.layout ?? initialLayout}
           initialIcons={preset?.icons ?? initialIcons}

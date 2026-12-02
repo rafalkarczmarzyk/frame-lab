@@ -1,7 +1,13 @@
+import {
+  useFrameEdits,
+  defaultCrop,
+  type CropSettings,
+} from './use-frame-edits';
+import { useNegativePreview } from './use-negative-preview';
 import { formatBytes } from '@/lib/format-bytes';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { filmIso, type AnalogMetadata } from './analog-export-metadata';
+import { filmIso } from './analog-export-metadata';
 import { MetadataSuggestionField } from './metadata-suggestion-field';
 import { Switch } from '@/components/ui/switch';
 import { NumberField } from '@/components/ui/number-field';
@@ -12,7 +18,6 @@ import {
 } from '../../../../core/src/frame-crop';
 import { renderPhotoOverview } from './render-photo-overview';
 import { CropOverlay } from './crop-overlay';
-import type { TiffCompression } from './export-tiff';
 import {
   useCallback,
   useEffect,
@@ -89,18 +94,10 @@ import { usePhotoView } from './use-photo-view';
 import { fitScale } from './navigator-geometry';
 import { useColorNegative } from './use-color-negative';
 import { pickColorBalance, type ColorPickerMode } from './pick-color-balance';
-import {
-  photoExportName,
-  renderPhotoExport,
-  type PhotoExportFormat,
-} from './export-photo';
+import type { PhotoExportFormat } from './export-photo';
+import { usePhotoExport } from './use-photo-export';
 import type { NegativeRollExportOptions } from './export-negative-roll';
-import {
-  defaultExportQuality,
-  readExportQuality,
-  storeExportQuality,
-} from '@/lib/export-preferences';
-import { platform } from '@/lib/platform';
+import { defaultExportQuality } from '@/lib/export-preferences';
 
 const fitMargin = 16;
 const pipetteCursor = `url("${new URL('./pipette-cursor.svg', import.meta.url).href}") 8 8, crosshair`;
@@ -116,14 +113,6 @@ const analogMetadataFields = [
   ['lens', 'Lens'],
   ['film', 'Film'],
 ] as const;
-const defaultAnalogMetadata = {
-  enabled: false,
-  camera: '',
-  lens: '',
-  film: '',
-  author: '',
-  capturedAt: '',
-};
 const cropRatios = [
   { value: 'free', label: 'Free' },
   { value: 'original', label: 'Original' },
@@ -132,18 +121,6 @@ const cropRatios = [
     label: value,
   })),
 ];
-type CropSettings = {
-  rect: CropRect;
-  proportion: string;
-  swapped: boolean;
-  angle: number;
-};
-const defaultCrop: CropSettings = {
-  rect: fullCrop,
-  proportion: 'free',
-  swapped: false,
-  angle: 0,
-};
 const orientationGroups = [
   {
     label: 'Rotate',
@@ -242,9 +219,19 @@ export function NegativeWorkspace({
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [process, setProcess] = useState('color-negative');
   const invert = process === 'color-negative';
-  const [frameAdjustments, setFrameAdjustments] = useState(
-    () => new Map<string, NegativeAdjustments>(),
-  );
+  const {
+    frameAdjustments,
+    adjustments,
+    crops,
+    crop,
+    setCrop,
+    analogMetadata,
+    metadataByFrame,
+    updateAnalogMetadata,
+    presetId,
+    selectPreset,
+    adjust,
+  } = useFrameEdits(documentKey, viewKeys);
   const [colorPicker, setColorPicker] = useState<{
     documentKey: string;
     mode: ColorPickerMode;
@@ -273,47 +260,22 @@ export function NegativeWorkspace({
     return () => window.removeEventListener('keydown', cancel);
   }, [pickingFilmBase, cancelFilmBasePicker]);
   const compressionId = useId();
-  const [tiffCompression, setTiffCompression] =
-    useState<TiffCompression>('zip');
-  const [exportFormat, setExportFormat] = useState<PhotoExportFormat>('jpg');
-  const [jpegQuality, setJpegQuality] = useState(readExportQuality);
-  const [singleExporting, setSingleExporting] = useState(false);
-  const exportAbort = useRef<AbortController | null>(null);
-  useEffect(() => () => exportAbort.current?.abort(), []);
-  const exporting = singleExporting || batchBusy;
+  const {
+    format: exportFormat,
+    setFormat: setExportFormat,
+    jpegQuality,
+    setJpegQuality,
+    tiffCompression,
+    setTiffCompression,
+    exporting,
+    exportCurrent,
+  } = usePhotoExport(batchBusy, loading, onExportError);
   const exportTarget = document.getElementById('export-actions');
-  const [metadataByFrame, setMetadataByFrame] = useState(
-    () => new Map<string, AnalogMetadata>(),
-  );
-  const analogMetadata =
-    metadataByFrame.get(documentKey) ?? defaultAnalogMetadata;
   const nominalIso = filmIso(analogMetadata.film);
-  const updateAnalogMetadata = (patch: Partial<AnalogMetadata>) => {
-    setMetadataByFrame((previous) =>
-      new Map(
-        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
-      ).set(documentKey, {
-        ...(previous.get(documentKey) ?? defaultAnalogMetadata),
-        ...patch,
-      }),
-    );
-  };
-  const adjustments: NegativeAdjustments =
-    frameAdjustments.get(documentKey) ?? defaultNegativeAdjustments;
   const [presetPanelOpen, setPresetPanelOpen] = useState(false);
   const [presetPanelHost, setPresetPanelHost] = useState<HTMLDivElement | null>(
     null,
   );
-  const [presetByFrame, setPresetByFrame] = useState(
-    () => new Map<string, string>(),
-  );
-  const selectPreset = (id: string) => {
-    setPresetByFrame((previous) =>
-      new Map(
-        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
-      ).set(documentKey, id),
-    );
-  };
   const [pendingRollPreviews, setPendingRollPreviews] = useState(
     () => new Set<string>(),
   );
@@ -330,21 +292,6 @@ export function NegativeWorkspace({
     clearTimeout(feedbackTimer.current);
     setSettingsFeedback(message);
     feedbackTimer.current = setTimeout(() => setSettingsFeedback(''), 1800);
-  };
-  const adjust = (
-    values: Partial<NegativeAdjustments>,
-    targetId = documentKey,
-  ) => {
-    setFrameAdjustments((previous) => {
-      const next = new Map(
-        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
-      );
-      next.set(targetId, {
-        ...(previous.get(targetId) ?? defaultNegativeAdjustments),
-        ...values,
-      });
-      return next;
-    });
   };
   const settingsActions = (
     placement: 'sidebar' | 'film',
@@ -372,57 +319,24 @@ export function NegativeWorkspace({
       }}
     />
   );
-  const liveFiles = useMemo(
-    () => new Set(exportPhotos.map(({ file }) => file)),
-    [exportPhotos],
-  );
-  const rawFile =
-    photo?.sourceFile && /\.cr3$/iu.test(photo.sourceFile.name)
-      ? photo.sourceFile
-      : undefined;
-  const { result: conversion, requestFilmBase } = useColorNegative(
-    invert ? photo?.sourceFile : undefined,
-    adjustments,
-    { liveFiles, raster: rawFile ? undefined : photo?.image },
-  );
-  const [detailFile, setDetailFile] = useState<File>();
-  const needsRawDetail = !!rawFile && detailFile === rawFile;
-  const { result: fullResult, requestFilmBase: requestFullFilmBase } =
-    useColorNegative(
-      invert && needsRawDetail && conversion ? rawFile : undefined,
-      adjustments,
-      { fullResolution: true },
-    );
-  const fullPositive =
-    fullResult && 'image' in fullResult ? fullResult : undefined;
-  const fullWidth = fullPositive?.image.width;
-  const fullHeight = fullPositive?.image.height;
-  const fullDimensions = useMemo(
-    () =>
-      fullWidth && fullHeight
-        ? { width: fullWidth, height: fullHeight }
-        : undefined,
-    [fullWidth, fullHeight],
-  );
-  const previewPositive =
-    conversion && 'image' in conversion ? conversion : undefined;
-  // Show a fresh draft while the full-resolution RAW render catches up.
-  const previewHasCurrentBase =
-    previewPositive &&
-    previewPositive.adjustments.filmBase === adjustments.filmBase;
-  const fullHasCurrentBase =
-    fullPositive && fullPositive.adjustments.filmBase === adjustments.filmBase;
-  const positive =
-    previewHasCurrentBase && !fullHasCurrentBase
-      ? previewPositive
-      : (fullPositive ?? previewPositive);
-  const rawDetailPending =
-    invert && needsRawDetail && !!conversion && !fullResult;
+  const {
+    rawFile,
+    conversion,
+    fullResult,
+    fullPositive,
+    fullDimensions,
+    previewPositive,
+    positive,
+    rawDetailPending,
+    requestFilmBase,
+    requestFullFilmBase,
+    detailFile,
+    setDetailFile,
+  } = useNegativePreview(photo, exportPhotos, invert, adjustments);
   const activeColorPicker =
     colorPicker?.documentKey === documentKey && positive
       ? colorPicker.mode
       : null;
-  useEffect(() => storeExportQuality(jpegQuality), [jpegQuality]);
   useEffect(() => {
     if (!activeColorPicker) return;
     const cancel = (event: KeyboardEvent) => {
@@ -466,11 +380,9 @@ export function NegativeWorkspace({
   );
   const { width, height } = dimensions;
   const viewport = size;
-  const [crops, setCrops] = useState(() => new Map<string, CropSettings>());
   const [cropDraft, setCropDraft] = useState<
     (CropSettings & { key: string }) | null
   >(null);
-  const crop = crops.get(documentKey) ?? defaultCrop;
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
   const displayCrop = (rect: CropRect) =>
@@ -520,11 +432,7 @@ export function NegativeWorkspace({
     });
   };
   const saveCrop = (settings: CropSettings) => {
-    setCrops((previous) =>
-      new Map(
-        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
-      ).set(documentKey, settings),
-    );
+    setCrop(settings);
     setCropDraft(null);
   };
   useEffect(() => {
@@ -566,7 +474,7 @@ export function NegativeWorkspace({
     if (next === detailFile) return;
     const frame = requestAnimationFrame(() => setDetailFile(next));
     return () => cancelAnimationFrame(frame);
-  }, [invert, needsMorePixels, loading, rawFile, detailFile]);
+  }, [invert, needsMorePixels, loading, rawFile, detailFile, setDetailFile]);
   useEffect(() => {
     if (
       !invert &&
@@ -605,7 +513,8 @@ export function NegativeWorkspace({
       )
       ? photo.previewImage
       : photo?.image;
-  const displayImage = invert ? positive?.image : image;
+  // Keep the decoded scan visible until the developed preview is ready.
+  const displayImage = invert ? (positive?.image ?? image) : image;
   const displayCropTransform = cropped && !pickingFilmBase;
   const displaySize = pickingFilmBase ? dimensions : output;
   const displayScale = pickingFilmBase
@@ -725,59 +634,6 @@ export function NegativeWorkspace({
   ]);
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
-  const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
-  const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
-  const exportMetadata = analogMetadata.enabled ? analogMetadata : undefined;
-  const exportRequest = useMemo(
-    () =>
-      exportFile && {
-        file: exportFile,
-        invert,
-        format: exportFormat,
-        quality: exportQuality,
-        compression,
-        adjustments,
-        orientation,
-        crop,
-        metadata: exportMetadata,
-      },
-    [
-      exportFile,
-      invert,
-      exportFormat,
-      exportQuality,
-      compression,
-      adjustments,
-      orientation,
-      crop,
-      exportMetadata,
-    ],
-  );
-  const exportCurrent = async () => {
-    if (!exportRequest || exportAbort.current || exporting || loading) return;
-    const controller = new AbortController();
-    exportAbort.current = controller;
-    setSingleExporting(true);
-    try {
-      const blob = await renderPhotoExport({
-        ...exportRequest,
-        signal: controller.signal,
-      });
-      controller.signal.throwIfAborted();
-      await platform().saveFile(
-        blob,
-        photoExportName(exportRequest.file.name, exportRequest.format, invert),
-      );
-    } catch (cause) {
-      if (!controller.signal.aborted)
-        onExportError?.(
-          `${exportRequest.file.name}: ${cause instanceof Error ? cause.message : 'Could not export photo.'}`,
-        );
-    } finally {
-      exportAbort.current = null;
-      if (!controller.signal.aborted) setSingleExporting(false);
-    }
-  };
   const exportStatus = exporting
     ? 'Exporting…'
     : loading
@@ -813,9 +669,19 @@ export function NegativeWorkspace({
                   ? `Open a photo to export ${exportFormat.toUpperCase()}`
                   : exportStatus
               }
-              primaryDisabled={!exportRequest || loading || exporting}
+              primaryDisabled={!exportFile || loading || exporting}
               aria-busy={loading || exporting || undefined}
-              onClick={() => void exportCurrent()}
+              onClick={() => {
+                if (!exportFile) return;
+                void exportCurrent({
+                  file: exportFile,
+                  invert,
+                  adjustments,
+                  orientation,
+                  crop,
+                  metadata: analogMetadata.enabled ? analogMetadata : undefined,
+                });
+              }}
               items={[
                 {
                   label: 'Export all',
@@ -1093,9 +959,7 @@ export function NegativeWorkspace({
         panelHost={presetPanelHost}
         onBrowse={() => setPresetPanelOpen(true)}
         onClose={() => setPresetPanelOpen(false)}
-        selectedPresetId={
-          presetByFrame.get(documentKey) ?? defaultColorPreset.id
-        }
+        selectedPresetId={presetId ?? defaultColorPreset.id}
         onSelectedPresetChange={selectPreset}
         capture={(id, name) => ({
           id,

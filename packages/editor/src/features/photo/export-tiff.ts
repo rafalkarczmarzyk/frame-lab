@@ -55,6 +55,7 @@ export async function encodeTiff16(
     tags.push([700, 1, xmp.length, xmpOffset]);
     bytes.set(xmp, xmpOffset);
   }
+  tags.sort(([left], [right]) => left - right);
   for (const [index, [tag, type, count, value]] of tags.entries()) {
     const offset = ifdOffset + 2 + index * 12;
     view.setUint16(offset, tag, true);

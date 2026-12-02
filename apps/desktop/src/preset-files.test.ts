@@ -10,9 +10,9 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PresetFiles } from '../../../apps/desktop/src/preset-files';
-import { createPreset } from './presets';
-import { createCaptionLayout } from './caption-layout';
+import { PresetFiles } from './preset-files';
+import { createPreset } from '../../../packages/core/src/presets';
+import { createCaptionLayout } from '../../../packages/core/src/caption-layout';
 const roots: string[] = [];
 async function setup() {
   const root = await mkdtemp(join(tmpdir(), 'framelab-presets-'));
@@ -142,7 +142,7 @@ it('keeps desktop originals when the async editor cannot load a malformed file',
   const broken = join(root, 'presets/broken.json');
   await writeFile(broken, '{broken');
   const { AsyncPresetStore } =
-    await import('../../editor/src/features/presets/async-preset-store');
+    await import('../../../packages/editor/src/features/presets/async-preset-store');
   const { readPreset } = await import('../../../scripts/preset-node');
   const store = new AsyncPresetStore(
     new PresetFiles(root),

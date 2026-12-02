@@ -3,10 +3,11 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
   platform: process.platform,
   identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
   decodeCr3: (bytes) => ipcRenderer.invoke('photo-decode-cr3', bytes),
-  decodeCr3Linear: (bytes) =>
-    ipcRenderer.invoke('photo-decode-cr3', bytes, true),
-  beginCr3LinearFull: (bytes) =>
-    ipcRenderer.invoke('photo-decode-cr3', bytes, true, true),
+  decodeCr3Linear: (bytes, id) =>
+    ipcRenderer.invoke('photo-decode-cr3', bytes, true, false, id),
+  beginCr3LinearFull: (bytes, id) =>
+    ipcRenderer.invoke('photo-decode-cr3', bytes, true, true, id),
+  cancelCr3Decode: (id) => ipcRenderer.invoke('photo-cancel-cr3-decode', id),
   readCr3LinearChunk: (id, offset) =>
     ipcRenderer.invoke('photo-read-cr3-linear-chunk', id, offset),
   releaseCr3Linear: (id) => ipcRenderer.invoke('photo-release-cr3-linear', id),

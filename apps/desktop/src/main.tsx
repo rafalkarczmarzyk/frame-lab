@@ -18,11 +18,15 @@ declare global {
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
       decodeCr3(bytes: ArrayBuffer): Promise<ArrayBuffer>;
-      decodeCr3Linear(bytes: ArrayBuffer): Promise<ArrayBuffer>;
-      beginCr3LinearFull(bytes: ArrayBuffer): Promise<{
+      decodeCr3Linear(bytes: ArrayBuffer, id: string): Promise<ArrayBuffer>;
+      beginCr3LinearFull(
+        bytes: ArrayBuffer,
+        id: string,
+      ): Promise<{
         id: string;
         byteLength: number;
       }>;
+      cancelCr3Decode(id: string): Promise<void>;
       readCr3LinearChunk(id: string, offset: number): Promise<ArrayBuffer>;
       releaseCr3Linear(id: string): Promise<void>;
       readConfiguration(
@@ -88,17 +92,43 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
   warning: 'Configuration could not be initialized. Settings may not be saved.',
 }));
 const configListeners = new Set<() => void>();
+const rawBridge = desktop;
+async function decodeRaw<T>(
+  start: (id: string) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  const id = crypto.randomUUID();
+  const cancel = () => {
+    void rawBridge.cancelCr3Decode(id).catch(() => {});
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    return await start(id);
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 let fullDecodeQueue = Promise.resolve();
 configurePlatform({
   ...(desktop.platform === 'darwin'
     ? {
         identifyCr3: desktop.identifyCr3,
         decodeCr3: desktop.decodeCr3,
-        decodeCr3Linear: desktop.decodeCr3Linear,
-        decodeCr3LinearFull: (bytes) => {
+        decodeCr3Linear: (bytes, signal) =>
+          decodeRaw((id) => desktop.decodeCr3Linear(bytes, id), signal),
+        decodeCr3LinearFull: (bytes, signal) => {
           const pending = fullDecodeQueue.then(async () => {
-            const decoded = await desktop.beginCr3LinearFull(bytes);
+            const decoded = await decodeRaw(
+              (id) => desktop.beginCr3LinearFull(bytes, id),
+              signal,
+            );
             try {
+              signal?.throwIfAborted();
               const output = new Uint8Array(decoded.byteLength);
               const chunkSize = 8 * 1024 * 1024;
               for (
@@ -106,12 +136,14 @@ configurePlatform({
                 offset < output.length;
                 offset += chunkSize
               ) {
+                signal?.throwIfAborted();
                 const chunk = await desktop.readCr3LinearChunk(
                   decoded.id,
                   offset,
                 );
                 output.set(new Uint8Array(chunk), offset);
               }
+              signal?.throwIfAborted();
               return output.buffer;
             } finally {
               await desktop.releaseCr3Linear(decoded.id);
