@@ -1,0 +1,69 @@
+import type { TiffCompression } from './export-tiff';
+import type { NegativeAdjustments } from '../../../../core/src/color-negative';
+import { defaultNegativeAdjustments } from '../../../../core/src/color-negative';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
+import { StoredZip, uniqueExportName } from '@/lib/stored-zip';
+import {
+  photoExportName,
+  renderPhotoExport,
+  type PhotoExportFormat,
+} from './export-photo';
+
+export interface NegativeRollExportPhoto {
+  id: string;
+  file: File;
+  orientation?: PhotoOrientation;
+}
+
+export interface NegativeRollExportOptions {
+  format: PhotoExportFormat;
+  quality: number;
+  compression: TiffCompression;
+  adjustments: ReadonlyMap<string, NegativeAdjustments>;
+}
+
+export async function exportNegativeRoll(
+  photos: readonly NegativeRollExportPhoto[],
+  options: NegativeRollExportOptions,
+  signal: AbortSignal,
+  onProgress: (completed: number, name: string) => void,
+) {
+  const zip = new StoredZip();
+  const names = new Set<string>();
+  const failures: string[] = [];
+  let completed = 0;
+  for (const [index, photo] of photos.entries()) {
+    signal.throwIfAborted();
+    onProgress(index, photo.file.name);
+    try {
+      const blob = await renderPhotoExport({
+        file: photo.file,
+        format: options.format,
+        quality: options.quality / 100,
+        compression: options.compression,
+        adjustments:
+          options.adjustments.get(photo.id) ?? defaultNegativeAdjustments,
+        orientation: photo.orientation ?? { quarterTurns: 0, mirrored: false },
+        signal,
+      });
+      signal.throwIfAborted();
+      await zip.add(
+        uniqueExportName(
+          photoExportName(photo.file.name, options.format),
+          names,
+        ),
+        blob,
+        signal,
+      );
+      completed++;
+    } catch (cause) {
+      signal.throwIfAborted();
+      failures.push(
+        `${photo.file.name}: ${cause instanceof Error ? cause.message : 'Export failed.'}`,
+      );
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+  signal.throwIfAborted();
+  return { blob: completed ? zip.finish() : null, failures, completed };
+}

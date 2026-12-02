@@ -1,3 +1,8 @@
+import { formatBytes } from '@/lib/format-bytes';
+import {
+  exportNegativeRoll,
+  type NegativeRollExportOptions,
+} from '@/features/photo/export-negative-roll';
 import {
   lazy,
   Suspense,
@@ -32,6 +37,8 @@ export default function App() {
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingDisposeRoll, setPendingDisposeRoll] = useState(false);
+  const [batch, setBatch] = useState<string>();
+  const batchAbort = useRef<AbortController | null>(null);
   const {
     session,
     photo,
@@ -60,6 +67,7 @@ export default function App() {
   const drainingImports = useRef(false);
   const addFiles = useCallback(
     (files: readonly File[]) => {
+      if (batchAbort.current) return;
       void loadWorkspace().catch(() => {});
       importQueue.current.push([...files]);
       if (drainingImports.current) return;
@@ -80,12 +88,42 @@ export default function App() {
   useEffect(
     () => () => {
       importQueue.current = [];
+      batchAbort.current?.abort();
     },
     [],
   );
   const stopImport = () => {
     importQueue.current = [];
     cancelImport();
+  };
+  const exportAll = async (options: NegativeRollExportOptions) => {
+    if (batchAbort.current || loading || session.items.length < 2) return;
+    const items = session.items;
+    const controller = new AbortController();
+    batchAbort.current = controller;
+    setError('');
+    try {
+      const result = await exportNegativeRoll(
+        items,
+        options,
+        controller.signal,
+        (index) => setBatch(`Exporting ${index + 1} of ${items.length}`),
+      );
+      controller.signal.throwIfAborted();
+      if (result.blob) {
+        setBatch(`Saving roll · ${formatBytes(result.blob.size)}…`);
+        await platform().saveFile(result.blob, 'framelab-positive-roll.zip');
+      }
+      if (result.failures.length) setError(result.failures.join('\n'));
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setError(
+          cause instanceof Error ? cause.message : 'Could not export the roll.',
+        );
+    } finally {
+      batchAbort.current = null;
+      setBatch(undefined);
+    }
   };
 
   useEffect(() => {
@@ -149,14 +187,19 @@ export default function App() {
   }, [addFiles]);
 
   const loadingLabel =
-    progress && progress.total > 1
+    batch ??
+    (progress && progress.total > 1
       ? `Adding photos · ${progress.done} of ${progress.total}`
       : previewLoading || progress
         ? 'Preparing preview…'
-        : undefined;
+        : undefined);
   const canvasProps = {
     loadingLabel,
-    onCancelLoading: progress || previewLoading ? stopImport : undefined,
+    onCancelLoading: batch
+      ? () => batchAbort.current?.abort()
+      : progress || previewLoading
+        ? stopImport
+        : undefined,
     draggingPhoto: isDragging,
   };
 
@@ -179,7 +222,7 @@ export default function App() {
         photoAction={
           <PhotoActions
             hasPhoto={session.items.length > 0}
-            loading={loading}
+            loading={loading || !!batch}
             onOpen={() => input.current?.click()}
             onClose={closePhoto}
             photoCount={session.items.length}
@@ -187,10 +230,17 @@ export default function App() {
           />
         }
       >
-        <Button size="sm" disabled>
-          <Download aria-hidden="true" />
-          Export · Coming soon
-        </Button>
+        <div
+          id="export-actions"
+          className="[&:has(>[data-export-live])>.export-placeholder]:hidden"
+        >
+          <div className="export-placeholder">
+            <Button size="sm" disabled aria-label="Export JPG">
+              <Download aria-hidden="true" />
+              <span className="hidden md:inline">Export JPG</span>
+            </Button>
+          </div>
+        </div>
       </AppHeader>
       <input
         ref={input}
@@ -225,7 +275,7 @@ export default function App() {
           <NegativeWorkspace
             {...canvasProps}
             photo={photo}
-            loading={previewLoading}
+            loading={previewLoading || loading}
             documentKey={session.activeId ?? 'empty'}
             viewKeys={viewKeys}
             onPreviewReady={previewReady}
@@ -235,6 +285,11 @@ export default function App() {
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={activeFrame?.orientation}
             onOrientPhoto={orientPhoto}
+            exportPhotos={session.items}
+            activePhotoId={session.activeId ?? ''}
+            batchBusy={!!batch}
+            onExportAll={exportAll}
+            onExportError={setError}
             filmRoll={
               session.items.length > 0 && (
                 <FilmRoll
@@ -246,7 +301,7 @@ export default function App() {
                     orientation: item.orientation,
                   }))}
                   activePhotoId={session.activeId ?? undefined}
-                  onSelectPhoto={(id) => void selectPhoto(id)}
+                  onSelectPhoto={(id) => !batch && void selectPhoto(id)}
                 />
               )
             }

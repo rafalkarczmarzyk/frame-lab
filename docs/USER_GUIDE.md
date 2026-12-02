@@ -9,4 +9,10 @@
    center the whole frame. Each frame keeps its own view while the session is open.
 4. Use **Photo actions** to close the selected frame or dispose of the roll.
 
-The **Export · Coming soon** button marks the future file output action.
+Choose the format under **Export settings** in the sidebar. For JPG, you
+can also set the JPEG quality there. Click the main **Export** button to
+save the current positive, or choose **Export all** from the adjacent
+menu to save the roll as a ZIP with one image per frame.
+
+Export applies each frame's corrections and orientation. Source metadata
+is not copied and the original files remain unchanged.

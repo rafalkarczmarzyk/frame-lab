@@ -20,6 +20,8 @@ const runFile = require('node:util').promisify(execFile);
 const { requestUpdate } = require('./update-check.cjs');
 const { startupWindowGeometry } = require('./window-geometry.cjs');
 let systemFonts;
+const decodedRawFiles = new Map();
+const rawChunkBytes = 8 * 1024 * 1024;
 app.setName('FrameLab');
 app.setAppUserModelId('com.framelab.desktop');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
@@ -99,54 +101,117 @@ app.whenReady().then(async () => {
     const libraw = app.isPackaged
       ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
       : process.env.FRAMELAB_LIBRAW;
-    ipcMain.handle('photo-decode-cr3', async (event, bytes, linear = false) => {
+    ipcMain.handle(
+      'photo-decode-cr3',
+      async (event, bytes, linear = false, fullResolution = false) => {
+        if (
+          !trusted(event) ||
+          typeof linear !== 'boolean' ||
+          typeof fullResolution !== 'boolean' ||
+          (fullResolution && !linear) ||
+          !(bytes instanceof ArrayBuffer) ||
+          bytes.byteLength < 16 ||
+          bytes.byteLength > 100_000_000 ||
+          Buffer.from(bytes, 4, 8).toString('ascii') !== 'ftypcrx '
+        )
+          throw Error('Invalid Canon CR3 file.');
+        const directory = await mkdtemp(
+          path.join(app.getPath('temp'), 'framelab-cr3-'),
+        );
+        try {
+          const source = path.join(directory, 'source.cr3');
+          const output = path.join(directory, 'preview.png');
+          await writeFile(source, Buffer.from(bytes));
+          if (linear) {
+            if (!libraw) throw Error('LibRaw is unavailable.');
+            const { stdout } = await runFile(
+              libraw,
+              [
+                '-4',
+                '-w',
+                '-o',
+                '1',
+                ...(fullResolution ? [] : ['-h']),
+                '-Z',
+                '-',
+                source,
+              ],
+              {
+                encoding: 'buffer',
+                timeout: 120_000,
+                maxBuffer: fullResolution ? 320_001_024 : 80_001_024,
+              },
+            );
+            if (fullResolution) {
+              const header = /^P6\n(\d+) (\d+)\n65535\n/u.exec(
+                stdout.toString('ascii', 0, 64),
+              );
+              const width = Number(header?.[1]);
+              const height = Number(header?.[2]);
+              if (
+                !header ||
+                !Number.isSafeInteger(width) ||
+                !Number.isSafeInteger(height) ||
+                width > 16_384 ||
+                height > 16_384 ||
+                width * height > 50_000_000 ||
+                stdout.length !== header[0].length + width * height * 6
+              )
+                throw Error(
+                  'LibRaw returned an invalid full-resolution image.',
+                );
+            }
+            if (fullResolution) {
+              decodedRawFiles.clear();
+              const id = require('node:crypto').randomUUID();
+              decodedRawFiles.set(id, stdout);
+              return { id, byteLength: stdout.length };
+            }
+            return Uint8Array.from(stdout).buffer;
+          }
+          if (libraw) {
+            try {
+              return await decodeLibRawPreview(libraw, source);
+            } catch (error) {
+              console.warn(
+                'LibRaw preview failed; falling back to macOS RAW.',
+                error.message,
+              );
+            }
+          }
+          await runFile(
+            '/usr/bin/sips',
+            ['-s', 'format', 'png', source, '--out', output],
+            {
+              timeout: 60_000,
+            },
+          );
+          const preview = await readFile(output);
+          return Uint8Array.from(preview).buffer;
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    );
+    ipcMain.handle('photo-read-cr3-linear-chunk', (event, id, offset) => {
       if (
         !trusted(event) ||
-        typeof linear !== 'boolean' ||
-        !(bytes instanceof ArrayBuffer) ||
-        bytes.byteLength < 16 ||
-        bytes.byteLength > 100_000_000 ||
-        Buffer.from(bytes, 4, 8).toString('ascii') !== 'ftypcrx '
+        typeof id !== 'string' ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0 ||
+        offset % rawChunkBytes !== 0
       )
-        throw Error('Invalid Canon CR3 file.');
-      const directory = await mkdtemp(
-        path.join(app.getPath('temp'), 'framelab-cr3-'),
-      );
-      try {
-        const source = path.join(directory, 'source.cr3');
-        const output = path.join(directory, 'preview.png');
-        await writeFile(source, Buffer.from(bytes));
-        if (linear) {
-          if (!libraw) throw Error('LibRaw is unavailable.');
-          const { stdout } = await runFile(
-            libraw,
-            ['-4', '-w', '-o', '1', '-h', '-Z', '-', source],
-            { encoding: 'buffer', timeout: 60_000, maxBuffer: 80_001_024 },
-          );
-          return Uint8Array.from(stdout).buffer;
-        }
-        if (libraw) {
-          try {
-            return await decodeLibRawPreview(libraw, source);
-          } catch (error) {
-            console.warn(
-              'LibRaw preview failed; falling back to macOS RAW.',
-              error.message,
-            );
-          }
-        }
-        await runFile(
-          '/usr/bin/sips',
-          ['-s', 'format', 'png', source, '--out', output],
-          {
-            timeout: 60_000,
-          },
-        );
-        const preview = await readFile(output);
-        return Uint8Array.from(preview).buffer;
-      } finally {
-        await rm(directory, { recursive: true, force: true });
-      }
+        throw Error('Invalid decoded RAW chunk request.');
+      const source = decodedRawFiles.get(id);
+      if (!source || offset >= source.length)
+        throw Error('The decoded RAW export has expired.');
+      const chunk = source.subarray(offset, offset + rawChunkBytes);
+      return Uint8Array.from(chunk).buffer;
+    });
+    ipcMain.handle('photo-release-cr3-linear', (event, id) => {
+      if (!trusted(event) || typeof id !== 'string')
+        throw Error('Invalid decoded RAW release request.');
+      decodedRawFiles.delete(id);
     });
   }
   ipcMain.handle('configuration-read', async (event, quality) => {
@@ -483,8 +548,9 @@ app.whenReady().then(async () => {
             click: () => command('open'),
           },
           {
-            label: 'Export · Coming soon',
-            enabled: false,
+            label: 'Export…',
+            accelerator: 'CmdOrCtrl+Shift+E',
+            click: () => command('export'),
           },
           { type: 'separator' },
           { role: 'close' },

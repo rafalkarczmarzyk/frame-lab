@@ -16,6 +16,12 @@ declare global {
       platform: string;
       decodeCr3(bytes: ArrayBuffer): Promise<ArrayBuffer>;
       decodeCr3Linear(bytes: ArrayBuffer): Promise<ArrayBuffer>;
+      beginCr3LinearFull(bytes: ArrayBuffer): Promise<{
+        id: string;
+        byteLength: number;
+      }>;
+      readCr3LinearChunk(id: string, offset: number): Promise<ArrayBuffer>;
+      releaseCr3Linear(id: string): Promise<void>;
       readConfiguration(
         quality: number,
       ): Promise<{ config: DesktopConfig; warning: string }>;
@@ -81,7 +87,27 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
 const configListeners = new Set<() => void>();
 configurePlatform({
   ...(desktop.platform === 'darwin'
-    ? { decodeCr3: desktop.decodeCr3, decodeCr3Linear: desktop.decodeCr3Linear }
+    ? {
+        decodeCr3: desktop.decodeCr3,
+        decodeCr3Linear: desktop.decodeCr3Linear,
+        decodeCr3LinearFull: async (bytes) => {
+          const decoded = await desktop.beginCr3LinearFull(bytes);
+          try {
+            const output = new Uint8Array(decoded.byteLength);
+            const chunkSize = 8 * 1024 * 1024;
+            for (let offset = 0; offset < output.length; offset += chunkSize) {
+              const chunk = await desktop.readCr3LinearChunk(
+                decoded.id,
+                offset,
+              );
+              output.set(new Uint8Array(chunk), offset);
+            }
+            return output.buffer;
+          } finally {
+            await desktop.releaseCr3Linear(decoded.id);
+          }
+        },
+      }
     : {}),
   configuration: {
     current: () => configState.config,
@@ -138,11 +164,15 @@ configurePlatform({
     }),
 });
 desktop.onCommand((command) => {
+  if (command === 'export' && !document.querySelector('dialog[open]'))
+    document
+      .querySelector<HTMLButtonElement>(
+        '#export-actions [data-export-live] button:first-of-type',
+      )
+      ?.click();
   if (command === 'open' && !document.querySelector('dialog[open]'))
     document
-      .querySelector<HTMLInputElement>(
-        'input[aria-label="Choose JPG or PNG photos"]',
-      )
+      .querySelector<HTMLInputElement>('input[aria-label="Choose photos"]')
       ?.click();
 });
 mountEditor({

@@ -5,7 +5,7 @@
 - Bootstrap FrameLab from FrameNote with shared web and Electron entry points.
 - Import JPEG and PNG into a local photo roll, switch frames, and inspect them
   using the inherited Navigator, Fit, zoom and pan controls.
-- Add FrameLab branding and an export placeholder.
+- Add FrameLab branding.
 - Use the FrameLab Icon Composer artwork for the macOS app icon.
 - Open Canon CR3 photos in the macOS desktop app using the system RAW decoder.
 - Show embedded CR3 previews immediately and load full detail for the active
@@ -15,6 +15,9 @@
 - Add per-frame tone and color adjustments, with a neutral color picker and live preview.
 - Rotate and flip individual frames with matching orientation in the viewport,
   Navigator, and roll.
+- Export developed frames as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG; export a
+  complete roll as a ZIP archive.
+- Add lossless ZIP compression for TIFF and show the encoded frame size in Export settings.
 
 ## 0.1.0-beta
 

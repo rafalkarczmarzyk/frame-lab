@@ -1,16 +1,20 @@
+import type { TiffCompression } from './export-tiff';
 import {
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useId,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Contrast,
+  Download,
   FlipHorizontal2,
   FlipVertical2,
+  LoaderCircle,
   Palette,
   RotateCcw,
   RotateCw,
@@ -29,6 +33,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { SplitButton } from '@/components/ui/split-button';
 import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
@@ -51,6 +56,17 @@ import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
 import { useColorNegative } from './use-color-negative';
 import { pickNeutral } from './pick-neutral';
+import {
+  photoExportName,
+  renderPhotoExport,
+  type PhotoExportFormat,
+} from './export-photo';
+import type { NegativeRollExportOptions } from './export-negative-roll';
+import {
+  readExportQuality,
+  storeExportQuality,
+} from '@/lib/export-preferences';
+import { platform } from '@/lib/platform';
 
 const padding = 28;
 const emptyDimensions = { width: 1000, height: 1000 };
@@ -62,8 +78,8 @@ const views = [
 const orientationControls = [
   ['left', 'Rotate left 90°', RotateCcw],
   ['right', 'Rotate right 90°', RotateCw],
-  ['horizontal', 'Flip horizontally', FlipHorizontal2],
-  ['vertical', 'Flip vertically', FlipVertical2],
+  ['horizontal', 'Flip horizontally', FlipVertical2],
+  ['vertical', 'Flip vertically', FlipHorizontal2],
   ['reset', 'Reset orientation', Undo2],
 ] as const;
 const adjustmentSections = [
@@ -106,6 +122,11 @@ export function NegativeWorkspace({
   detailLoading,
   orientation = originalOrientation,
   onOrientPhoto,
+  exportPhotos = [],
+  activePhotoId = '',
+  batchBusy = false,
+  onExportAll,
+  onExportError,
 }: {
   photo: LoadedPhoto | null;
   thumbnail?: string;
@@ -122,6 +143,15 @@ export function NegativeWorkspace({
   detailLoading?: LoadedPhoto | null;
   orientation?: PhotoOrientation;
   onOrientPhoto?: (action: OrientationAction) => void;
+  exportPhotos?: readonly {
+    id: string;
+    file: File;
+    orientation?: PhotoOrientation;
+  }[];
+  activePhotoId?: string;
+  batchBusy?: boolean;
+  onExportAll?: (options: NegativeRollExportOptions) => void;
+  onExportError?: (message: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
@@ -134,6 +164,14 @@ export function NegativeWorkspace({
   );
   const [neutralPicker, setNeutralPicker] = useState<string | null>(null);
   const [neutralError, setNeutralError] = useState('');
+  const compressionId = useId();
+  const [tiffCompression, setTiffCompression] =
+    useState<TiffCompression>('zip');
+  const [exportFormat, setExportFormat] = useState<PhotoExportFormat>('jpg');
+  const [jpegQuality, setJpegQuality] = useState(readExportQuality);
+  const [singleExporting, setSingleExporting] = useState(false);
+  const exporting = singleExporting || batchBusy;
+  const exportTarget = document.getElementById('export-actions');
   const adjustments =
     frameAdjustments.get(documentKey) ?? defaultNegativeAdjustments;
   const adjust = (values: Partial<NegativeAdjustments>) => {
@@ -157,6 +195,7 @@ export function NegativeWorkspace({
       ? conversion
       : undefined;
   const pickingNeutral = neutralPicker === documentKey && !!positive;
+  useEffect(() => storeExportQuality(jpegQuality), [jpegQuality]);
   useEffect(() => {
     if (!pickingNeutral) return;
     const cancel = (event: KeyboardEvent) => {
@@ -202,7 +241,7 @@ export function NegativeWorkspace({
     }),
     [size],
   );
-  const disabled = !photo || loading || !ready;
+  const disabled = !photo || loading || !ready || exporting;
   const navigation = usePhotoView({
     host,
     photo: dimensions,
@@ -244,6 +283,86 @@ export function NegativeWorkspace({
       )
       ? photo.previewImage
       : photo?.image;
+  const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
+  const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
+  const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
+  const exportRequest = useMemo(
+    () =>
+      exportFile && {
+        file: exportFile,
+        format: exportFormat,
+        quality: exportQuality,
+        compression,
+        adjustments,
+        orientation,
+      },
+    [
+      exportFile,
+      exportFormat,
+      exportQuality,
+      compression,
+      adjustments,
+      orientation,
+    ],
+  );
+  const [prepared, setPrepared] = useState<{
+    request: NonNullable<typeof exportRequest>;
+    blob?: Blob;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!exportRequest || loading || batchBusy) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void renderPhotoExport({
+        ...exportRequest,
+        signal: controller.signal,
+      }).then(
+        (blob) => {
+          if (!controller.signal.aborted)
+            setPrepared({ request: exportRequest, blob });
+        },
+        (cause: unknown) => {
+          if (!controller.signal.aborted)
+            setPrepared({
+              request: exportRequest,
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : 'Could not prepare export.',
+            });
+        },
+      );
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [exportRequest, loading, batchBusy]);
+  const currentExport =
+    prepared?.request === exportRequest ? prepared : undefined;
+  const exportCurrent = async () => {
+    if (!exportFile || !currentExport?.blob || exporting || loading) return;
+    setSingleExporting(true);
+    try {
+      const blob = currentExport.blob;
+      await platform().saveFile(
+        blob,
+        photoExportName(exportFile.name, exportFormat),
+      );
+    } catch (cause) {
+      onExportError?.(
+        `${exportFile.name}: ${cause instanceof Error ? cause.message : 'Could not export photo.'}`,
+      );
+    } finally {
+      setSingleExporting(false);
+    }
+  };
+  const exportStatus = exporting
+    ? 'Exporting…'
+    : loading
+      ? 'Opening photo…'
+      : `Export ${exportFormat.toUpperCase()}`;
 
   return (
     <EditorWorkspace>
@@ -260,6 +379,53 @@ export function NegativeWorkspace({
             onZoom={navigation.zoom}
           />,
           zoomHost,
+        )}
+      {exportTarget &&
+        createPortal(
+          <span data-export-live className="inline-flex">
+            <SplitButton
+              size="sm"
+              aria-label={`Export ${exportFormat.toUpperCase()}`}
+              menuLabel="Export actions"
+              primaryTooltip={
+                !photo
+                  ? `Open a photo to export ${exportFormat.toUpperCase()}`
+                  : exportStatus
+              }
+              primaryDisabled={!currentExport?.blob || loading || exporting}
+              aria-busy={loading || exporting || undefined}
+              onClick={() => void exportCurrent()}
+              items={[
+                {
+                  label: 'Export all',
+                  icon: <Download />,
+                  disabled:
+                    !onExportAll ||
+                    exportPhotos.length < 2 ||
+                    loading ||
+                    exporting,
+                  onSelect: () =>
+                    onExportAll?.({
+                      format: exportFormat,
+                      quality: jpegQuality,
+                      compression: tiffCompression,
+                      adjustments: frameAdjustments,
+                    }),
+                },
+              ]}
+            >
+              {exporting || loading ? (
+                <LoaderCircle
+                  className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Download className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="hidden md:inline">{exportStatus}</span>
+            </SplitButton>
+          </span>,
+          exportTarget,
         )}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-workspace-base">
         <div
@@ -563,6 +729,113 @@ export function NegativeWorkspace({
                 )}
               </SidebarSection>
             ))}
+          <SidebarSection
+            id="export"
+            defaultOpen={false}
+            title="Export settings"
+            iconTone="export"
+            icon={<Download />}
+          >
+            <fieldset disabled={exporting}>
+              <SegmentedControl
+                label="Export format"
+                value={exportFormat}
+                onValueChange={(value) =>
+                  setExportFormat(value as PhotoExportFormat)
+                }
+                disabled={exporting}
+                options={[
+                  { value: 'tiff', label: 'TIFF 16-bit' },
+                  { value: 'png', label: 'PNG' },
+                  { value: 'jpg', label: 'JPG' },
+                ]}
+              />
+              {exportFormat === 'tiff' && (
+                <div className="mt-3 space-y-2">
+                  <label htmlFor={compressionId} className="text-xs">
+                    Compression
+                  </label>
+                  <Select
+                    id={compressionId}
+                    disabled={exporting}
+                    value={tiffCompression}
+                    onValueChange={(value) =>
+                      setTiffCompression(value === 'none' ? 'none' : 'zip')
+                    }
+                    options={[
+                      { value: 'zip', label: 'ZIP (Deflate)' },
+                      { value: 'none', label: 'None' },
+                    ]}
+                  />
+                </div>
+              )}
+              {exportFormat === 'jpg' && (
+                <div className="mt-3">
+                  <h3 className="mb-3 text-xs font-semibold">Image quality</h3>
+                  <label className="mt-2 flex items-center justify-between text-xs">
+                    JPEG quality <span>{jpegQuality}%</span>
+                  </label>
+                  <div className="mt-3">
+                    <SegmentedControl
+                      label="JPEG quality presets"
+                      value={String(jpegQuality)}
+                      onValueChange={(value) => setJpegQuality(Number(value))}
+                      disabled={exporting}
+                      options={[
+                        {
+                          value: '60',
+                          label: 'Small',
+                          tooltip: 'JPEG quality · 60%',
+                        },
+                        {
+                          value: '75',
+                          label: 'Balanced',
+                          tooltip: 'JPEG quality · 75%',
+                        },
+                        {
+                          value: '95',
+                          label: 'Best',
+                          tooltip: 'JPEG quality · 95%',
+                        },
+                      ]}
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <Slider
+                      id="negative-jpeg-quality"
+                      label="JPEG quality"
+                      min={1}
+                      max={100}
+                      step={1}
+                      value={jpegQuality}
+                      onValueChange={setJpegQuality}
+                      disabled={exporting}
+                    />
+                  </div>
+                </div>
+              )}
+            </fieldset>
+            {exportRequest && (
+              <p
+                className="mt-3 flex justify-between gap-2 text-xs text-content-secondary"
+                role="status"
+              >
+                <span>File size</span>
+                <span>
+                  {currentExport?.blob
+                    ? formatBytes(currentExport.blob.size)
+                    : currentExport?.error
+                      ? 'Unavailable'
+                      : 'Calculating…'}
+                </span>
+              </p>
+            )}
+            {currentExport?.error && (
+              <p className="mt-2 text-xs text-notice-error" role="alert">
+                {currentExport.error}
+              </p>
+            )}
+          </SidebarSection>
           {photo && (
             <div className="mx-3 mb-3 flex justify-end">
               <Button

@@ -1,0 +1,89 @@
+import type { TiffCompression } from './export-tiff';
+import type { NegativeAdjustments } from '../../../../core/src/color-negative';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
+import { platform } from '@/lib/platform';
+
+export type PhotoExportFormat = 'tiff' | 'png' | 'jpg';
+
+export interface PhotoExportRequest {
+  file: File;
+  format: PhotoExportFormat;
+  quality: number;
+  compression: TiffCompression;
+  adjustments: NegativeAdjustments;
+  orientation: PhotoOrientation;
+  signal: AbortSignal;
+}
+
+export function photoExportName(name: string, format: PhotoExportFormat) {
+  const extension = format === 'tiff' ? 'tif' : format;
+  const stem = name.replace(/\.[^.]+$/u, '') || 'FrameLab';
+  return `${stem}-positive.${extension}`;
+}
+
+let rawExportQueue = Promise.resolve();
+
+export async function renderPhotoExport({
+  file,
+  format,
+  quality,
+  compression,
+  adjustments,
+  orientation,
+  signal,
+}: PhotoExportRequest): Promise<Blob> {
+  signal.throwIfAborted();
+  let linearPpm: ArrayBuffer | undefined;
+  if (/\.cr3$/iu.test(file.name)) {
+    const decode = platform().decodeCr3LinearFull;
+    if (!decode)
+      throw Error('Full-resolution CR3 export is available in desktop.');
+    const pending = rawExportQueue.then(async () => {
+      signal.throwIfAborted();
+      const bytes = await file.arrayBuffer();
+      signal.throwIfAborted();
+      return decode(bytes);
+    });
+    rawExportQueue = pending.then(
+      () => {},
+      () => {},
+    );
+    linearPpm = await pending;
+    signal.throwIfAborted();
+  }
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./export.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    const cleanup = () => {
+      worker.terminate();
+      signal.removeEventListener('abort', abort);
+    };
+    const abort = () => {
+      cleanup();
+      reject(new DOMException('Export cancelled.', 'AbortError'));
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<{ blob?: Blob; error?: string }>) => {
+      cleanup();
+      if (data.error) reject(Error(data.error));
+      else if (data.blob) resolve(data.blob);
+      else reject(Error('The export worker returned no image.'));
+    };
+    worker.onerror = () => {
+      cleanup();
+      reject(Error('Could not render the full-resolution photo.'));
+    };
+    const input = {
+      ...(linearPpm ? { linearPpm } : { file }),
+      format,
+      quality,
+      compression,
+      adjustments,
+      orientation,
+    };
+    worker.postMessage(input, linearPpm ? [linearPpm] : []);
+  });
+}

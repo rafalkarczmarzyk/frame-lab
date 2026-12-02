@@ -101,7 +101,7 @@ export function uniqueExportName(name: string, used: Set<string>): string {
       ? '_'
       : character,
   ).join('');
-  const extension = /\.(?:jpg|png)$/iu.exec(safe)?.[0] ?? '';
+  const extension = /\.(?:jpe?g|png|tiff?)$/iu.exec(safe)?.[0] ?? '';
   const stem = extension ? safe.slice(0, -extension.length) : safe;
   let candidate = safe;
   let suffix = 2;

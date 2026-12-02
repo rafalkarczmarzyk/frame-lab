@@ -7,6 +7,7 @@ import type { PresetRepository } from '../features/presets/async-preset-store';
 export interface PlatformServices {
   decodeCr3?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
   decodeCr3Linear?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
+  decodeCr3LinearFull?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
   startupAbout?: { readonly show: boolean; markShown(): void };
   configuration?: {
     current(): DesktopConfig;

@@ -75,6 +75,24 @@ export function calibrateColorNegative(
 }
 
 export function renderColorNegative(
+  frame: ReturnType<typeof calibrateColorNegative>,
+  adjustments: NegativeAdjustments,
+  step: number,
+) {
+  const { pixels, ...size } = render(frame, adjustments, step, 8, 4);
+  return { rgba: pixels as Uint8ClampedArray<ArrayBuffer>, ...size };
+}
+
+export function renderColorNegative16(
+  frame: ReturnType<typeof calibrateColorNegative>,
+  adjustments: NegativeAdjustments,
+  step = 1,
+) {
+  const { pixels, ...size } = render(frame, adjustments, step, 16, 3);
+  return { rgb: pixels as Uint16Array<ArrayBuffer>, ...size };
+}
+
+function render(
   {
     rgb,
     width,
@@ -85,6 +103,8 @@ export function renderColorNegative(
   }: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
   step: number,
+  bitDepth: 8 | 16,
+  channels: 3 | 4,
 ) {
   const exposure = 2 ** adjustments.exposure;
   const temperature = adjustments.temperature / 100;
@@ -113,10 +133,11 @@ export function renderColorNegative(
       100
     );
   });
-  const srgb = Uint8Array.from({ length: tableSize }, (_, index) => {
+  const maxValue = bitDepth === 8 ? 255 : 65_535;
+  const srgb = Uint16Array.from({ length: tableSize }, (_, index) => {
     const linear = index / (tableSize - 1);
     return Math.round(
-      255 *
+      maxValue *
         (linear <= 0.0031308
           ? 12.92 * linear
           : 1.055 * linear ** (1 / 2.4) - 0.055),
@@ -127,13 +148,16 @@ export function renderColorNegative(
     srgb[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
   const outWidth = Math.ceil(width / step);
   const outHeight = Math.ceil(height / step);
-  const rgba = new Uint8ClampedArray(outWidth * outHeight * 4);
+  const pixels =
+    bitDepth === 8
+      ? new Uint8ClampedArray(outWidth * outHeight * channels)
+      : new Uint16Array(outWidth * outHeight * channels);
   const [red, green, blue] = display;
   const [gainRed, gainGreen, gainBlue] = gains;
   if (!red || !green || !blue || !gainRed || !gainGreen || !gainBlue)
     throw Error('Could not prepare color conversion.');
   for (let y = 0, j = 0; y < height; y += step) {
-    for (let x = 0; x < width; x += step, j += 4) {
+    for (let x = 0; x < width; x += step, j += channels) {
       const pixel = y * width + x;
       const i = pixel * 3;
       const r = (red[rgb[i] ?? 0] ?? 0) * gainRed;
@@ -141,11 +165,11 @@ export function renderColorNegative(
       const b = (blue[rgb[i + 2] ?? 0] ?? 0) * gainBlue;
       const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const offset = tone[Math.round(clamp(light) * (tableSize - 1))] ?? 0;
-      rgba[j] = toDisplay(light + (r - light) * saturation + offset);
-      rgba[j + 1] = toDisplay(light + (g - light) * saturation + offset);
-      rgba[j + 2] = toDisplay(light + (b - light) * saturation + offset);
-      rgba[j + 3] = alpha?.[pixel] ?? 255;
+      pixels[j] = toDisplay(light + (r - light) * saturation + offset);
+      pixels[j + 1] = toDisplay(light + (g - light) * saturation + offset);
+      pixels[j + 2] = toDisplay(light + (b - light) * saturation + offset);
+      if (channels === 4) pixels[j + 3] = alpha?.[pixel] ?? 255;
     }
   }
-  return { rgba, width: outWidth, height: outHeight };
+  return { pixels, width: outWidth, height: outHeight };
 }

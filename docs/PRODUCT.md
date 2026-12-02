@@ -13,7 +13,8 @@ color negatives. Photos are processed locally. The interface is English.
 - Rotate or flip individual frames and reset to the source orientation.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
-- Show a disabled **Export · Coming soon** action.
+- Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full
+  roll as a ZIP containing one developed image per frame.
 
 ## Intended workflow
 
@@ -24,4 +25,6 @@ color negatives. Photos are processed locally. The interface is English.
    selected orientation and image corrections applied. TIFF is intended for
    further editing in Lightroom Classic.
 
-Roll calibration and metadata editing are planned for later iterations.
+Roll calibration and metadata editing are planned for later iterations. The
+first export writes developed pixels without copying source metadata; original
+files remain unchanged.

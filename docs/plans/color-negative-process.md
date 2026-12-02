@@ -1,7 +1,7 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: korekty tonu i koloru zapisane w `a11c873`. Orientacja klatki
-do odbioru. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
+Stan: orientacja klatki zapisana w `ae659fa`. Eksport zaimplementowany,
+oczekuje na odbiór. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
 Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność
@@ -82,8 +82,9 @@ z LibRaw w połowie rozdzielczości. JPEG i PNG korzystają z tego samego
 silnika po linearyzacji w Web Workerze. Do odbioru otworzyć obie klatki
 referencyjne, porównać **Negative / Positive** i przełączyć klatkę podczas
 konwersji. Kontrola typów i kompilacja desktopu przeszły. Testy i próba
-w oknie aplikacji pozostają niewykonane. Pełna rozdzielczość pozytywu
-pozostaje otwarta.
+we wcześniejszym etapie pozostają niewykonane. Eksport renderuje pełną
+rozdzielczość z liniowego RGB16 dla CR3 i pełnych pikseli dla JPEG/PNG;
+potwierdzenie jakości wyniku CR3 pozostaje otwarte.
 Połowa rozdzielczości jest kandydatem na szybki podgląd edycji.
 Wersja pełna ma inny obszar obrazu niż wynik `sips`. Uzgodnić orientację
 i kadr, zanim podmienimy podgląd. Porównać jakość pozytywów z
@@ -167,13 +168,24 @@ rolce są otwarte.
    reset. Ręczny odbiór obejmuje zestaw obrót → odbicie, zmianę klatki,
    podgląd Negative / Positive oraz reset. Oryginał pozostaje bez zmian.
    Kontrola typów i kompilacja desktopu przeszły. Ręczny odbiór otwarty.
-4. **Pozytyw w pełnej rozdzielczości** z korektami klatki, renderowany w
-   tle po szybkim podglądzie.
-5. **Eksport klatki lub całej rolki** do 16-bitowego TIFF-a, PNG lub JPEG.
-   Zapisać zastosowany obrót, odbicia i korekty obrazu; eksport nie zmienia
-   oryginałów. TIFF służy do dalszej edycji w Lightroom Classic. Edycja
-   [metadanych analogowych](../NICE_TO_HAVE.md#metadane-analogowe) jest
-   odłożona i nie warunkuje eksportu.
+4. **Pełna rozdzielczość i eksport.** Renderować pozytyw ze źródłowych
+   pikseli po zastosowaniu korekt oraz orientacji klatki. Umożliwić eksport
+   aktualnej klatki lub całej rolki jako 16-bitowy TIFF, PNG albo JPEG.
+   Eksport rolki pobiera jeden ZIP z osobnym plikiem na klatkę. W desktopie
+   wskazanie miejsca zapisu obsługuje natywne okno, a web pobiera plik.
+   Pokazywać postęp przetwarzania rolki i błędy z nazwą klatki. Oryginały
+   pozostają nietknięte. TIFF jest przeznaczony do dalszej edycji w
+   Lightroom Classic. W tej iteracji eksport zapisuje piksele bez edycji ani
+   przenoszenia metadanych źródłowych; edycja
+   [metadanych analogowych](../NICE_TO_HAVE.md#metadane-analogowe) pozostaje
+   odłożona.
+
+   CR3 do eksportu dekodować LibRaw w pełnej rozdzielczości do liniowego RGB16.
+   JPEG/PNG dekodować w pełnej rozdzielczości w workerze przeglądarki. TIFF
+   zapisuje 16-bitowe kanały RGB; PNG i JPEG zapisują 8 bitów na kanał przy
+   użyciu kodera przeglądarki.
+   Przy eksporcie całej rolki renderować klatki kolejno i zwalniać bufory po
+   dodaniu każdej do ZIP-a.
 
 ## Kryteria odbioru
 
@@ -223,7 +235,9 @@ Odbiór w aplikacji i pomiary responsywności pozostają otwarte.
 | AC-02 | Jedna próbka maski działa dla zgodnej rolki, a korekta klatki dotyczy tylko tej klatki. | Porównanie CR3 z pozytywami RawTherapee, także przy braku widocznej maski. |
 | AC-03 | Zmiana ustawień i powrót do klatki z podglądem w pamięci nie powtarzają dekodowania RAW. | Pomiar na rolce CR3; próg ustalić po pomiarze bazowym. |
 | AC-04 | Obrót, oba odbicia i reset są spójne w podglądzie, miniaturze i Navigatorze. | Ręczna weryfikacja na asymetrycznym zdjęciu z orientacją EXIF. |
-| AC-05 | Można wyeksportować pozytyw pojedynczej klatki lub całej rolki jako 16-bitowy TIFF, PNG albo JPEG, z aktualną orientacją i korektami. | Ręczny eksport każdego formatu i zakresu; porównać wymiary, orientację i wygląd z podglądem. |
+| AC-05 | Można wyeksportować bieżącą klatkę jako 16-bitowy TIFF, PNG albo JPEG z korektami i orientacją. | Ręczny eksport każdego formatu; porównać wymiary, orientację i wygląd. |
+| AC-06 | Eksport całej rolki tworzy jeden ZIP z osobnym pozytywem każdej klatki i widocznym postępem. | Ręczny eksport wieloklatkowej rolki i inspekcja zawartości ZIP. |
+| AC-07 | Eksport nie modyfikuje źródeł; wyjście nie przenosi metadanych źródłowych. Błąd wskazuje klatkę, która go spowodowała. | Porównać źródłowe pliki przed i po eksporcie oraz sprawdzić wynik i komunikat błędu. |
 
 AC-03 ma zaimplementowany cache podglądów. Pomiary i przeliczanie
 ustawień procesu pozostają otwarte. Pozostałe kryteria oczekują na
