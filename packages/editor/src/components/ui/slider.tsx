@@ -18,7 +18,13 @@ export function Slider({
   marks = [],
   valueText,
   onKeyDown,
+  resetValue,
+  onReset,
 }: {
+  /** Domain default restored by double-clicking the thumb. */
+  resetValue?: number;
+  /** Custom reset for controls such as Fit zoom. */
+  onReset?: () => void;
   value: number;
   onValueChange: (value: number) => void;
   min?: number;
@@ -72,6 +78,13 @@ export function Slider({
         <SliderPrimitive.Thumb
           aria-label={label}
           aria-valuetext={valueText}
+          onDoubleClick={(event) => {
+            if (disabled || event.currentTarget.closest('fieldset:disabled'))
+              return;
+            if (onReset) onReset();
+            else if (resetValue !== undefined && resetValue !== value)
+              onValueChange(resetValue);
+          }}
           className="control-slider-thumb relative block h-5 rounded-full"
         />
       </SliderPrimitive.Root>

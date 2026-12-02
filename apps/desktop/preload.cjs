@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('frameLabDesktop', {
   platform: process.platform,
+  identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
   decodeCr3: (bytes) => ipcRenderer.invoke('photo-decode-cr3', bytes),
   decodeCr3Linear: (bytes) =>
     ipcRenderer.invoke('photo-decode-cr3', bytes, true),

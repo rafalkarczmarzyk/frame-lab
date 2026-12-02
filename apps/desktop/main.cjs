@@ -95,12 +95,52 @@ async function decodeLibRawPreview(executable, source) {
   if (!jpeg.length) throw Error('Could not encode the LibRaw preview.');
   return Uint8Array.from(jpeg).buffer;
 }
+function validCr3(bytes) {
+  return (
+    bytes instanceof ArrayBuffer &&
+    bytes.byteLength >= 16 &&
+    bytes.byteLength <= 100_000_000 &&
+    Buffer.from(bytes, 4, 8).toString('ascii') === 'ftypcrx '
+  );
+}
 app.whenReady().then(async () => {
   await configuration.load();
   if (process.platform === 'darwin') {
     const libraw = app.isPackaged
       ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
       : process.env.FRAMELAB_LIBRAW;
+    ipcMain.handle('photo-identify-cr3', async (event, bytes) => {
+      if (!trusted(event) || !validCr3(bytes))
+        throw Error('Invalid Canon CR3 file.');
+      if (!libraw) return undefined;
+      const directory = await mkdtemp(
+        path.join(app.getPath('temp'), 'framelab-cr3-'),
+      );
+      try {
+        const source = path.join(directory, 'source.cr3');
+        await writeFile(source, Buffer.from(bytes));
+        const { stdout } = await runFile(
+          path.join(path.dirname(libraw), 'raw-identify'),
+          ['-v', source],
+          { timeout: 10_000, maxBuffer: 128 * 1024 },
+        );
+        const match = /^Output size:[ 	]+(\d+) x (\d+)[ 	]*$/mu.exec(stdout);
+        if (!match) return undefined;
+        const width = Number(match[1]);
+        const height = Number(match[2]);
+        if (
+          width < 1 ||
+          height < 1 ||
+          width > 16_384 ||
+          height > 16_384 ||
+          width * height > 50_000_000
+        )
+          return undefined;
+        return { width, height };
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
     ipcMain.handle(
       'photo-decode-cr3',
       async (event, bytes, linear = false, fullResolution = false) => {
@@ -109,10 +149,7 @@ app.whenReady().then(async () => {
           typeof linear !== 'boolean' ||
           typeof fullResolution !== 'boolean' ||
           (fullResolution && !linear) ||
-          !(bytes instanceof ArrayBuffer) ||
-          bytes.byteLength < 16 ||
-          bytes.byteLength > 100_000_000 ||
-          Buffer.from(bytes, 4, 8).toString('ascii') !== 'ftypcrx '
+          !validCr3(bytes)
         )
           throw Error('Invalid Canon CR3 file.');
         const directory = await mkdtemp(

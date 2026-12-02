@@ -21,6 +21,7 @@ function previewBytes(photo: LoadedPhoto) {
 
 async function loadEmbeddedPreview(
   file: File,
+  identifyDimensions: boolean,
 ): Promise<LoadedPhoto | undefined> {
   if (!platform().decodeCr3 || !/\.cr3$/iu.test(file.name)) return;
   const jpeg = await readCr3Preview(file);
@@ -29,9 +30,22 @@ async function loadEmbeddedPreview(
     () => undefined,
   );
   if (!loaded) return;
+  let rawDimensions: LoadedPhoto['rawDimensions'];
+  if (identifyDimensions) {
+    try {
+      rawDimensions = await platform().identifyCr3?.(await file.arrayBuffer());
+    } catch {
+      // The full decoder can still open CR3 files when identification fails.
+    }
+    if (!rawDimensions) {
+      loaded.dispose();
+      return;
+    }
+  }
   return {
     ...loaded,
     embeddedPreview: true,
+    rawDimensions,
     sourceFile: file,
     document: {
       ...loaded.document,
@@ -161,7 +175,7 @@ export function usePhotoSession() {
       selectionWork.current = selectionWork.current.then(async () => {
         if (token !== selection.current) return;
         try {
-          const embedded = await loadEmbeddedPreview(item.file);
+          const embedded = await loadEmbeddedPreview(item.file, true);
           if (token !== selection.current) {
             embedded?.dispose();
             return;
@@ -205,7 +219,8 @@ export function usePhotoSession() {
       setDetailLoading(preview);
       try {
         const loaded = await loadPhoto(preview.sourceFile);
-        if (isCurrent()) showFrame(id, loaded);
+        if (isCurrent())
+          showFrame(id, { ...loaded, rawDimensions: preview.rawDimensions });
         else loaded.dispose();
       } catch {
         if (isCurrent()) {
@@ -253,7 +268,10 @@ export function usePhotoSession() {
           let loaded: LoadedPhoto | undefined;
           let thumbnailUrl: string | undefined;
           try {
-            loaded = await loadEmbeddedPreview(file);
+            loaded = await loadEmbeddedPreview(
+              file,
+              !activated && initialSelection === selection.current,
+            );
             if (!loaded && generation.current === token) {
               // Keep full-decode fallback behind the requested preview.
               let pending = selectionWork.current;

@@ -14,7 +14,10 @@ export const defaultNegativeAdjustments = {
   tint: 0,
   saturation: 0,
 };
-export type NegativeAdjustments = typeof defaultNegativeAdjustments;
+export type FilmBase = readonly [red: number, green: number, blue: number];
+export type NegativeAdjustments = typeof defaultNegativeAdjustments & {
+  filmBase?: FilmBase;
+};
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -24,12 +27,69 @@ function percentile(values: number[], fraction: number, fallback: number) {
   return values[Math.floor((values.length - 1) * fraction)] ?? fallback;
 }
 
+/** Sample a uniform, unclipped patch in the original linear RGB scan. */
+export function sampleFilmBase(
+  {
+    rgb,
+    width,
+    height,
+    alpha,
+  }: { rgb: Uint16Array; width: number; height: number; alpha?: Uint8Array },
+  { x, y }: { x: number; y: number },
+): FilmBase | undefined {
+  if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return;
+  const radius = Math.max(
+    2,
+    Math.min(12, Math.round(Math.min(width, height) * 0.003)),
+  );
+  const centerX = Math.floor(x * width);
+  const centerY = Math.floor(y * height);
+  const left = Math.max(0, centerX - radius);
+  const top = Math.max(0, centerY - radius);
+  const right = Math.min(width, centerX + radius + 1);
+  const bottom = Math.min(height, centerY + radius + 1);
+  const channels: [number[], number[], number[]] = [[], [], []];
+  for (let row = top; row < bottom; row++) {
+    for (let column = left; column < right; column++) {
+      const pixel = row * width + column;
+      const i = pixel * 3;
+      const red = rgb[i] ?? 0;
+      const green = rgb[i + 1] ?? 0;
+      const blue = rgb[i + 2] ?? 0;
+      if (
+        (alpha && alpha[pixel] !== 255) ||
+        Math.min(red, green, blue) < 128 ||
+        Math.max(red, green, blue) >= 65_000
+      )
+        continue;
+      channels[0].push(red);
+      channels[1].push(green);
+      channels[2].push(blue);
+    }
+  }
+  if (channels[0].length < Math.max(3, (right - left) * (bottom - top) * 0.8))
+    return;
+  for (const channel of channels) {
+    channel.sort((a, b) => a - b);
+    const low = channel[Math.floor((channel.length - 1) * 0.1)];
+    const high = channel[Math.floor((channel.length - 1) * 0.9)];
+    if (low === undefined || high === undefined || high > low * 1.15) return;
+  }
+  const median = (channel: number[]) => channel[Math.floor(channel.length / 2)];
+  const red = median(channels[0]);
+  const green = median(channels[1]);
+  const blue = median(channels[2]);
+  if (red === undefined || green === undefined || blue === undefined) return;
+  return [red, green, blue];
+}
+
 /** Estimate the film base and tonal range once for a decoded frame. */
 export function calibrateColorNegative(
   rgb: Uint16Array,
   width: number,
   height: number,
   alpha?: Uint8Array,
+  base?: FilmBase,
 ) {
   const stride = Math.max(1, Math.ceil(Math.sqrt((width * height) / 30_000)));
   const marginX = Math.floor(width * 0.05);
@@ -52,11 +112,12 @@ export function calibrateColorNegative(
   const curves = channelPowers.map((power, channel) => {
     const filmBase = Math.max(
       1,
-      percentile(
-        sample.map((i) => rgb[i + channel] ?? 0),
-        0.99,
-        65_535,
-      ),
+      base?.[channel] ??
+        percentile(
+          sample.map((i) => rgb[i + channel] ?? 0),
+          0.99,
+          65_535,
+        ),
     );
     return Float32Array.from({ length: levels }, (_, value) => {
       const transmission = Math.max(0.0001, Math.min(1, value / filmBase));

@@ -2,6 +2,7 @@ import { PhotoLimitError, validateFileSize, validateImageSize } from './limits';
 import {
   createPhotoDocument,
   type PhotoDocument,
+  type ImageDimensions,
 } from '../../../../core/src/document';
 import { extractMetadata } from './extract-metadata';
 import { imageType, pngDimensions } from './metadata';
@@ -13,6 +14,7 @@ export interface LoadedPhoto {
   image: HTMLImageElement;
   previewImage?: ImageBitmap;
   embeddedPreview?: boolean;
+  rawDimensions?: ImageDimensions;
   dispose: () => void;
 }
 

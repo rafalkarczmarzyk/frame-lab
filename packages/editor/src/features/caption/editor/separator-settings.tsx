@@ -3,7 +3,7 @@ import { MoveHorizontal, MoveVertical, Ruler, Type } from 'lucide-react';
 import { NumberField } from '@/components/ui/number-field';
 import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Slider } from '@/components/ui/slider';
+import { RangeField } from '@/components/ui/range-field';
 import { ColorControls } from '../color-controls';
 import type { SeparatorReference } from '../../../../../core/src/inline-separator';
 import {
@@ -164,27 +164,15 @@ export function SeparatorSettings({
       </div>
       <div className="space-y-2">
         <p className="text-xs text-content-secondary">Opacity</p>
-        <InlineInputGroup label="Separator opacity">
-          <Slider
-            label="Separator opacity"
-            value={opacity * 100}
-            onValueChange={(opacity) =>
-              onChange({ ...value, opacity: opacity / 100 })
-            }
-          />
-          <NumberField
-            label="Separator opacity value"
-            hideLabel
-            className="w-24 shrink-0"
-            value={opacity * 100}
-            onValueChange={(opacity) =>
-              onChange({ ...value, opacity: opacity / 100 })
-            }
-            min={0}
-            max={100}
-            unit="%"
-          />
-        </InlineInputGroup>
+        <RangeField
+          label="Separator opacity"
+          resetValue={100}
+          value={opacity * 100}
+          onValueChange={(opacity) =>
+            onChange({ ...value, opacity: opacity / 100 })
+          }
+          unit="%"
+        />
       </div>
     </>
   );

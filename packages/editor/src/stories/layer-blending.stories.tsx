@@ -191,6 +191,7 @@ function BlendingTrial() {
             </Field>
             <RangeField
               label="Layer opacity"
+              resetValue={100}
               value={opacity}
               onValueChange={setOpacity}
               icon={<Layers size={16} />}

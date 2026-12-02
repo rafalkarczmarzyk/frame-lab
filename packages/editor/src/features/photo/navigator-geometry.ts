@@ -1,16 +1,27 @@
 export type Size = { width: number; height: number };
 export type View = { scale: number; x: number; y: number };
 export const zoomLevels = [0.25, 0.33, 0.5, 0.67, 1, 1.5, 2, 3, 4, 8];
-export const fitScale = (photo: Size, viewport: Size) =>
-  Math.min(1, viewport.width / photo.width, viewport.height / photo.height);
-export const minimumScale = (photo: Size, viewport: Size) =>
-  Math.min(0.25, fitScale(photo, viewport));
+export function fitScale(photo: Size, viewport: Size, fitMargin = 0) {
+  const margin = Math.min(fitMargin, viewport.width / 10, viewport.height / 10);
+  return Math.min(
+    1,
+    (viewport.width - margin * 2) / photo.width,
+    (viewport.height - margin * 2) / photo.height,
+  );
+}
+export const minimumScale = (photo: Size, viewport: Size, fitMargin = 0) =>
+  Math.min(0.25, fitScale(photo, viewport, fitMargin));
 /** Manual zoom uses whole percentage points; Fit keeps its exact scale. */
-export const manualMinimumScale = (photo: Size, viewport: Size) =>
-  Math.ceil(minimumScale(photo, viewport) * 100 - 1e-9) / 100;
-export const roundManualScale = (scale: number, photo: Size, viewport: Size) =>
+export const manualMinimumScale = (photo: Size, viewport: Size, fitMargin = 0) =>
+  Math.ceil(minimumScale(photo, viewport, fitMargin) * 100 - 1e-9) / 100;
+export const roundManualScale = (
+  scale: number,
+  photo: Size,
+  viewport: Size,
+  fitMargin = 0,
+) =>
   Math.max(
-    manualMinimumScale(photo, viewport),
+    manualMinimumScale(photo, viewport, fitMargin),
     Math.min(8, Math.round(scale * 100 + 1e-9) / 100),
   );
 export function constrainView(
@@ -39,8 +50,9 @@ export function zoomView(
   viewport: Size,
   anchor = { x: viewport.width / 2, y: viewport.height / 2 },
   panMargin = 0,
+  fitMargin = 0,
 ): View {
-  scale = Math.max(minimumScale(photo, viewport), Math.min(8, scale));
+  scale = Math.max(minimumScale(photo, viewport, fitMargin), Math.min(8, scale));
   return constrainView(
     {
       scale,

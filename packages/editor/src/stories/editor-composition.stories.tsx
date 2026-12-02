@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
 import { Input } from '../components/ui/input';
 import { PickerList } from '../components/ui/picker-list';
-import { Slider } from '../components/ui/slider';
+import { RangeField } from '../components/ui/range-field';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { AppHeader } from '../components/layout/app-header';
 import testPhotoUrl from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
@@ -213,11 +213,13 @@ function EditorDemo({
                     { value: '95', label: 'Best' },
                   ]}
                 />
-                <Slider
+                <RangeField
                   label="JPEG quality"
+                  unit="%"
+                  resetValue={95}
                   min={1}
                   value={quality}
-                  onValueChange={setQuality}
+                  onValueChange={(value) => setQuality(Math.round(value))}
                 />
               </div>
             </SidebarSection>

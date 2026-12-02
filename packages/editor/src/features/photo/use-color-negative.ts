@@ -1,14 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
-import type { NegativeAdjustments } from '../../../../core/src/color-negative';
+import type {
+  FilmBase,
+  NegativeAdjustments,
+} from '../../../../core/src/color-negative';
 import type {
   NegativeWorkerInput,
   NegativeWorkerResult,
 } from './color-negative.worker';
 
-type Preview = { image: ImageBitmap; overviewUrl: string };
+type Preview = {
+  image: ImageBitmap;
+  overviewUrl: string;
+  adjustments: NegativeAdjustments;
+};
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
+type SampleFilmBase = (
+  point: { x: number; y: number },
+  receive: (base: FilmBase | undefined) => void,
+) => boolean;
 
 export function useColorNegative(
   file: File | undefined,
@@ -24,6 +35,11 @@ export function useColorNegative(
     result: Result;
   }>();
   const latest = useRef(adjustments);
+  const sampleWorker = useRef<SampleFilmBase | null>(null);
+  const requestFilmBase = useCallback<SampleFilmBase>(
+    (point, receive) => sampleWorker.current?.(point, receive) ?? false,
+    [],
+  );
   const updateWorker = useRef<((next: NegativeAdjustments) => void) | null>(
     null,
   );
@@ -74,13 +90,28 @@ export function useColorNegative(
     };
     updateWorker.current = update;
 
+    let onSample: Parameters<SampleFilmBase>[1] | undefined;
+    const sample: SampleFilmBase = (filmBasePoint, receive) => {
+      if (!worker || !ready || onSample) return false;
+      onSample = receive;
+      worker.postMessage({ filmBasePoint } satisfies NegativeWorkerInput);
+      return true;
+    };
+    sampleWorker.current = sample;
+
     const fail = (error: string) => {
+      const receive = onSample;
+      onSample = undefined;
+      receive?.(undefined);
       ready = false;
       if (active) setRendered({ request, result: { error } });
       worker?.terminate();
     };
     const render = (
-      input: Exclude<NegativeWorkerInput, { draft: boolean }>,
+      input: Extract<
+        NegativeWorkerInput,
+        { file: File } | { linearPpm: ArrayBuffer }
+      >,
     ) => {
       if (!active) return;
       worker = new Worker(
@@ -90,6 +121,12 @@ export function useColorNegative(
         },
       );
       worker.onmessage = ({ data }: MessageEvent<NegativeWorkerResult>) => {
+        if ('filmBase' in data) {
+          const receive = onSample;
+          onSample = undefined;
+          if (active) receive?.(data.filmBase);
+          return;
+        }
         if ('error' in data) {
           fail(data.error);
           return;
@@ -105,10 +142,11 @@ export function useColorNegative(
         }
         const completed = inFlight;
         inFlight = undefined;
-        if (completed?.draft || completed === desired) {
+        if (completed && (completed.draft || completed === desired)) {
           const result = {
             image: data.image,
             overviewUrl: URL.createObjectURL(data.overview),
+            adjustments: completed.adjustments,
           };
           previews.add(result);
           setRendered({ request, result });
@@ -146,6 +184,8 @@ export function useColorNegative(
 
     return () => {
       active = false;
+      onSample = undefined;
+      if (sampleWorker.current === sample) sampleWorker.current = null;
       clearTimeout(timer);
       if (updateWorker.current === update) updateWorker.current = null;
       if (retirePreviews.current === retire) retirePreviews.current = null;
@@ -164,5 +204,5 @@ export function useColorNegative(
     if (result) retirePreviews.current?.(result);
   }, [result]);
 
-  return result;
+  return { result, requestFilmBase };
 }

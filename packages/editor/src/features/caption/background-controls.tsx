@@ -39,6 +39,13 @@ export function BackgroundControls({
         (value * pixelsPerUnit('short-edge', dimensions)) /
         pixelsPerUnit(caption.sizingUnit, dimensions),
     );
+  const backgroundDefaults =
+    b.type === 'glass'
+      ? createGlassLayerBackground()
+      : createColorLayerBackground();
+  const lengthScale =
+    pixelsPerUnit('short-edge', dimensions) /
+    pixelsPerUnit(caption.sizingUnit, dimensions);
   const change = (patch: Partial<typeof b>) =>
     onChange({ ...caption, background: { ...b, ...patch } });
   const shadow = (patch: Partial<typeof b.shadow>) =>
@@ -103,6 +110,7 @@ export function BackgroundControls({
             <RangeField
               label="Opacity"
               inputLabel="Background opacity"
+              resetValue={Math.round(backgroundDefaults.opacity * 100)}
               icon={<Blend className="size-4" aria-hidden="true" />}
               tooltip="Background opacity · controls the tint strength"
               value={b.opacity * 100}
@@ -116,6 +124,7 @@ export function BackgroundControls({
                 icon={<Aperture className="size-4" aria-hidden="true" />}
                 tooltip="Glass blur · lens-style backdrop blur"
                 value={b.blur}
+                resetValue={Math.min(max * 0.05, backgroundDefaults.blur * lengthScale)}
                 onValueChange={(blur) => change({ blur })}
                 min={0}
                 max={max * 0.05}
@@ -151,6 +160,7 @@ export function BackgroundControls({
               icon={<SquareRoundCorner className="size-4" aria-hidden="true" />}
               tooltip="Corner radius"
               value={b.radius}
+              resetValue={Math.min(max, 10, backgroundDefaults.radius * lengthScale)}
               onValueChange={(radius) => change({ radius })}
               min={0}
               max={Math.min(max, 10)}

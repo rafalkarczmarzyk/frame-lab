@@ -393,6 +393,7 @@ export function CaptionControls({
                 />
                 <RangeField
                   label="Opacity"
+                  resetValue={100}
                   icon={<Blend className="size-4" aria-hidden="true" />}
                   tooltip="Text opacity"
                   value={opacity}

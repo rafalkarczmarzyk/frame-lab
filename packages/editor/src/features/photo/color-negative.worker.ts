@@ -1,6 +1,8 @@
 import {
   calibrateColorNegative,
   renderColorNegative,
+  sampleFilmBase,
+  type FilmBase,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import { readLinearPpm, readRaster } from './read-negative-source';
@@ -8,13 +10,25 @@ import { readLinearPpm, readRaster } from './read-negative-source';
 export type NegativeWorkerInput =
   | { linearPpm: ArrayBuffer }
   | { file: File }
+  | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
-  { ready: true } | { image: ImageBitmap; overview: Blob } | { error: string };
+  | { ready: true }
+  | { image: ImageBitmap; overview: Blob }
+  | { filmBase: FilmBase | undefined }
+  | { error: string };
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
+let sampledFrame:
+  { base: FilmBase; frame: NonNullable<typeof frame> } | undefined;
 
 self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
+    if ('filmBasePoint' in data) {
+      self.postMessage({
+        filmBase: frame && sampleFilmBase(frame, data.filmBasePoint),
+      } satisfies NegativeWorkerResult);
+      return;
+    }
     if (!('adjustments' in data)) {
       const { rgb, width, height, alpha } =
         'linearPpm' in data
@@ -25,8 +39,26 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       return;
     }
     if (!frame) throw Error('The scan is not ready.');
+    const base = data.adjustments.filmBase;
+    if (
+      base &&
+      !base.every((value, index) => value === sampledFrame?.base[index])
+    ) {
+      sampledFrame = {
+        base,
+        frame: calibrateColorNegative(
+          frame.rgb,
+          frame.width,
+          frame.height,
+          frame.alpha,
+          base,
+        ),
+      };
+    } else if (!base) {
+      sampledFrame = undefined;
+    }
     const { rgba, width, height } = renderColorNegative(
-      frame,
+      sampledFrame?.frame ?? frame,
       data.adjustments,
       data.draft ? 3 : 1,
     );

@@ -16,8 +16,8 @@ const meta = {
     const [value, setValue] = useState(args.value);
     return (
       <div className="max-w-sm">
-        <p className="mb-3 text-xs">{value}%</p>
-        <Slider {...args} value={value} onValueChange={setValue} />
+        <p className="mb-3 text-xs">{value}% · Double-click the thumb to reset</p>
+        <Slider {...args} resetValue={args.value} value={value} onValueChange={setValue} />
       </div>
     );
   },

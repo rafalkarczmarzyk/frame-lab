@@ -1,9 +1,10 @@
 # Odwracanie kolorowych negatywów
 
 Stan: suwak i układ panelu wdrożone · 2026-12-02.
-Użytkownik potwierdził przydatność suwaka po rozszerzeniu zakresu do
-0,50–4,00. Wartość domyślna to 1,00. Sidebar prowadzi kolejno przez
-Inversion, Color i Tone. Otwarte pozostają porównanie zielonego zafarbu
+Suwak Reference Exponent ma zakres 0,50–5,00. Pole liczbowe
+przyjmuje wartości do 12,00. Krok wynosi 0,05, a wartość domyślna to 1,00.
+Rozszerzony zakres czeka na ocenę na klatkach użytkownika. Sidebar
+prowadzi kolejno przez Inversion, Color i Tone. Otwarte pozostają porównanie zielonego zafarbu
 i kontrastu w Auto, ocena próbkowania dwupunktowego oraz porównanie
 regulacji kotwicy z istniejącymi suwakami.
 

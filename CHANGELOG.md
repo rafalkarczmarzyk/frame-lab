@@ -2,9 +2,24 @@
 
 ## Unreleased
 
+- Extend Reference Exponent to 5 on the slider and 12 in the numeric field.
+
+- Edit slider values directly in Tone, Color, Inversion, JPEG export, and the Navigator using typed values, arrow buttons, or vertical dragging.
+- Reset the current frame’s Inversion, Color, or Tone adjustments from the bottom of each panel.
+- Show the developed positive directly in the color negative process.
+- Sample the unexposed film edge to calibrate inversion for the current frame, and use Clear sample to return to automatic calibration.
+- Sample a skin tone to adjust temperature and tint. The film base, neutral, and skin tone pickers stay active for repeated sampling and update the positive after each sample.
+
 - Add a per-frame Reference Exponent for inversion contrast and order the editor panels as Inversion, Color, and Tone.
 
 - Show developed previews in the film roll with each frame’s saved crop and adjustments.
+
+- Group labeled orientation controls under Rotate and Flip, with a separate Reset button.
+- Add icons to the crop controls, neutral picker, and Inversion panel.
+- Add a None process for viewing and exporting scans without inversion or color and tone adjustments.
+- Render embedded CR3 previews at the full RAW dimensions so the frame stays in place when detail loads.
+- Double-click a slider thumb to restore its default value.
+- Leave a small margin around photos in Fit view.
 
 ## [0.0.1-alpha] - 2026-12-02
 

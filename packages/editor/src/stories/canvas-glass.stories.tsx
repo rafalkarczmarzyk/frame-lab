@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { NumberField } from '@/components/ui/number-field';
-import { Slider } from '@/components/ui/slider';
+import { RangeField } from '@/components/ui/range-field';
 import { Switch } from '@/components/ui/switch';
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { ColorControls } from '@/features/caption/color-controls';
@@ -276,17 +276,11 @@ function CanvasGlass({
               max={100}
               unit="%"
             />
-            <NumberField
+            <p className="text-xs text-content-secondary">Glass blur</p>
+            <RangeField
               label="Glass blur"
-              value={blur}
-              onValueChange={(value) => update(setBlur, value)}
-              min={0}
-              max={3}
-              step={0.1}
               unit="% S"
-            />
-            <Slider
-              label="Glass blur"
+              resetValue={0.8}
               value={blur}
               onValueChange={(value) => update(setBlur, value)}
               min={0}

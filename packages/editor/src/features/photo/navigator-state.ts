@@ -21,14 +21,18 @@ export interface NavigatorState {
   view: View;
   photo: Size;
   viewport: Size;
+  fitMargin: number;
 }
 const sameScale = (a: number, b: number) =>
   Math.abs(a - b) <= 1e-9 * Math.max(1, a, b);
 const resolve = (setting: ZoomSetting, state: NavigatorState) =>
-  setting === 'fit' ? fitScale(state.photo, state.viewport) : setting;
+  setting === 'fit'
+    ? fitScale(state.photo, state.viewport, state.fitMargin)
+    : setting;
 export function initialNavigatorState(
   photo: Size,
   viewport: Size,
+  fitMargin = 0,
 ): NavigatorState {
   return {
     setting: 'fit',
@@ -36,8 +40,9 @@ export function initialNavigatorState(
     manualStart: null,
     photo,
     viewport,
+    fitMargin,
     view: constrainView(
-      { scale: fitScale(photo, viewport), x: 0, y: 0 },
+      { scale: fitScale(photo, viewport, fitMargin), x: 0, y: 0 },
       photo,
       viewport,
     ),
@@ -67,18 +72,29 @@ export function changeZoom(
     state.setting === 'fit' &&
     requested <= state.view.scale &&
     state.view.scale <
-      roundManualScale(state.view.scale, state.photo, state.viewport)
+      roundManualScale(
+        state.view.scale,
+        state.photo,
+        state.viewport,
+        state.fitMargin,
+      )
   )
     return state;
   const view = zoomView(
     state.view,
     manual
-      ? roundManualScale(requested, state.photo, state.viewport)
+      ? roundManualScale(
+          requested,
+          state.photo,
+          state.viewport,
+          state.fitMargin,
+        )
       : requested,
     state.photo,
     state.viewport,
     anchor,
     panMargin,
+    state.fitMargin,
   );
   if (manual) {
     if (sameScale(view.scale, state.view.scale)) return state;
@@ -119,9 +135,17 @@ export function toggleZoom(state: NavigatorState): NavigatorState {
     state.view,
     state.previous === 'fit'
       ? resolve(state.previous, state)
-      : roundManualScale(state.previous, state.photo, state.viewport),
+      : roundManualScale(
+          state.previous,
+          state.photo,
+          state.viewport,
+          state.fitMargin,
+        ),
     state.photo,
     state.viewport,
+    undefined,
+    0,
+    state.fitMargin,
   );
   return {
     ...state,
@@ -179,9 +203,17 @@ export function resizeNavigator(
     state.view,
     next.setting === 'fit'
       ? resolve(next.setting, next)
-      : roundManualScale(next.setting * resolutionScale, photo, viewport),
+      : roundManualScale(
+          next.setting * resolutionScale,
+          photo,
+          viewport,
+          next.fitMargin,
+        ),
     photo,
     viewport,
+    undefined,
+    0,
+    next.fitMargin,
   );
   const positioned = constrainView(
     {
@@ -198,7 +230,12 @@ export function resizeNavigator(
     previous:
       next.previous === 'fit' || resolutionScale === 1
         ? next.previous
-        : roundManualScale(next.previous * resolutionScale, photo, viewport),
+        : roundManualScale(
+            next.previous * resolutionScale,
+            photo,
+            viewport,
+            next.fitMargin,
+          ),
     view:
       next.setting === 'fit'
         ? constrainView({ ...view, x: 0, y: 0 }, photo, viewport)
@@ -209,9 +246,11 @@ export function resizeNavigator(
 /** Session-only view state. Never passed to the document, presets or edit history. */
 export class NavigatorSession {
   private readonly panMargin: number;
+  private readonly fitMargin: number;
 
-  constructor(panMargin = 0) {
+  constructor(panMargin = 0, fitMargin = 0) {
     this.panMargin = panMargin;
+    this.fitMargin = fitMargin;
   }
 
   private entries = new Map<string, NavigatorState>();
@@ -263,7 +302,7 @@ export class NavigatorSession {
             orientation,
             preservePixelScale,
           )
-        : initialNavigatorState(photo, viewport),
+        : initialNavigatorState(photo, viewport, this.fitMargin),
     );
     this.prune(liveKeys);
   }

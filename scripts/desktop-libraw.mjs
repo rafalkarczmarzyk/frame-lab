@@ -22,10 +22,12 @@ const cache = fileURLToPath(
 const runFile = promisify(execFile);
 
 export async function desktopLibRawDirectory() {
-  const destination = join(cache, `libraw-${version}`);
-  const binary = join(destination, 'dcraw_emu');
+  const destination = join(cache, `libraw-${version}-with-identify`);
+  const binaries = ['dcraw_emu', 'raw-identify'];
+  const checkBinaries = () =>
+    Promise.all(binaries.map((name) => access(join(destination, name))));
   if (
-    await access(binary).then(
+    await checkBinaries().then(
       () => true,
       () => false,
     )
@@ -49,7 +51,8 @@ export async function desktopLibRawDirectory() {
     const source = join(temporary, `LibRaw-${version}`);
     const staged = join(temporary, 'libraw');
     await mkdir(staged);
-    await copyFile(join(source, 'bin/dcraw_emu'), join(staged, 'dcraw_emu'));
+    for (const name of binaries)
+      await copyFile(join(source, 'bin', name), join(staged, name));
     for (const name of ['COPYRIGHT', 'LICENSE.CDDL', 'LICENSE.LGPL'])
       await copyFile(join(source, name), join(staged, name));
     await writeFile(
@@ -60,7 +63,7 @@ export async function desktopLibRawDirectory() {
       await rename(staged, destination);
     } catch (error) {
       if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error;
-      await access(binary);
+      await checkBinaries();
     }
     return destination;
   } finally {

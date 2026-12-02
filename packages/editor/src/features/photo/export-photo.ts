@@ -13,16 +13,21 @@ export interface PhotoExportRequest {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
+  invert?: boolean;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
   signal: AbortSignal;
 }
 
-export function photoExportName(name: string, format: PhotoExportFormat) {
+export function photoExportName(
+  name: string,
+  format: PhotoExportFormat,
+  invert = true,
+) {
   const extension = format === 'tiff' ? 'tif' : format;
   const stem = name.replace(/\.[^.]+$/u, '') || 'FrameLab';
-  return `${stem}-positive.${extension}`;
+  return `${stem}${invert ? '-positive' : '-scan'}.${extension}`;
 }
 
 let rawExportQueue = Promise.resolve();
@@ -33,6 +38,7 @@ export async function renderPhotoExport({
   quality,
   compression,
   adjustments,
+  invert = true,
   orientation,
   crop,
   metadata,
@@ -88,6 +94,7 @@ export async function renderPhotoExport({
       quality,
       compression,
       adjustments,
+      invert,
       orientation,
       crop,
       metadata,

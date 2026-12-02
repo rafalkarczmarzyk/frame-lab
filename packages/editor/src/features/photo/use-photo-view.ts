@@ -29,6 +29,7 @@ export function usePhotoView({
   liveKeys,
   orientation,
   inset = 0,
+  fitMargin = 0,
   panMargin = 0,
   preservePixelScale = false,
 }: {
@@ -40,10 +41,11 @@ export function usePhotoView({
   liveKeys?: readonly string[];
   orientation?: PhotoOrientation;
   inset?: number;
+  fitMargin?: number;
   panMargin?: number;
   preservePixelScale?: boolean;
 }) {
-  const [session] = useState(() => new NavigatorSession(panMargin));
+  const [session] = useState(() => new NavigatorSession(panMargin, fitMargin));
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const { platform } = usePlatform();
   const [pixelRatio, setPixelRatio] = useState(() => devicePixelRatio);
@@ -232,7 +234,7 @@ export function usePhotoView({
         const rect = node.getBoundingClientRect();
         const prior = wheelZoom.current;
         const raw = Math.max(
-          minimumScale(state.photo, state.viewport),
+          minimumScale(state.photo, state.viewport, state.fitMargin),
           Math.min(
             8,
             (prior?.snapshot === state ? prior.raw : state.view.scale) *
@@ -348,7 +350,7 @@ export function usePhotoView({
     return () => query.removeEventListener('change', onDPR);
   }, [session]);
   return {
-    state: state ?? initialNavigatorState(photo, viewport),
+    state: state ?? initialNavigatorState(photo, viewport, fitMargin),
     session,
     pixelRatio,
     cursor: panning ? 'grabbing' : space ? 'grab' : undefined,

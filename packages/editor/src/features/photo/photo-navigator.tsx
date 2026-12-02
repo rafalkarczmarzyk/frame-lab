@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { orientedImageStyle } from '@/lib/oriented-image-style';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
-import { PhotoZoomField, PhotoZoomSlider } from './photo-zoom-slider';
+import { PhotoZoomSlider } from './photo-zoom-slider';
 import {
   constrainView,
   visiblePhoto,
@@ -16,6 +16,7 @@ import {
 export interface PhotoNavigatorProps {
   photo: Size;
   panMargin?: number;
+  fitMargin?: number;
   viewport: Size;
   view: View;
   preview: string;
@@ -32,6 +33,7 @@ export interface PhotoNavigatorProps {
 export function PhotoNavigator({
   photo,
   panMargin = 0,
+  fitMargin,
   viewport,
   view,
   preview,
@@ -213,18 +215,10 @@ export function PhotoNavigator({
             >
               100%
             </Button>
-            <PhotoZoomField
-              label="Zoom percentage"
-              className="flex-[1.5]"
-              scale={view.scale}
-              photo={photo}
-              viewport={viewport}
-              fit={mode === 'fit'}
-              disabled={disabled}
-              onZoom={onZoom}
-            />
           </InlineInputGroup>
           <PhotoZoomSlider
+            fit={mode === 'fit'}
+            fitMargin={fitMargin}
             scale={view.scale}
             photo={photo}
             viewport={viewport}

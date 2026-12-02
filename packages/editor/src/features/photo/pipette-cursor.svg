@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="crosshair" d="M8 1.5v4m0 5v4M1.5 8h4m5 0h4m-6.5 0h.01"/>
+    <path id="pipette" d="m28 12 2 2-4 4 1 1-2 2-1.5-1.5L17 26h-3v-3l6.5-6.5L19 15l2-2 1 1zM14 26l-1 1m7.5-10.5 3 3"/>
+  </defs>
+  <g stroke="#000" stroke-width="3">
+    <use href="#crosshair"/>
+    <use href="#pipette"/>
+  </g>
+  <g stroke="#fff" stroke-width="1">
+    <use href="#crosshair"/>
+    <use href="#pipette"/>
+  </g>
+</svg>

@@ -36,9 +36,10 @@ uses `com.framelab.desktop.dev`. Electron profile data lives in
 `~/FrameLab/config.json`. Both paths are separate from FrameNote.
 
 On macOS, the development launcher and packaging scripts cache the pinned
-LibRaw command-line decoder in `release/native-tools`. The first run downloads
-and verifies the upstream archive. The development launcher can fall back to
-the system RAW decoder if the download or LibRaw preview fails.
+LibRaw command-line tools in `release/native-tools`. The first run downloads
+and verifies the upstream archive. FrameLab uses `raw-identify` to size the
+embedded preview before decoding full RAW detail. The development launcher can
+fall back to the system RAW decoder if the download or LibRaw preview fails.
 
 GitHub Actions runs web checks and packages macOS arm64, Windows x64, and
 Linux x64. Package outputs are workflow artifacts with seven-day retention.

@@ -4,7 +4,7 @@ import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
 import { NumberField } from '@/components/ui/number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Slider } from '@/components/ui/slider';
+import { RangeField } from '@/components/ui/range-field';
 import { ColorControls } from './color-controls';
 import { pixelsPerUnit, sizingLabels } from '../../../../core/src/sizing';
 import type { Caption, ImageDimensions } from '../../../../core/src/document';
@@ -115,26 +115,14 @@ export function LogoControls({
               onBrowse={onBrowseColors}
             />
           )}
-          <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-3">
-            <div className="space-y-2">
-              <p className="text-xs text-label">Opacity</p>
-              <Slider
-                label="Logo opacity"
-                min={0}
-                max={100}
-                value={opacity}
-                onValueChange={setOpacity}
-              />
-            </div>
-            <NumberField
-              label="Logo opacity value"
-              step={1}
-              hideLabel
-              unit="%"
-              min={0}
-              max={100}
+          <div className="space-y-2">
+            <p className="text-xs text-label">Opacity</p>
+            <RangeField
+              label="Logo opacity"
+              resetValue={100}
               value={opacity}
               onValueChange={setOpacity}
+              unit="%"
             />
           </div>
         </div>

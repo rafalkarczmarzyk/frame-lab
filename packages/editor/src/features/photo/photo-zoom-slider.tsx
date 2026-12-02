@@ -21,16 +21,18 @@ interface ZoomControlsProps {
   disabled: boolean;
   onZoom: (setting: ZoomSetting, manual?: boolean) => void;
   fit?: boolean;
+  fitMargin?: number;
   label?: string;
 }
 
-export function PhotoZoomField({
+function PhotoZoomField({
   scale,
   photo,
   viewport,
   disabled,
   onZoom,
   fit,
+  fitMargin = 0,
   label = 'Zoom percentage',
   className,
   presets,
@@ -39,7 +41,7 @@ export function PhotoZoomField({
   presets?: readonly ActionMenuItem[];
 }) {
   const percentage = Number((scale * 100).toFixed(2));
-  const manualMinimum = manualMinimumScale(photo, viewport);
+  const manualMinimum = manualMinimumScale(photo, viewport, fitMargin);
   const field = {
     label,
     className,
@@ -69,13 +71,14 @@ export function PhotoZoomSlider({
   onZoom,
   compact = false,
   fit = false,
+  fitMargin = 0,
   label = 'Photo zoom',
 }: ZoomControlsProps & { compact?: boolean }) {
   const percentage = Number((scale * 100).toFixed(2));
-  const minimum = minimumScale(photo, viewport);
+  const minimum = minimumScale(photo, viewport, fitMargin);
   const logMinimum = Math.log(minimum);
-  const fitAtMinimum = minimum === fitScale(photo, viewport);
-  const manualMinimum = manualMinimumScale(photo, viewport);
+  const fitAtMinimum = minimum === fitScale(photo, viewport, fitMargin);
+  const manualMinimum = manualMinimumScale(photo, viewport, fitMargin);
   const levels = [
     manualMinimum,
     ...zoomLevels.filter((level) => level > manualMinimum),
@@ -85,7 +88,10 @@ export function PhotoZoomSlider({
   return (
     <div
       data-photo-view-controls={compact ? '' : undefined}
-      className={cn('flex items-center gap-2', compact && 'max-w-80')}
+      className={cn(
+        'flex min-w-0 items-center gap-2 [&_.slider-field]:min-w-0',
+        compact && 'max-w-80',
+      )}
     >
       {compact ? (
         <ZoomOut
@@ -103,6 +109,7 @@ export function PhotoZoomSlider({
       )}
       <Slider
         label={label}
+        onReset={() => onZoom('fit')}
         onKeyDown={(event) => {
           const direction = ['ArrowRight', 'ArrowUp', 'PageUp'].includes(
             event.key,
@@ -150,31 +157,36 @@ export function PhotoZoomSlider({
           <ZoomIn className="size-4" />
         </IconButton>
       )}
-      {compact && (
-        <PhotoZoomField
-          label="Toolbar zoom percentage"
-          className="w-32 shrink-0"
-          scale={scale}
-          photo={photo}
-          viewport={viewport}
-          fit={fit}
-          disabled={disabled}
-          onZoom={onZoom}
-          presets={[
-            {
-              label: 'Fit',
-              icon: fit ? <Check aria-hidden="true" /> : undefined,
-              onSelect: () => onZoom('fit'),
-            },
-            {
-              label: '100%',
-              icon:
-                !fit && scale === 1 ? <Check aria-hidden="true" /> : undefined,
-              onSelect: () => onZoom(1),
-            },
-          ]}
-        />
-      )}
+      <PhotoZoomField
+        label={compact ? 'Toolbar zoom percentage' : 'Zoom percentage'}
+        className={compact ? 'w-32 shrink-0' : 'w-24 shrink-0'}
+        scale={scale}
+        photo={photo}
+        viewport={viewport}
+        fit={fit}
+        fitMargin={fitMargin}
+        disabled={disabled}
+        onZoom={onZoom}
+        presets={
+          compact
+            ? [
+                {
+                  label: 'Fit',
+                  icon: fit ? <Check aria-hidden="true" /> : undefined,
+                  onSelect: () => onZoom('fit'),
+                },
+                {
+                  label: '100%',
+                  icon:
+                    !fit && scale === 1 ? (
+                      <Check aria-hidden="true" />
+                    ) : undefined,
+                  onSelect: () => onZoom(1),
+                },
+              ]
+            : undefined
+        }
+      />
     </div>
   );
 }

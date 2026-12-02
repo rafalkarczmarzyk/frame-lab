@@ -1,13 +1,14 @@
 import { platform } from './platform';
+export const defaultExportQuality = 95;
 const key = 'framelab.export-quality';
 export function readExportQuality(): number {
   if (platform().configuration)
     return platform().configuration!.current().exportQuality;
   try {
     const value = Number(platform().storage.getItem(key));
-    return Number.isInteger(value) && value >= 1 && value <= 100 ? value : 95;
+    return Number.isInteger(value) && value >= 1 && value <= 100 ? value : defaultExportQuality;
   } catch {
-    return 95;
+    return defaultExportQuality;
   }
 }
 export function storeExportQuality(value: number): void {

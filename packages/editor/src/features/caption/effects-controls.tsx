@@ -253,6 +253,7 @@ export function EffectsControls({
                 )}
                 <RangeField
                   label="Opacity"
+                  resetValue={active.type === 'blur' ? 100 : 80}
                   icon={<Blend aria-hidden="true" className="size-4" />}
                   tooltip="Opacity of this effect"
                   value={Math.round(active.opacity * 100)}

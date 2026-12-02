@@ -7,7 +7,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { MarginEditor } from '@/components/ui/margin-editor';
 import { NumberField } from '@/components/ui/number-field';
 import { Switch } from '@/components/ui/switch';
-import { Slider } from '@/components/ui/slider';
+import { RangeField } from '@/components/ui/range-field';
 import { Textarea } from '@/components/ui/textarea';
 import { ColorControls } from '@/features/caption/color-controls';
 import { ColorPickerPanel } from '@/features/caption/color-picker-panel';
@@ -234,52 +234,24 @@ function BackgroundProposal({
                           coverage; highlights and shading stay visible.
                         </p>
                       )}
-                      <div
-                        className="grid items-end gap-3"
-                        style={{ gridTemplateColumns: '1fr 104px' }}
-                      >
-                        <div className="pb-3">
-                          <Slider
-                            label="Background opacity"
-                            value={opacity}
-                            onValueChange={setOpacity}
-                          />
-                        </div>
-                        <NumberField
-                          label="Opacity"
-                          value={opacity}
-                          onValueChange={setOpacity}
-                          min={0}
-                          max={100}
-                          unit="%"
-                        />
-                      </div>
+                      <RangeField
+                        label="Background opacity"
+                        value={opacity}
+                        onValueChange={setOpacity}
+                        resetValue={initialMode === 'glass' ? 25 : 45}
+                        unit="%"
+                      />
                       {mode === 'glass' && (
-                        <div
-                          className="grid items-end gap-3"
-                          style={{ gridTemplateColumns: '1fr 104px' }}
-                        >
-                          <div className="pb-3">
-                            <Slider
-                              label="Glass blur"
-                              value={blur}
-                              onValueChange={setBlur}
-                              min={0}
-                              max={5}
-                              step={0.1}
-                            />
-                          </div>
-                          <NumberField
-                            label="Blur"
-                            tooltip="Softens what is behind the background. Text remains sharp."
-                            value={blur}
-                            onValueChange={setBlur}
-                            min={0}
-                            max={5}
-                            step={0.1}
-                            unit="%"
-                          />
-                        </div>
+                        <RangeField
+                          label="Glass blur"
+                          value={blur}
+                          onValueChange={setBlur}
+                          resetValue={0.8}
+                          unit="%"
+                          max={5}
+                          step={0.1}
+                          tooltip="Softens what is behind the background. Text remains sharp."
+                        />
                       )}
                       <div className="space-y-2">
                         <p className="text-xs text-content-secondary">
@@ -335,26 +307,13 @@ function BackgroundProposal({
                                   }
                                 />
                               </div>
-                              <div
-                                className="grid items-end gap-3"
-                                style={{ gridTemplateColumns: '1fr 104px' }}
-                              >
-                                <div className="pb-3">
-                                  <Slider
-                                    label="Shadow opacity"
-                                    value={shadowOpacity}
-                                    onValueChange={setShadowOpacity}
-                                  />
-                                </div>
-                                <NumberField
-                                  label="Shadow opacity"
-                                  value={shadowOpacity}
-                                  onValueChange={setShadowOpacity}
-                                  min={0}
-                                  max={100}
-                                  unit="%"
-                                />
-                              </div>
+                              <RangeField
+                                label="Shadow opacity"
+                                value={shadowOpacity}
+                                onValueChange={setShadowOpacity}
+                                resetValue={35}
+                                unit="%"
+                              />
                               <NumberField
                                 label="Shadow blur"
                                 value={shadowBlur}

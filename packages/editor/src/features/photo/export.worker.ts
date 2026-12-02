@@ -23,6 +23,7 @@ type Input = {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
+  invert: boolean;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
@@ -172,6 +173,29 @@ function cropRgb16(
   return output;
 }
 
+function sourceSrgb16(rgb: Uint16Array) {
+  const transfer = Uint16Array.from({ length: 65_536 }, (_, value) => {
+    const linear = value / 65_535;
+    const srgb =
+      linear <= 0.0031308
+        ? 12.92 * linear
+        : 1.055 * linear ** (1 / 2.4) - 0.055;
+    return Math.round(srgb * 65_535);
+  });
+  return rgb.map((value) => transfer[value]!);
+}
+
+function sourceRgba(rgb: Uint16Array, alpha?: Uint8Array) {
+  const rgba = new Uint8ClampedArray((rgb.length / 3) * 4);
+  for (let pixel = 0, i = 0, j = 0; i < rgb.length; pixel++, i += 3, j += 4) {
+    rgba[j] = rgb[i]! / 257;
+    rgba[j + 1] = rgb[i + 1]! / 257;
+    rgba[j + 2] = rgb[i + 2]! / 257;
+    rgba[j + 3] = alpha?.[pixel] ?? 255;
+  }
+  return rgba;
+}
+
 async function render(input: Input) {
   const source = input.linearPpm
     ? readLinearPpm(input.linearPpm)
@@ -180,12 +204,15 @@ async function render(input: Input) {
       : undefined;
   input.linearPpm = undefined;
   if (!source) throw Error('The photo source is missing.');
-  const frame = calibrateColorNegative(
-    source.rgb,
-    source.width,
-    source.height,
-    source.alpha,
-  );
+  const frame = input.invert
+    ? calibrateColorNegative(
+        source.rgb,
+        source.width,
+        source.height,
+        source.alpha,
+        input.adjustments.filmBase,
+      )
+    : undefined;
   const geometry = exportGeometry(
     source.width,
     source.height,
@@ -194,11 +221,13 @@ async function render(input: Input) {
   );
   const { width, height, angle, centerX, centerY, size } = geometry;
   if (input.format === 'tiff') {
-    const rendered = renderColorNegative16(frame, input.adjustments);
+    const rgb = frame
+      ? renderColorNegative16(frame, input.adjustments).rgb
+      : sourceSrgb16(source.rgb);
     const oriented = orientRgb16(
-      rendered.rgb,
-      rendered.width,
-      rendered.height,
+      rgb,
+      source.width,
+      source.height,
       input.orientation,
     );
     return encodeTiff16(
@@ -209,12 +238,14 @@ async function render(input: Input) {
       input.metadata,
     );
   }
-  const rendered = renderColorNegative(frame, input.adjustments, 1);
-  const sourceCanvas = new OffscreenCanvas(rendered.width, rendered.height);
+  const rgba = frame
+    ? renderColorNegative(frame, input.adjustments, 1).rgba
+    : sourceRgba(sourceSrgb16(source.rgb), source.alpha);
+  const sourceCanvas = new OffscreenCanvas(source.width, source.height);
   const sourceContext = sourceCanvas.getContext('2d');
   if (!sourceContext) throw Error('Could not prepare the exported image.');
   sourceContext.putImageData(
-    new ImageData(rendered.rgba, rendered.width, rendered.height),
+    new ImageData(rgba, source.width, source.height),
     0,
     0,
   );
@@ -237,7 +268,7 @@ async function render(input: Input) {
   context.translate(size.width / 2 - centerX, size.height / 2 - centerY);
   context.scale(input.orientation.mirrored ? -1 : 1, 1);
   context.rotate((quarterTurns * Math.PI) / 2);
-  context.drawImage(sourceCanvas, -rendered.width / 2, -rendered.height / 2);
+  context.drawImage(sourceCanvas, -source.width / 2, -source.height / 2);
   sourceCanvas.width = sourceCanvas.height = 0;
   const mimeType = input.format === 'jpg' ? 'image/jpeg' : 'image/png';
   const blob = await canvas.convertToBlob({

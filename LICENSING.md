@@ -57,7 +57,7 @@ retroactively. Published archives and tags remain unchanged.
 
 ## Upstream notices and source overrides
 
-The macOS bundle includes LibRaw's unmodified `dcraw_emu` tool in
+The macOS bundle includes LibRaw's unmodified `dcraw_emu` and `raw-identify` tools in
 `Contents/Resources/libraw`, with its copyright, license texts and pinned
 upstream source location. Include its corresponding source when preparing
 downloadable macOS releases.

@@ -14,6 +14,9 @@ declare global {
   interface Window {
     frameLabDesktop?: {
       platform: string;
+      identifyCr3(
+        bytes: ArrayBuffer,
+      ): Promise<{ width: number; height: number } | undefined>;
       decodeCr3(bytes: ArrayBuffer): Promise<ArrayBuffer>;
       decodeCr3Linear(bytes: ArrayBuffer): Promise<ArrayBuffer>;
       beginCr3LinearFull(bytes: ArrayBuffer): Promise<{
@@ -89,6 +92,7 @@ let fullDecodeQueue = Promise.resolve();
 configurePlatform({
   ...(desktop.platform === 'darwin'
     ? {
+        identifyCr3: desktop.identifyCr3,
         decodeCr3: desktop.decodeCr3,
         decodeCr3Linear: desktop.decodeCr3Linear,
         decodeCr3LinearFull: (bytes) => {

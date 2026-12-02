@@ -12,6 +12,7 @@ import {
 } from './history-interactions';
 import type { EditOptions } from './session-document';
 import {
+  defaultExportQuality,
   readExportQuality,
   readRemoveMetadata,
   storeRemoveMetadata,
@@ -103,7 +104,7 @@ import {
 } from '@/components/layout/editor-workspace';
 import { FloatingPanel } from '@/components/layout/floating-panel';
 import { Input } from '@/components/ui/input';
-import { Slider } from '@/components/ui/slider';
+import { RangeField } from '@/components/ui/range-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { FontPicker } from '../caption/font-picker';
 import { ensureCaptionFont } from '../caption/font-loading';
@@ -1856,12 +1857,6 @@ function PhotoWorkspaceContent({
               {format === 'jpg' && (
                 <div className="mt-3">
                   <h3 className="mb-3 text-xs font-semibold">Image quality</h3>
-                  <label
-                    className="mt-2 flex items-center justify-between text-xs"
-                    htmlFor="jpeg-quality"
-                  >
-                    JPEG quality <span>{quality}%</span>
-                  </label>
                   <div className="mt-3">
                     <SegmentedControl
                       label="JPEG quality presets"
@@ -1888,14 +1883,16 @@ function PhotoWorkspaceContent({
                     />
                   </div>
                   <div className="mt-3">
-                    <Slider
+                    <RangeField
                       id="jpeg-quality"
                       label="JPEG quality"
+                      unit="%"
+                      resetValue={defaultExportQuality}
                       min={1}
                       max={100}
                       step={1}
                       value={quality}
-                      onValueChange={setQuality}
+                      onValueChange={(value) => setQuality(Math.round(value))}
                       disabled={exporting}
                     />
                   </div>

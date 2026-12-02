@@ -46,6 +46,7 @@ export function BlendingControls({
         </Field>
         <RangeField
           label="Layer opacity"
+          resetValue={createLayerBlending().opacity * 100}
           icon={<Blend className="size-4" aria-hidden="true" />}
           tooltip="Opacity of the complete layer, including its background"
           value={Math.round(blending.opacity * 100)}

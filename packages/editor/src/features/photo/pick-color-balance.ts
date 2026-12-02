@@ -7,12 +7,27 @@ const toLinear = (value: number) => {
   return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
 };
 
+const colorBalance = (red: number, green: number, blue: number) => ({
+  temperature: Math.log2(red / blue) / 1.3,
+  tint: Math.log2(Math.sqrt(red * blue) / green) / 0.75,
+});
+
+export type ColorPickerMode = 'neutral' | 'skin-tone';
+
+// A warm chromatic reference. Only channel ratios are used.
+const skinToneBalance = colorBalance(
+  toLinear(200),
+  toLinear(155),
+  toLinear(132),
+);
+
 /** Estimate a temperature and tint correction from a small displayed patch. */
-export function pickNeutral(
+export function pickColorBalance(
   image: ImageBitmap,
   x: number,
   y: number,
   settings: NegativeAdjustments,
+  mode: ColorPickerMode,
 ) {
   const width = Math.min(9, image.width);
   const height = Math.min(9, image.height);
@@ -40,14 +55,19 @@ export function pickNeutral(
     const red = toLinear(r);
     const green = toLinear(g);
     const blue = toLinear(b);
-    temperatures.push(Math.log2(blue / red) / 1.3);
-    tints.push(Math.log2(green / Math.sqrt(red * blue)) / 0.75);
+    const balance = colorBalance(red, green, blue);
+    temperatures.push(balance.temperature);
+    tints.push(balance.tint);
   }
   if (!temperatures.length) return;
   const median = (values: number[]) =>
     values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+  const target =
+    mode === 'skin-tone' ? skinToneBalance : { temperature: 0, tint: 0 };
   return {
-    temperature: limit(settings.temperature + 100 * median(temperatures)),
-    tint: limit(settings.tint + 100 * median(tints)),
+    temperature: limit(
+      settings.temperature + 100 * (target.temperature - median(temperatures)),
+    ),
+    tint: limit(settings.tint + 100 * (target.tint - median(tints))),
   };
 }
