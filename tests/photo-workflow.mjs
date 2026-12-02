@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 const fixture = (name) =>
   fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
-export const landscapeName = '20260520-IMG_3843.jpg';
-export const portraitName = '20261021-IMG_0469.jpg';
+export const landscapeName = 'synthetic-landscape.jpg';
+export const portraitName = 'synthetic-portrait.jpg';
 export const landscape = fixture(landscapeName);
 export const portrait = fixture(portraitName);
 export const png = {
@@ -45,7 +45,7 @@ export async function checkPhotoWorkflow(page, resize) {
     page.getByRole('region', { name: 'Photo film roll' }),
   ).toHaveCount(0);
 
-  await choosePhotos(page, [portrait, fixture('20261021-IMG_9959.jpg')]);
+  await choosePhotos(page, [portrait, fixture('synthetic-detail.jpg')]);
   await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
     3,
   );

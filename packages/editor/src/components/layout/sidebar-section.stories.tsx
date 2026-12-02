@@ -51,7 +51,7 @@ function AccordionGroup() {
         defaultOpen={false}
       >
         <p className="text-xs leading-5">
-          20260520-IMG_3843.jpg
+          synthetic-landscape.jpg
           <br />
           5964 × 3976 px
         </p>

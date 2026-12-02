@@ -2162,34 +2162,6 @@
       "sha256": "602befd51793bef8606ae7f4e3327838b49dcc8ef871012e0b7ca7214f7f2227"
     },
     {
-      "path": "tests/fixtures/20210228-IMG_3200.jpg",
-      "sha256": "f0db5dfce7c2c976a35611605bf17b9672df94c5008ecec04225fa3314221819"
-    },
-    {
-      "path": "tests/fixtures/20260405-K89A0565.jpg",
-      "sha256": "e6919b8d0df4aa8203eed43be9a80555fbf65560c6a4723ce51537aed95b314d"
-    },
-    {
-      "path": "tests/fixtures/20260520-IMG_3843.jpg",
-      "sha256": "9d34c8751b3dded336bd05da6502a9782c300bea789565e6a55b3a7d6fe3b849"
-    },
-    {
-      "path": "tests/fixtures/20261020-2026-10-20 14-06-39 (A,R8,S4).jpg",
-      "sha256": "41797a80fa91c69330112c21cd5d6b82ef2cb879d266effa6cb745338270c386"
-    },
-    {
-      "path": "tests/fixtures/20261021-IMG_0469.jpg",
-      "sha256": "9f652d99e098c448d8568b87e2a1cf1cbea133bb917f70182dc589c1417e36c2"
-    },
-    {
-      "path": "tests/fixtures/20261021-IMG_9959.jpg",
-      "sha256": "171fb830ffe177c611826d380b8c3e54ba060e97df621b51430bc6a06cf3abce"
-    },
-    {
-      "path": "tests/fixtures/Agata-104.jpg",
-      "sha256": "ac0fbe4f8fd0f6a95d0aebb02c8406d98ce537fa7b14057718a81e39aff960bc"
-    },
-    {
       "path": "tests/fixtures/logos/frame-note-logo.svg",
       "sha256": "0b9c1776bd7edcbd50a5b971dda4570875941877062c81fab81d587977cfe6ed"
     },

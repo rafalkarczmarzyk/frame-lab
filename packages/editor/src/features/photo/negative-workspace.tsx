@@ -1,3 +1,4 @@
+import { formatBytes } from '@/lib/format-bytes';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { filmIso, type AnalogMetadata } from './analog-export-metadata';
@@ -70,7 +71,6 @@ import {
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
 import { PhotoIcon } from '@/components/icons/photo-icon';
-import { formatBytes } from '@/lib/format-bytes';
 import { EmptyPhotoCanvas } from './empty-workspace';
 import type { LoadedPhoto } from './load-photo';
 import { PhotoDropOverlay } from './photo-drop-overlay';
@@ -278,6 +278,8 @@ export function NegativeWorkspace({
   const [exportFormat, setExportFormat] = useState<PhotoExportFormat>('jpg');
   const [jpegQuality, setJpegQuality] = useState(readExportQuality);
   const [singleExporting, setSingleExporting] = useState(false);
+  const exportAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => exportAbort.current?.abort(), []);
   const exporting = singleExporting || batchBusy;
   const exportTarget = document.getElementById('export-actions');
   const [metadataByFrame, setMetadataByFrame] = useState(
@@ -370,19 +372,26 @@ export function NegativeWorkspace({
       }}
     />
   );
-  const { result: conversion, requestFilmBase } = useColorNegative(
-    invert ? photo?.sourceFile : undefined,
-    adjustments,
+  const liveFiles = useMemo(
+    () => new Set(exportPhotos.map(({ file }) => file)),
+    [exportPhotos],
   );
   const rawFile =
     photo?.sourceFile && /\.cr3$/iu.test(photo.sourceFile.name)
       ? photo.sourceFile
       : undefined;
+  const { result: conversion, requestFilmBase } = useColorNegative(
+    invert ? photo?.sourceFile : undefined,
+    adjustments,
+    { liveFiles, raster: rawFile ? undefined : photo?.image },
+  );
+  const [detailFile, setDetailFile] = useState<File>();
+  const needsRawDetail = !!rawFile && detailFile === rawFile;
   const { result: fullResult, requestFilmBase: requestFullFilmBase } =
     useColorNegative(
-      invert && rawFile && conversion ? rawFile : undefined,
+      invert && needsRawDetail && conversion ? rawFile : undefined,
       adjustments,
-      true,
+      { fullResolution: true },
     );
   const fullPositive =
     fullResult && 'image' in fullResult ? fullResult : undefined;
@@ -407,7 +416,8 @@ export function NegativeWorkspace({
     previewHasCurrentBase && !fullHasCurrentBase
       ? previewPositive
       : (fullPositive ?? previewPositive);
-  const rawDetailPending = invert && !!rawFile && !fullResult;
+  const rawDetailPending =
+    invert && needsRawDetail && !!conversion && !fullResult;
   const activeColorPicker =
     colorPicker?.documentKey === documentKey && positive
       ? colorPicker.mode
@@ -542,9 +552,25 @@ export function NegativeWorkspace({
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
   const pixelRatio = navigation.pixelRatio;
+  const previewSize = invert ? previewPositive?.image : photo?.image;
+  const needsMorePixels =
+    !fit &&
+    !!previewSize &&
+    scale * pixelRatio >
+      Math.min(
+        previewSize.width / sourceDimensions.width,
+        previewSize.height / sourceDimensions.height,
+      );
+  useEffect(() => {
+    const next = invert && needsMorePixels && !loading ? rawFile : undefined;
+    if (next === detailFile) return;
+    const frame = requestAnimationFrame(() => setDetailFile(next));
+    return () => cancelAnimationFrame(frame);
+  }, [invert, needsMorePixels, loading, rawFile, detailFile]);
   useEffect(() => {
     if (
       !invert &&
+      needsMorePixels &&
       photo?.embeddedPreview &&
       ready &&
       !loading &&
@@ -552,7 +578,15 @@ export function NegativeWorkspace({
     ) {
       onRequestPhotoDetail?.(photo);
     }
-  }, [invert, photo, ready, loading, detailLoading, onRequestPhotoDetail]);
+  }, [
+    invert,
+    needsMorePixels,
+    photo,
+    ready,
+    loading,
+    detailLoading,
+    onRequestPhotoDetail,
+  ]);
   useLayoutEffect(() => {
     layer.current?.getCanvas().setPixelRatio(pixelRatio);
     layer.current?.batchDraw();
@@ -719,57 +753,29 @@ export function NegativeWorkspace({
       exportMetadata,
     ],
   );
-  const [prepared, setPrepared] = useState<{
-    request: NonNullable<typeof exportRequest>;
-    blob?: Blob;
-    error?: string;
-  }>();
-  useEffect(() => {
-    if (!exportRequest || loading || batchBusy || rawDetailPending) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void renderPhotoExport({
-        ...exportRequest,
-        signal: controller.signal,
-      }).then(
-        (blob) => {
-          if (!controller.signal.aborted)
-            setPrepared({ request: exportRequest, blob });
-        },
-        (cause: unknown) => {
-          if (!controller.signal.aborted)
-            setPrepared({
-              request: exportRequest,
-              error:
-                cause instanceof Error
-                  ? cause.message
-                  : 'Could not prepare export.',
-            });
-        },
-      );
-    }, 350);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [exportRequest, loading, batchBusy, rawDetailPending]);
-  const currentExport =
-    prepared?.request === exportRequest ? prepared : undefined;
   const exportCurrent = async () => {
-    if (!exportFile || !currentExport?.blob || exporting || loading) return;
+    if (!exportRequest || exportAbort.current || exporting || loading) return;
+    const controller = new AbortController();
+    exportAbort.current = controller;
     setSingleExporting(true);
     try {
-      const blob = currentExport.blob;
+      const blob = await renderPhotoExport({
+        ...exportRequest,
+        signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
       await platform().saveFile(
         blob,
-        photoExportName(exportFile.name, exportFormat, invert),
+        photoExportName(exportRequest.file.name, exportRequest.format, invert),
       );
     } catch (cause) {
-      onExportError?.(
-        `${exportFile.name}: ${cause instanceof Error ? cause.message : 'Could not export photo.'}`,
-      );
+      if (!controller.signal.aborted)
+        onExportError?.(
+          `${exportRequest.file.name}: ${cause instanceof Error ? cause.message : 'Could not export photo.'}`,
+        );
     } finally {
-      setSingleExporting(false);
+      exportAbort.current = null;
+      if (!controller.signal.aborted) setSingleExporting(false);
     }
   };
   const exportStatus = exporting
@@ -807,7 +813,7 @@ export function NegativeWorkspace({
                   ? `Open a photo to export ${exportFormat.toUpperCase()}`
                   : exportStatus
               }
-              primaryDisabled={!currentExport?.blob || loading || exporting}
+              primaryDisabled={!exportRequest || loading || exporting}
               aria-busy={loading || exporting || undefined}
               onClick={() => void exportCurrent()}
               items={[
@@ -1726,26 +1732,6 @@ export function NegativeWorkspace({
                 </div>
               )}
             </fieldset>
-            {exportRequest && (
-              <p
-                className="mt-3 flex justify-between gap-2 text-xs text-content-secondary"
-                role="status"
-              >
-                <span>File size</span>
-                <span>
-                  {currentExport?.blob
-                    ? formatBytes(currentExport.blob.size)
-                    : currentExport?.error
-                      ? 'Unavailable'
-                      : 'Calculating…'}
-                </span>
-              </p>
-            )}
-            {currentExport?.error && (
-              <p className="mt-2 text-xs text-notice-error" role="alert">
-                {currentExport.error}
-              </p>
-            )}
           </SidebarSection>
           {photo && invert && (
             <div className="mx-3 mb-3 flex justify-end">

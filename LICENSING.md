@@ -16,10 +16,11 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 The software license does **not** grant rights to photographs or other artwork.
 
-- `public/images/*.jpg` and `tests/fixtures/*.jpg`: copyright Rafał Karczmarzyk;
+- `public/images/*.jpg`: copyright Rafał Karczmarzyk;
   governed by [the separate photograph terms](licenses/PHOTOGRAPHS.txt).
   Screenshots and test baselines containing these photographs retain those terms
   for the photographic content. The included photographs are not freely licensed.
+- `tests/fixtures/synthetic-*.jpg`: generated test images covered by the repository license.
 - `public/fonts/**`: SIL Open Font License 1.1; retain the supplied OFL.txt files.
   Montserrat from Fontsource retains its own OFL and copyright notices.
 - Third-party dependencies retain their original licenses. Build-generated

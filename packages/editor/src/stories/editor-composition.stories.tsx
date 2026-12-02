@@ -20,20 +20,20 @@ import { PickerList } from '../components/ui/picker-list';
 import { RangeField } from '../components/ui/range-field';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { AppHeader } from '../components/layout/app-header';
-import testPhotoUrl from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import portraitPhotoUrl from '../../../../tests/fixtures/20261021-IMG_0469.jpg';
+import testPhotoUrl from '../../../../tests/fixtures/synthetic-landscape.jpg';
+import portraitPhotoUrl from '../../../../tests/fixtures/synthetic-portrait.jpg';
 
 const photos = {
   landscape: {
     url: testPhotoUrl,
-    name: '20260520-IMG_3843.jpg',
+    name: 'synthetic-landscape.jpg',
     width: 5964,
     height: 3976,
     lens: 'RF100-500mm F4.5-7.1 L IS USM + EXTENDER RF1.4x',
   },
   portrait: {
     url: portraitPhotoUrl,
-    name: '20261021-IMG_0469.jpg',
+    name: 'synthetic-portrait.jpg',
     width: 4000,
     height: 6000,
     lens: 'RF200-800mm F6.3-9 IS USM + EXTENDER RF1.4x',
@@ -59,7 +59,7 @@ function EditorDemo({
           <div className="absolute inset-6">
             <img
               src={photo.url}
-              alt="Test photo by Rafal Karczmarzyk"
+              alt="Synthetic test image"
               width={photo.width}
               height={photo.height}
               className="h-full w-full object-contain"
@@ -93,8 +93,8 @@ function EditorDemo({
                     key: 'exif:Artist',
                     group: 'exif',
                     name: 'Artist',
-                    displayValue: 'Rafal Karczmarzyk',
-                    rawValue: 'Rafal Karczmarzyk',
+                    displayValue: 'FrameLab Test',
+                    rawValue: 'FrameLab Test',
                   },
                   {
                     key: 'exif:LensModel',

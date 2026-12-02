@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Show the first imported frame while film roll thumbnails finish in the background.
+
+- Show cached developed previews when revisiting recent frames and load full CR3 detail only when zoom needs it. Render single-frame export files on demand.
+
+- Keep imported CR3 sources available for the session and reuse their known RAW dimensions when revisiting frames.
+
 - Save, apply, manage, import, and export color presets. Desktop stores each preset as a JSON file in the FrameLab presets folder.
 - Update the thumbnail when pasting color settings to another frame without selecting it.
 

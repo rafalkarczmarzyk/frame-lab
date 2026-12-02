@@ -93,7 +93,7 @@ try {
         pacing: 'wall-clock deadlines; actual delivery may lag',
       },
       dpr: 1,
-      fixture: 'tests/fixtures/20260520-IMG_3843.jpg',
+      fixture: 'tests/fixtures/synthetic-landscape.jpg',
       caveats: [
         'Web Chromium, not Electron desktop.',
         'rAF intervals are not presentation latency.',

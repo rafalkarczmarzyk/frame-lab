@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
+import { previewRasterSize } from './read-negative-source';
 import type {
   FilmBase,
   NegativeAdjustments,
@@ -16,6 +17,12 @@ type Preview = {
 };
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
+const previewCacheBytes = 48 * 1024 * 1024;
+
+function disposePreview(preview: Preview) {
+  preview.image.close();
+  URL.revokeObjectURL(preview.overviewUrl);
+}
 type SampleFilmBase = (
   point: { x: number; y: number },
   receive: (base: FilmBase | undefined) => void,
@@ -24,17 +31,27 @@ type SampleFilmBase = (
 export function useColorNegative(
   file: File | undefined,
   adjustments: NegativeAdjustments,
-  fullResolution = false,
+  {
+    fullResolution = false,
+    liveFiles,
+    raster,
+  }: {
+    fullResolution?: boolean;
+    liveFiles?: ReadonlySet<File>;
+    raster?: HTMLImageElement;
+  } = {},
 ) {
   const request = useMemo(
-    () => ({ file, fullResolution }),
-    [file, fullResolution],
+    () => ({ file, fullResolution, raster }),
+    [file, fullResolution, raster],
   );
   const [rendered, setRendered] = useState<{
     request: typeof request;
     result: Result;
   }>();
   const latest = useRef(adjustments);
+  const cache = useRef(new Map<File, Preview>());
+  const cacheEnabled = liveFiles !== undefined;
   const sampleWorker = useRef<SampleFilmBase | null>(null);
   const requestFilmBase = useCallback<SampleFilmBase>(
     (point, receive) => sampleWorker.current?.(point, receive) ?? false,
@@ -46,21 +63,40 @@ export function useColorNegative(
   const retirePreviews = useRef<((current?: Result) => void) | null>(null);
 
   useEffect(() => {
-    const { file, fullResolution } = request;
+    latest.current = adjustments;
+    updateWorker.current?.(adjustments);
+  }, [adjustments]);
+
+  useEffect(() => {
+    const { file, fullResolution, raster } = request;
     if (!file) return;
     let active = true;
     let worker: Worker | undefined;
+    const retainedPreviews = cache.current;
     let ready = false;
+    let settled: Preview | undefined;
+    let started = false;
+    const retained = retainedPreviews.get(file);
+    if (retained) {
+      retainedPreviews.delete(file);
+      if (retained.adjustments === latest.current) {
+        setRendered({ request, result: retained });
+      } else {
+        disposePreview(retained);
+      }
+    }
+    const cached =
+      retained?.adjustments === latest.current ? retained : undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let desired = { adjustments: latest.current, draft: false };
     let inFlight: typeof desired | undefined;
     let lastSent: typeof desired | undefined;
-    const previews = new Set<Preview>();
+    const previews = new Set<Preview>(cached ? [cached] : []);
     const retire = (current?: Result) => {
       for (const preview of previews) {
         if (preview === current) break;
-        preview.image.close();
-        URL.revokeObjectURL(preview.overviewUrl);
+        if (preview === settled) settled = undefined;
+        disposePreview(preview);
         previews.delete(preview);
       }
     };
@@ -82,6 +118,7 @@ export function useColorNegative(
       if (desired.adjustments === next) return;
       clearTimeout(timer);
       desired = { adjustments: next, draft: true };
+      start();
       if (!fullResolution) pump();
       timer = setTimeout(() => {
         desired = { adjustments: next, draft: false };
@@ -91,10 +128,16 @@ export function useColorNegative(
     updateWorker.current = update;
 
     let onSample: Parameters<SampleFilmBase>[1] | undefined;
+    let pendingSample: Parameters<SampleFilmBase>[0] | undefined;
     const sample: SampleFilmBase = (filmBasePoint, receive) => {
-      if (!worker || !ready || onSample) return false;
+      if (onSample || (!ready && started)) return false;
       onSample = receive;
-      worker.postMessage({ filmBasePoint } satisfies NegativeWorkerInput);
+      if (worker && ready) {
+        worker.postMessage({ filmBasePoint } satisfies NegativeWorkerInput);
+      } else {
+        pendingSample = filmBasePoint;
+        start();
+      }
       return true;
     };
     sampleWorker.current = sample;
@@ -110,7 +153,7 @@ export function useColorNegative(
     const render = (
       input: Extract<
         NegativeWorkerInput,
-        { file: File } | { linearPpm: ArrayBuffer }
+        { file: File } | { linearPpm: ArrayBuffer } | { bitmap: ImageBitmap }
       >,
     ) => {
       if (!active) return;
@@ -133,7 +176,13 @@ export function useColorNegative(
         }
         if ('ready' in data) {
           ready = true;
-          pump();
+          if (pendingSample) {
+            worker?.postMessage({
+              filmBasePoint: pendingSample,
+            } satisfies NegativeWorkerInput);
+            pendingSample = undefined;
+          }
+          if (desired.adjustments !== cached?.adjustments) pump();
           return;
         }
         if (!active) {
@@ -148,6 +197,7 @@ export function useColorNegative(
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
           };
+          if (!completed.draft) settled = result;
           previews.add(result);
           setRendered({ request, result });
         } else {
@@ -157,30 +207,56 @@ export function useColorNegative(
       };
       worker.onerror = () => fail('Could not render the positive.');
       if ('linearPpm' in input) worker.postMessage(input, [input.linearPpm]);
+      else if ('bitmap' in input) worker.postMessage(input, [input.bitmap]);
       else worker.postMessage(input);
     };
 
-    if (/\.cr3$/iu.test(file.name)) {
-      rawWork = rawWork.then(async () => {
-        if (!active) return;
-        try {
-          const decode = fullResolution
-            ? platform().decodeCr3LinearFull
-            : platform().decodeCr3Linear;
-          if (!decode) throw Error('Linear RAW decoding is unavailable.');
-          const bytes = await file.arrayBuffer();
-          if (active) render({ linearPpm: await decode(bytes) });
-        } catch {
-          fail('LibRaw could not decode this CR3 for conversion.');
-        }
-      });
-    } else {
-      try {
-        render({ file });
-      } catch {
-        fail('Could not prepare the positive preview.');
+    function start() {
+      if (started || !file) return;
+      started = true;
+      if (/\.cr3$/iu.test(file.name)) {
+        rawWork = rawWork.then(async () => {
+          if (!active) return;
+          try {
+            const decode = fullResolution
+              ? platform().decodeCr3LinearFull
+              : platform().decodeCr3Linear;
+            if (!decode) throw Error('Linear RAW decoding is unavailable.');
+            const bytes = await file.arrayBuffer();
+            if (active) render({ linearPpm: await decode(bytes) });
+          } catch {
+            fail('LibRaw could not decode this CR3 for conversion.');
+          }
+        });
+      } else {
+        void startRaster(file);
       }
     }
+
+    async function startRaster(source: File) {
+      let bitmap: ImageBitmap | undefined;
+      try {
+        if (raster) {
+          const { width, height } = previewRasterSize(
+            raster.naturalWidth,
+            raster.naturalHeight,
+          );
+          bitmap = await createImageBitmap(raster, {
+            resizeWidth: width,
+            resizeHeight: height,
+            resizeQuality: 'high',
+          }).catch(() => undefined);
+        }
+        if (!active) return;
+        if (bitmap) render({ bitmap });
+        else render({ file: source });
+      } catch {
+        fail('Could not prepare the positive preview.');
+      } finally {
+        bitmap?.close();
+      }
+    }
+    if (!cached) start();
 
     return () => {
       active = false;
@@ -190,14 +266,43 @@ export function useColorNegative(
       if (updateWorker.current === update) updateWorker.current = null;
       if (retirePreviews.current === retire) retirePreviews.current = null;
       worker?.terminate();
+      const last = settled ?? cached;
+      if (cacheEnabled && !fullResolution && last && previews.has(last)) {
+        const bytes = (preview: Preview) =>
+          preview.image.width * preview.image.height * 4;
+        if (bytes(last) <= previewCacheBytes) {
+          previews.delete(last);
+          retainedPreviews.set(file, last);
+          let total = 0;
+          for (const preview of retainedPreviews.values())
+            total += bytes(preview);
+          for (const [key, preview] of retainedPreviews) {
+            if (total <= previewCacheBytes && retainedPreviews.size <= 3) break;
+            total -= bytes(preview);
+            retainedPreviews.delete(key);
+            disposePreview(preview);
+          }
+        }
+      }
       retire();
     };
-  }, [request]);
+  }, [request, cacheEnabled]);
 
   useEffect(() => {
-    latest.current = adjustments;
-    updateWorker.current?.(adjustments);
-  }, [adjustments]);
+    for (const [key, preview] of cache.current) {
+      if (liveFiles?.has(key)) continue;
+      cache.current.delete(key);
+      disposePreview(preview);
+    }
+  }, [liveFiles]);
+
+  useEffect(() => {
+    const previews = cache.current;
+    return () => {
+      for (const preview of previews.values()) disposePreview(preview);
+      previews.clear();
+    };
+  }, []);
 
   const result = rendered?.request === request ? rendered.result : undefined;
   useEffect(() => {

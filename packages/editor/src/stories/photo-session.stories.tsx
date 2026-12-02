@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import App from '../App';
-import wildlifeUrl from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import portraitUrl from '../../../../tests/fixtures/20261021-IMG_0469.jpg';
-import macroUrl from '../../../../tests/fixtures/20261021-IMG_9959.jpg';
+import wildlifeUrl from '../../../../tests/fixtures/synthetic-landscape.jpg';
+import portraitUrl from '../../../../tests/fixtures/synthetic-portrait.jpg';
+import macroUrl from '../../../../tests/fixtures/synthetic-detail.jpg';
 
 const meta = {
   title: 'Photo session/Full session',
@@ -25,9 +25,9 @@ export const ImportedSeries: Story = {
   play: async ({ canvasElement }) => {
     const files = await Promise.all(
       [
-        [wildlifeUrl, '20260520-IMG_3843.jpg'],
-        [portraitUrl, '20261021-IMG_0469.jpg'],
-        [macroUrl, '20261021-IMG_9959.jpg'],
+        [wildlifeUrl, 'synthetic-landscape.jpg'],
+        [portraitUrl, 'synthetic-portrait.jpg'],
+        [macroUrl, 'synthetic-detail.jpg'],
       ].map(
         async ([url, name]) =>
           new File([await (await fetch(url!)).blob()], name!, {

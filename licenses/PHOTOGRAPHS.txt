@@ -1,8 +1,9 @@
 FrameNote sample photographs
 Copyright (c) Rafał Karczmarzyk. All rights reserved.
 
-Scope: public/images/*.jpg and tests/fixtures/*.jpg, including photographic
-content reproduced in project screenshots and test baselines.
+Scope: public/images/*.jpg and the original FrameNote sample photographs
+previously stored in tests/fixtures/, including their photographic content
+reproduced in project screenshots and test baselines.
 
 Permission is granted to view these photographs within FrameNote and to copy
 them for noncommercial development, testing and demonstration of FrameNote.

@@ -13,8 +13,8 @@ import {
   encodeGlassPrototype,
   type GlassPanelPrototype,
 } from '@/features/caption/glass-canvas-prototype';
-import wildlife from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import bright from '../../../../tests/fixtures/Agata-104.jpg';
+import wildlife from '../../../../tests/fixtures/synthetic-landscape.jpg';
+import bright from '../../../../tests/fixtures/synthetic-xmp.jpg';
 
 function CanvasGlass({
   edge = false,

@@ -21,12 +21,12 @@ it.each([
   heliconFixture,
   nightFixture,
   xmpPortraitFixture,
-])('preserves original fixture bytes: $path', async (fixture) => {
+])('preserves synthetic fixture bytes: $path', async (fixture) => {
   const bytes = await readFile(fixture.path);
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(fixture.sha256);
 });
 
-it('reads the original Helicon EXIF comment', async () => {
+it('reads the synthetic Helicon EXIF comment', async () => {
   const bytes = await readFile(heliconFixture.path);
   const tags = ExifReader.load(
     bytes.buffer.slice(
@@ -43,7 +43,7 @@ const helperFixtures = [
   {
     fixture: wildlifeFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:dc:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS R6m2', 'exif:Model'],
       lens: [
         'RF100-500mm F4.5-7.1 L IS USM + EXTENDER RF1.4x',
@@ -56,7 +56,7 @@ const helperFixtures = [
       date: ['2026-05-20', 'exif:DateTimeOriginal'],
       heliconStack: ['', ''],
       heliconStackCount: ['', ''],
-      copyright: ['Recursive Tomatoes', 'xmp:dc:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
       exposure: [
         '1/1600 s · f/10 · ISO 20000',
         'exif:ExposureTime,exif:FNumber,exif:ISOSpeedRatings',
@@ -66,7 +66,7 @@ const helperFixtures = [
   {
     fixture: portraitFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:dc:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS R6m2', 'exif:Model'],
       lens: ['RF200-800mm F6.3-9 IS USM + EXTENDER RF1.4x', 'exif:LensModel'],
       shutter: ['1/1250 s', 'exif:ExposureTime'],
@@ -76,7 +76,7 @@ const helperFixtures = [
       date: ['2026-10-21', 'exif:DateTimeOriginal'],
       heliconStack: ['', ''],
       heliconStackCount: ['', ''],
-      copyright: ['Recursive Tomatoes', 'xmp:dc:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
       exposure: [
         '1/1250 s · f/13 · ISO 1000',
         'exif:ExposureTime,exif:FNumber,exif:ISOSpeedRatings',
@@ -86,7 +86,7 @@ const helperFixtures = [
   {
     fixture: brightBackgroundFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS R6m2', 'exif:Model'],
       lens: ['RF200-800mm F6.3-9 IS USM', 'exif:LensModel'],
       shutter: ['1/3200 s', 'exif:ExposureTime'],
@@ -96,7 +96,7 @@ const helperFixtures = [
       date: ['2026-04-05', 'exif:DateTimeOriginal'],
       heliconStack: ['', ''],
       heliconStackCount: ['', ''],
-      copyright: ['Recursive Tomatoes', 'xmp:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
       exposure: [
         '1/3200 s · f/10 · ISO 1600',
         'exif:ExposureTime,exif:FNumber,exif:ISOSpeedRatings',
@@ -106,7 +106,7 @@ const helperFixtures = [
   {
     fixture: macroFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:dc:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS R6m2', 'exif:Model'],
       lens: ['RF100mm F2.8 L MACRO IS USM', 'exif:LensModel'],
       shutter: ['1/100 s', 'exif:ExposureTime'],
@@ -116,7 +116,7 @@ const helperFixtures = [
       date: ['2026-10-21', 'exif:DateTimeOriginal'],
       heliconStack: ['', ''],
       heliconStackCount: ['', ''],
-      copyright: ['Recursive Tomatoes', 'xmp:dc:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
       exposure: [
         '1/100 s · f/8 · ISO 800',
         'exif:ExposureTime,exif:FNumber,exif:ISOSpeedRatings',
@@ -126,7 +126,7 @@ const helperFixtures = [
   {
     fixture: heliconFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:dc:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS R6m2', 'exif:Model'],
       lens: ['RF100mm F2.8 L MACRO IS USM', 'exif:LensModel'],
       shutter: ['1/250 s', 'exif:ExposureTime'],
@@ -143,13 +143,13 @@ const helperFixtures = [
         'exif:UserComment',
       ],
       heliconStackCount: ['15', 'exif:UserComment'],
-      copyright: ['Recursive Tomatoes', 'xmp:dc:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
     },
   },
   {
     fixture: nightFixture,
     expected: {
-      author: ['Rafal Karczmarzyk', 'xmp:dc:creator'],
+      author: ['FrameLab Test', 'xmp:dc:creator'],
       camera: ['Canon EOS RP', 'exif:Model'],
       lens: ['RF24-105mm F4 L IS USM', 'exif:LensModel'],
       shutter: ['3.2 s', 'exif:ExposureTime'],
@@ -159,7 +159,7 @@ const helperFixtures = [
       date: ['2021-02-28', 'exif:DateTimeOriginal'],
       heliconStack: ['', ''],
       heliconStackCount: ['', ''],
-      copyright: ['LiptuN Entertainment', 'xmp:dc:rights'],
+      copyright: ['FrameLab Test Fixture', 'xmp:dc:rights'],
       exposure: [
         '3.2 s · f/4 · ISO 2000',
         'exif:ExposureTime,exif:FNumber,exif:ISOSpeedRatings',
@@ -169,7 +169,7 @@ const helperFixtures = [
   {
     fixture: xmpPortraitFixture,
     expected: {
-      author: ['PAULINA PECZEK', 'xmp:dc:creator'],
+      author: ['FrameLab XMP Example', 'xmp:dc:creator'],
       camera: ['', ''],
       lens: ['EF-S24mm f/2.8 STM', 'xmp:exifEX:LensModel'],
       shutter: ['', ''],
@@ -227,7 +227,7 @@ it.each(helperFixtures)(
   },
 );
 
-it('preserves XMP namespace provenance while resolving an existing photo', async () => {
+it('preserves XMP namespace provenance while resolving a synthetic fixture', async () => {
   const bytes = await readFile(xmpPortraitFixture.path);
   const extractMetadataPath =
     '../packages/editor/src/features/photo/extract-metadata.ts';
@@ -259,7 +259,7 @@ it('preserves XMP namespace provenance while resolving an existing photo', async
   );
 
   expect(helpers.get('author')).toMatchObject({
-    displayValue: 'PAULINA PECZEK',
+    displayValue: 'FrameLab XMP Example',
     sources: ['xmp:dc:creator'],
   });
   expect(helpers.get('lens')).toMatchObject({

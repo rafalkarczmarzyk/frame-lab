@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ColorControls } from '@/features/caption/color-controls';
 import { ColorPickerPanel } from '@/features/caption/color-picker-panel';
 import { resolvedColor } from '@/features/caption/resolve-color';
-import photo from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
+import photo from '../../../../tests/fixtures/synthetic-landscape.jpg';
 
 type Background = 'none' | 'color' | 'glass';
 

@@ -9,8 +9,8 @@ import { brandIcons } from '@/features/caption/brand-icons';
 import { Aperture, Camera } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { SvgIcon } from '@/features/caption/svg-icons';
-import wildlifeUrl from '../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import portraitUrl from '../../../../tests/fixtures/20261021-IMG_0469.jpg';
+import wildlifeUrl from '../../../../tests/fixtures/synthetic-landscape.jpg';
+import portraitUrl from '../../../../tests/fixtures/synthetic-portrait.jpg';
 import { createCaption } from '../../../core/src/document';
 import {
   createCaptionLayout,
@@ -18,16 +18,16 @@ import {
   addLogo,
   type CaptionLayout,
 } from '../../../core/src/caption-layout';
-import xmpPortraitUrl from '../../../../tests/fixtures/Agata-104.jpg';
+import xmpPortraitUrl from '../../../../tests/fixtures/synthetic-xmp.jpg';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppHeader } from '@/components/layout/app-header';
 import { PhotoWorkspace } from '@/features/photo/photo-workspace';
 import { loadPhoto, type LoadedPhoto } from '@/features/photo/load-photo';
-import brightUrl from '../../../../tests/fixtures/20260405-K89A0565.jpg';
-import macroUrl from '../../../../tests/fixtures/20261021-IMG_9959.jpg';
-import heliconUrl from '../../../../tests/fixtures/20261020-2026-10-20 14-06-39 (A,R8,S4).jpg';
-import nightUrl from '../../../../tests/fixtures/20210228-IMG_3200.jpg';
+import brightUrl from '../../../../tests/fixtures/synthetic-bright.jpg';
+import macroUrl from '../../../../tests/fixtures/synthetic-detail.jpg';
+import heliconUrl from '../../../../tests/fixtures/synthetic-stack.jpg';
+import nightUrl from '../../../../tests/fixtures/synthetic-dark.jpg';
 
 function TestPhotoEditor({
   src,
@@ -118,7 +118,7 @@ function TestPhotoEditor({
 const meta = {
   title: 'Screens/TestPhotos',
   component: TestPhotoEditor,
-  args: { src: brightUrl, name: '20260405-K89A0565.jpg' },
+  args: { src: brightUrl, name: 'synthetic-bright.jpg' },
   render: (args) => (
     <TestPhotoEditor
       key={`${args.src}-${args.presetId ?? ''}-${args.exposureSeconds ?? ''}`}
@@ -140,17 +140,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const BrightBackground: Story = {};
 export const Macro: Story = {
-  args: { src: macroUrl, name: '20261021-IMG_9959.jpg' },
+  args: { src: macroUrl, name: 'synthetic-detail.jpg' },
 };
 export const HeliconStack: Story = {
-  args: { src: heliconUrl, name: '20261020-2026-10-20 14-06-39 (A,R8,S4).jpg' },
+  args: { src: heliconUrl, name: 'synthetic-stack.jpg' },
 };
 export const NightPortrait: Story = {
-  args: { src: nightUrl, name: '20210228-IMG_3200.jpg' },
+  args: { src: nightUrl, name: 'synthetic-dark.jpg' },
 };
 
 export const XmpPortrait: Story = {
-  args: { src: xmpPortraitUrl, name: 'Agata-104.jpg' },
+  args: { src: xmpPortraitUrl, name: 'synthetic-xmp.jpg' },
 };
 
 const multipleLayout = addCaption(
@@ -170,27 +170,27 @@ multipleLayout.containers[2]!.style.fontSize = 4;
 export const MultipleCaptions: Story = {
   args: {
     src: macroUrl,
-    name: '20261021-IMG_9959.jpg',
+    name: 'synthetic-detail.jpg',
     initialLayout: multipleLayout,
   },
 };
 
 const testPhotos = [
-  { src: wildlifeUrl, name: '20260520-IMG_3843.jpg', label: 'Wildlife' },
+  { src: wildlifeUrl, name: 'synthetic-landscape.jpg', label: 'Wildlife' },
   {
     src: portraitUrl,
-    name: '20261021-IMG_0469.jpg',
+    name: 'synthetic-portrait.jpg',
     label: 'Wildlife portrait',
   },
-  { src: brightUrl, name: '20260405-K89A0565.jpg', label: 'Bright background' },
-  { src: macroUrl, name: '20261021-IMG_9959.jpg', label: 'Macro' },
+  { src: brightUrl, name: 'synthetic-bright.jpg', label: 'Bright background' },
+  { src: macroUrl, name: 'synthetic-detail.jpg', label: 'Macro' },
   {
     src: heliconUrl,
-    name: '20261020-2026-10-20 14-06-39 (A,R8,S4).jpg',
+    name: 'synthetic-stack.jpg',
     label: 'Helicon stack',
   },
-  { src: nightUrl, name: '20210228-IMG_3200.jpg', label: 'Night portrait' },
-  { src: xmpPortraitUrl, name: 'Agata-104.jpg', label: 'XMP portrait' },
+  { src: nightUrl, name: 'synthetic-dark.jpg', label: 'Night portrait' },
+  { src: xmpPortraitUrl, name: 'synthetic-xmp.jpg', label: 'XMP portrait' },
 ];
 
 function AllTestPhotos() {
@@ -244,7 +244,7 @@ customLayout.containers[2]!.position.custom = { x: 65, y: 22 };
 export const CustomPosition: Story = {
   args: {
     src: macroUrl,
-    name: '20261021-IMG_9959.jpg',
+    name: 'synthetic-detail.jpg',
     initialLayout: customLayout,
   },
 };
@@ -260,7 +260,7 @@ const inlineLayoutExample = createCaptionLayout({
 export const InlineIcons: Story = {
   args: {
     src: macroUrl,
-    name: '20261021-IMG_9959.jpg',
+    name: 'synthetic-detail.jpg',
     initialLayout: inlineLayoutExample,
     initialIcons: inlineIcons,
   },
@@ -277,7 +277,7 @@ standaloneLogoLayout.containers[1]!.logo!.width = 25;
 export const StandaloneLogo: Story = {
   args: {
     src: macroUrl,
-    name: '20261021-IMG_9959.jpg',
+    name: 'synthetic-detail.jpg',
     initialLayout: standaloneLogoLayout,
   },
 };
@@ -285,7 +285,7 @@ export const StandaloneLogo: Story = {
 export const Presets: Story = {
   args: {
     src: macroUrl,
-    name: '20261021-IMG_9959.jpg',
+    name: 'synthetic-detail.jpg',
     initialLayout: standaloneLogoLayout,
   },
   parameters: {
@@ -349,7 +349,7 @@ function MixedImageExample() {
   return layout ? (
     <TestPhotoEditor
       src={macroUrl}
-      name="20261021-IMG_9959.jpg"
+      name="synthetic-detail.jpg"
       initialLayout={layout}
     />
   ) : (
@@ -397,7 +397,7 @@ function BuiltinPresetReview({
   );
 }
 export const BuiltinPresetLibrary: Story = {
-  args: { src: wildlifeUrl, name: '20260520-IMG_3843.jpg' },
+  args: { src: wildlifeUrl, name: 'synthetic-landscape.jpg' },
   render: (args) => <BuiltinPresetReview {...args} />,
   parameters: {
     docs: {

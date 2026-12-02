@@ -285,7 +285,7 @@ export function FilmRoll({
               >
                 <span className="film-roll-photo">
                   <img
-                    src={photo.src}
+                    src={photo.src || undefined}
                     alt=""
                     draggable={false}
                     decoding="async"

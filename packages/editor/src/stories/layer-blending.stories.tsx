@@ -16,8 +16,8 @@ import { Select } from '@/components/ui/select';
 import { RangeField } from '@/components/ui/range-field';
 import { Switch } from '@/components/ui/switch';
 import { SidebarSection } from '@/components/layout/sidebar-section';
-import bright from '../../../../tests/fixtures/Agata-104.jpg';
-import dark from '../../../../tests/fixtures/20210228-IMG_3200.jpg';
+import bright from '../../../../tests/fixtures/synthetic-xmp.jpg';
+import dark from '../../../../tests/fixtures/synthetic-dark.jpg';
 
 const modes = [
   { value: 'normal', label: 'Normal' },

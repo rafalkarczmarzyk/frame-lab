@@ -4,6 +4,7 @@ import { loadPhoto, type LoadedPhoto } from './load-photo';
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
 import { photoThumbnail } from './photo-thumbnail';
 import { readCr3Preview } from './cr3-preview';
+import { validateFileSize } from './limits';
 import { platform } from '@/lib/platform';
 import {
   changeOrientation,
@@ -22,6 +23,7 @@ function previewBytes(photo: LoadedPhoto) {
 async function loadEmbeddedPreview(
   file: File,
   identifyDimensions: boolean,
+  knownDimensions?: LoadedPhoto['rawDimensions'],
 ): Promise<LoadedPhoto | undefined> {
   if (!platform().decodeCr3 || !/\.cr3$/iu.test(file.name)) return;
   const jpeg = await readCr3Preview(file);
@@ -30,8 +32,8 @@ async function loadEmbeddedPreview(
     () => undefined,
   );
   if (!loaded) return;
-  let rawDimensions: LoadedPhoto['rawDimensions'];
-  if (identifyDimensions) {
+  let rawDimensions = knownDimensions;
+  if (identifyDimensions && !rawDimensions) {
     try {
       rawDimensions = await platform().identifyCr3?.(await file.arrayBuffer());
     } catch {
@@ -137,7 +139,13 @@ export function usePhotoSession() {
       }
       commit({
         items: state.current.items.map((item) =>
-          item.id === id ? { ...item, photo: loaded.document.photo } : item,
+          item.id === id
+            ? {
+                ...item,
+                photo: loaded.document.photo,
+                rawDimensions: loaded.rawDimensions,
+              }
+            : item,
         ),
         activeId: id,
       });
@@ -175,7 +183,11 @@ export function usePhotoSession() {
       selectionWork.current = selectionWork.current.then(async () => {
         if (token !== selection.current) return;
         try {
-          const embedded = await loadEmbeddedPreview(item.file, true);
+          const embedded = await loadEmbeddedPreview(
+            item.file,
+            true,
+            item.rawDimensions,
+          );
           if (token !== selection.current) {
             embedded?.dispose();
             return;
@@ -266,10 +278,20 @@ export function usePhotoSession() {
         for (const [index, file] of files.entries()) {
           if (generation.current !== token) break;
           let loaded: LoadedPhoto | undefined;
-          let thumbnailUrl: string | undefined;
           try {
+            const isRaw = !!platform().decodeCr3 && /\.cr3$/iu.test(file.name);
+            let source = file;
+            if (isRaw) {
+              validateFileSize(file.size);
+              const bytes = await file.arrayBuffer();
+              if (generation.current !== token) break;
+              source = new File([bytes], file.name, {
+                type: file.type,
+                lastModified: file.lastModified,
+              });
+            }
             loaded = await loadEmbeddedPreview(
-              file,
+              source,
               !activated && initialSelection === selection.current,
             );
             if (!loaded && generation.current === token) {
@@ -284,26 +306,24 @@ export function usePhotoSession() {
                 await pending;
               }
               if (generation.current === token)
-                loaded = await loadPhoto(file, { snapshotSource: true });
+                loaded = await loadPhoto(source, { snapshotSource: !isRaw });
             }
             if (!loaded) break;
-            if (generation.current !== token) break;
-            const thumbnailsForFrame = await photoThumbnail(loaded);
-            thumbnailUrl = thumbnailsForFrame.thumbnailUrl;
             if (generation.current !== token) break;
             const id = createId();
             const item = {
               id,
               file: loaded.sourceFile,
               photo: loaded.document.photo,
-              ...thumbnailsForFrame,
+              rawDimensions: loaded.rawDimensions,
+              thumbnailUrl: '',
+              positiveThumbnail: '',
             };
-            thumbnails.current.add(thumbnailUrl);
-            thumbnailUrl = undefined;
             commit({
               ...state.current,
               items: [...state.current.items, item],
             });
+            const thumbnailPhoto = loaded;
             if (!activated) {
               activated = true;
               if (
@@ -315,13 +335,26 @@ export function usePhotoSession() {
                 loaded = undefined;
               }
             }
+            const result = await photoThumbnail(thumbnailPhoto);
+            if (!state.current.items.some((frame) => frame.id === id)) continue;
+            const thumbnailUrl = URL.createObjectURL(result.source);
+            const positiveThumbnail = URL.createObjectURL(result.positive);
+            thumbnails.current.add(thumbnailUrl);
+            thumbnails.current.add(positiveThumbnail);
+            commit({
+              ...state.current,
+              items: state.current.items.map((frame) =>
+                frame.id === id
+                  ? { ...frame, thumbnailUrl, positiveThumbnail }
+                  : frame,
+              ),
+            });
           } catch (cause) {
             failures.push(
               `${file.name}: ${cause instanceof Error ? cause.message : 'Could not open photo.'}`,
             );
           } finally {
             loaded?.dispose();
-            if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
           }
           if (generation.current === token)
             setProgress({
@@ -389,7 +422,10 @@ export function usePhotoSession() {
     // Imports may append a thumbnail before an effect from the preceding render
     // runs. Use the committed ref so that effect cannot revoke a newer item.
     const retained = new Set(
-      state.current.items.map((item) => item.thumbnailUrl),
+      state.current.items.flatMap((item) => [
+        item.thumbnailUrl,
+        item.positiveThumbnail,
+      ]),
     );
     for (const url of thumbnails.current) {
       if (!retained.has(url)) {

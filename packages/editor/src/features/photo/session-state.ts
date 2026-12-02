@@ -1,4 +1,4 @@
-import type { Photo } from '../../../../core/src/document';
+import type { ImageDimensions, Photo } from '../../../../core/src/document';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import type { SessionDocument } from './session-document';
 
@@ -14,6 +14,7 @@ export interface SessionPhoto extends PhotoFrame {
 }
 export interface NegativeRollFrame extends PhotoFrame {
   positiveThumbnail: string;
+  rawDimensions?: ImageDimensions;
 }
 export interface PhotoRollState {
   items: PhotoFrame[];

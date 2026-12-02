@@ -19,20 +19,30 @@ export function readLinearPpm(bytes: ArrayBuffer) {
 export async function readRaster(file: File, fullResolution = false) {
   const source = await createImageBitmap(file);
   try {
-    validateImageSize(source.width, source.height);
-    const scale = fullResolution
-      ? 1
-      : Math.min(1, 3072 / Math.max(source.width, source.height));
-    const width = Math.max(1, Math.round(source.width * scale));
-    const height = Math.max(1, Math.round(source.height * scale));
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d');
-    if (!context) throw Error('Could not read the scan pixels.');
-    context.drawImage(source, 0, 0, width, height);
-    return readRasterPixels(context.getImageData(0, 0, width, height));
+    return readBitmapPixels(source, fullResolution);
   } finally {
     source.close();
   }
+}
+
+export function previewRasterSize(width: number, height: number) {
+  const scale = Math.min(1, 3072 / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+export function readBitmapPixels(source: ImageBitmap, fullResolution: boolean) {
+  validateImageSize(source.width, source.height);
+  const { width, height } = fullResolution
+    ? source
+    : previewRasterSize(source.width, source.height);
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Could not read the scan pixels.');
+  context.drawImage(source, 0, 0, width, height);
+  return readRasterPixels(context.getImageData(0, 0, width, height));
 }
 
 export function readRasterPixels({ data, width, height }: ImageData) {

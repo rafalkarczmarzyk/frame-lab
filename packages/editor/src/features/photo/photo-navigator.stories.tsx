@@ -10,8 +10,8 @@ import {
   type View,
 } from './navigator-geometry';
 import { Ruler } from '@/components/ui/ruler';
-import landscape from '../../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import portrait from '../../../../../tests/fixtures/20261021-IMG_0469.jpg';
+import landscape from '../../../../../tests/fixtures/synthetic-landscape.jpg';
+import portrait from '../../../../../tests/fixtures/synthetic-portrait.jpg';
 
 type Props = {
   shape: 'landscape' | 'portrait' | 'panorama' | 'small';

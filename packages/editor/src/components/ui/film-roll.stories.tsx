@@ -2,18 +2,18 @@ import { Button } from './button';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FilmRoll, type FilmRollPhoto, type FilmRollProps } from './film-roll';
-import wildlifeUrl from '../../../../../tests/fixtures/20260520-IMG_3843.jpg';
-import portraitUrl from '../../../../../tests/fixtures/20261021-IMG_0469.jpg';
-import brightUrl from '../../../../../tests/fixtures/20260405-K89A0565.jpg';
-import macroUrl from '../../../../../tests/fixtures/20261021-IMG_9959.jpg';
-import nightUrl from '../../../../../tests/fixtures/20210228-IMG_3200.jpg';
+import wildlifeUrl from '../../../../../tests/fixtures/synthetic-landscape.jpg';
+import portraitUrl from '../../../../../tests/fixtures/synthetic-portrait.jpg';
+import brightUrl from '../../../../../tests/fixtures/synthetic-bright.jpg';
+import macroUrl from '../../../../../tests/fixtures/synthetic-detail.jpg';
+import nightUrl from '../../../../../tests/fixtures/synthetic-dark.jpg';
 
 const photos: FilmRollPhoto[] = [
-  { id: 'wildlife', src: wildlifeUrl, name: '20260520-IMG_3843.jpg' },
-  { id: 'portrait', src: portraitUrl, name: '20261021-IMG_0469.jpg' },
-  { id: 'bright', src: brightUrl, name: '20260405-K89A0565.jpg' },
-  { id: 'macro', src: macroUrl, name: '20261021-IMG_9959.jpg' },
-  { id: 'night', src: nightUrl, name: '20210228-IMG_3200.jpg' },
+  { id: 'wildlife', src: wildlifeUrl, name: 'synthetic-landscape.jpg' },
+  { id: 'portrait', src: portraitUrl, name: 'synthetic-portrait.jpg' },
+  { id: 'bright', src: brightUrl, name: 'synthetic-bright.jpg' },
+  { id: 'macro', src: macroUrl, name: 'synthetic-detail.jpg' },
+  { id: 'night', src: nightUrl, name: 'synthetic-dark.jpg' },
 ];
 
 function InteractiveRoll(args: FilmRollProps) {

@@ -5,11 +5,16 @@ import {
   type FilmBase,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import { readLinearPpm, readRaster } from './read-negative-source';
+import {
+  readBitmapPixels,
+  readLinearPpm,
+  readRaster,
+} from './read-negative-source';
 
 export type NegativeWorkerInput =
   | { linearPpm: ArrayBuffer }
   | { file: File }
+  | { bitmap: ImageBitmap }
   | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
@@ -20,6 +25,14 @@ export type NegativeWorkerResult =
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 let sampledFrame:
   { base: FilmBase; frame: NonNullable<typeof frame> } | undefined;
+
+function readPreviewBitmap(bitmap: ImageBitmap) {
+  try {
+    return readBitmapPixels(bitmap, true);
+  } finally {
+    bitmap.close();
+  }
+}
 
 self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
@@ -33,7 +46,9 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       const { rgb, width, height, alpha } =
         'linearPpm' in data
           ? readLinearPpm(data.linearPpm)
-          : await readRaster(data.file);
+          : 'bitmap' in data
+            ? readPreviewBitmap(data.bitmap)
+            : await readRaster(data.file);
       frame = calibrateColorNegative(rgb, width, height, alpha);
       self.postMessage({ ready: true } satisfies NegativeWorkerResult);
       return;
