@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve camera RGB during CR3 negative conversion to prevent black-and-blue previews and exports on affected scans.
+
 - Show the decoded scan while the developed preview is loading.
 
 - Cancel obsolete linear RAW decoding when switching frames or cancelling a roll export.

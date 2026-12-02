@@ -183,7 +183,9 @@ app.whenReady().then(async () => {
                 '-4',
                 '-w',
                 '-o',
-                '1',
+                // Preserve camera channels for negative inversion. The sRGB
+                // transform can clip blue in scans with an orange film mask.
+                '0',
                 ...(fullResolution ? [] : ['-h']),
                 '-Z',
                 '-',
