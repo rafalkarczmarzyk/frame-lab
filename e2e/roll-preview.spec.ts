@@ -41,7 +41,20 @@ test('film roll retains the developed crop while comparing and switching frames'
   await expect.poll(ratio).toBeCloseTo(1);
   await page.getByRole('radio', { name: 'Positive', exact: true }).click();
   const initialCrop = await thumbnail.getAttribute('src');
-  await page.getByRole('slider', { name: 'Exposure', exact: true }).press('End');
+  await page
+    .getByRole('slider', { name: 'Exposure', exact: true })
+    .press('End');
   await expect(thumbnail).not.toHaveAttribute('src', initialCrop!);
   await expect.poll(ratio).toBeCloseTo(1);
+
+  const exponent = page.getByRole('slider', { name: 'Reference Exponent' });
+  await expect(exponent).toHaveAttribute('aria-valuenow', '1');
+  await exponent.press('End');
+  await expect(exponent).toHaveAttribute('aria-valuenow', '4');
+  await secondFrame.click();
+  await expect(exponent).toHaveAttribute('aria-valuenow', '1');
+  await firstFrame.click();
+  await expect(exponent).toHaveAttribute('aria-valuenow', '4');
+  await page.getByRole('button', { name: 'Reset reference exponent' }).click();
+  await expect(exponent).toHaveAttribute('aria-valuenow', '1');
 });

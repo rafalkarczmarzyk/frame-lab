@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a per-frame Reference Exponent for inversion contrast and order the editor panels as Inversion, Color, and Tone.
+
 - Show developed previews in the film roll with each frame’s saved crop and adjustments.
 
 ## [0.0.1-alpha] - 2026-12-02

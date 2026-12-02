@@ -18,7 +18,7 @@ export const ImportedSeries: Story = {
     docs: {
       description: {
         story:
-          'Loads three photos into the real session. Each new photo inherits the active layout. Use Copy/Paste in the sidebar footer or under film frames; confirmation appears at the bottom of the workspace.',
+          'Loads three scans into the photo session. Use Reference Exponent in Inversion to adjust the active frame, then switch frames to see its independent setting. Color and Tone follow Inversion.',
       },
     },
   },

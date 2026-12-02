@@ -44,6 +44,14 @@ Konkretny pomysł odłożony przez użytkownika zapisz w tej samej turze zgodnie
 [deferred-ideas](docs/workflows/deferred-ideas/SKILL.md), bez duplikatów.
 NICE_TO_HAVE jest pamięcią decyzji, nie zgodą na implementację.
 
+## Testy automatyczne
+
+Testy automatyczne uruchamiaj wyłącznie na wyraźne polecenie użytkownika.
+Dotyczy to również testów jednostkowych, przeglądarkowych, wizualnych i
+desktopowych oraz komend zbiorczych uruchamiających testy. Polecenie
+implementacji lub poprawki nie jest zgodą na uruchomienie testów. Ta
+zasada ma pierwszeństwo przed instrukcjami w dokumentacji i workflow.
+
 ## Uruchamianie desktopu w testach
 
 `pnpm test:desktop` wymaga sesji graficznej macOS. W Codex od pierwszej próby
@@ -55,7 +63,8 @@ weryfikację. Testy desktopowe i przeglądarkowe uruchamiaj kolejno.
 
 ## Kontrola wyglądu
 
-Przed oddaniem zmian wyglądu, kontrolek lub układu uruchom `pnpm test:visual`:
+Na wyraźne polecenie użytkownika sprawdź zmiany wyglądu, kontrolek lub
+układu przez `pnpm test:visual`:
 sześć pełnych scen Chromium desktop. [Sceny i raporty](docs/UI_VISUAL_TESTS.md).
 Różnice wymagają obejrzenia expected/actual/diff. Aktualizuj wyłącznie świadomie
 zaakceptowane sceny, nigdy tylko dla naprawienia testu. Nowy stan włączaj do

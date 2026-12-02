@@ -3,6 +3,7 @@ const channelPowers = [1.16, 1.08, 0.93];
 const luminanceWeights = [0.2126, 0.7152, 0.0722];
 
 export const defaultNegativeAdjustments = {
+  referenceExponent: 1,
   exposure: 0,
   contrast: 0,
   highlights: 0,
@@ -70,8 +71,9 @@ export function calibrateColorNegative(
       0,
     ),
   );
+  const pivot = Math.max(0.01, percentile([...luminance], 0.5, 1));
   const white = Math.max(0.01, percentile(luminance, 0.992, 1));
-  return { rgb, width, height, alpha, curves, white };
+  return { rgb, width, height, alpha, curves, pivot, white };
 }
 
 export function renderColorNegative(
@@ -99,6 +101,7 @@ function render(
     height,
     alpha,
     curves,
+    pivot,
     white,
   }: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
@@ -114,9 +117,16 @@ function render(
     2 ** (-0.5 * tint),
     2 ** (-0.65 * temperature + 0.25 * tint),
   ];
+  const exponent = adjustments.referenceExponent ?? 1;
+  // Scale all three inversion powers together and preserve the neutral pivot.
+  const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
   const display = curves.map((curve) =>
     Float32Array.from(curve, (value) => {
-      const linear = ((value * exposure) / white) ** 1.18;
+      const inverted =
+        exponent === 1
+          ? value
+          : Math.expm1(Math.log1p(value) * exponent) * pivotScale;
+      const linear = ((inverted * exposure) / white) ** 1.18;
       return (1.28 * linear) / (linear + 0.72);
     }),
   );

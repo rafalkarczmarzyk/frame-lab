@@ -132,6 +132,15 @@ const orientationControls = [
 ] as const;
 const adjustmentSections = [
   {
+    title: 'Color',
+    icon: Palette,
+    controls: [
+      ['temperature', 'Temperature'],
+      ['tint', 'Tint'],
+      ['saturation', 'Saturation'],
+    ],
+  },
+  {
     title: 'Tone',
     icon: Contrast,
     controls: [
@@ -141,15 +150,6 @@ const adjustmentSections = [
       ['shadows', 'Shadows'],
       ['whites', 'Whites'],
       ['blacks', 'Blacks'],
-    ],
-  },
-  {
-    title: 'Color',
-    icon: Palette,
-    controls: [
-      ['temperature', 'Temperature'],
-      ['tint', 'Tint'],
-      ['saturation', 'Saturation'],
     ],
   },
 ] as const;
@@ -874,46 +874,6 @@ export function NegativeWorkspace({
               )
             }
           />
-          <SidebarSection
-            id="process"
-            title="Process"
-            icon={<ScanLine />}
-            iconTone="primary"
-          >
-            <div className="space-y-2">
-              <Select
-                aria-label="Process"
-                options={processes}
-                value={process}
-                onValueChange={setProcess}
-              />
-              <SegmentedControl
-                label="Preview mode"
-                options={views}
-                value={view}
-                onValueChange={(next) => {
-                  setView(next);
-                  setNeutralPicker(null);
-                }}
-                disabled={!photo}
-              />
-              {view === 'positive' &&
-                fullResult &&
-                'error' in fullResult &&
-                positive && (
-                  <p role="status" className="text-xs text-content-secondary">
-                    Full RAW detail is unavailable.
-                  </p>
-                )}
-              {photo && view === 'positive' && !positive && (
-                <p role="status" className="text-xs text-content-secondary">
-                  {conversion && 'error' in conversion
-                    ? conversion.error
-                    : 'Converting negative…'}
-                </p>
-              )}
-            </div>
-          </SidebarSection>
           {photo && (
             <SidebarSection
               id="orientation"
@@ -1046,6 +1006,86 @@ export function NegativeWorkspace({
               </div>
             </SidebarSection>
           )}
+          <SidebarSection
+            id="process"
+            title="Inversion"
+            icon={<ScanLine />}
+            iconTone="primary"
+          >
+            <div className="space-y-2">
+              <Select
+                aria-label="Process"
+                options={processes}
+                value={process}
+                onValueChange={setProcess}
+              />
+              <SegmentedControl
+                label="Preview mode"
+                options={views}
+                value={view}
+                onValueChange={(next) => {
+                  setView(next);
+                  setNeutralPicker(null);
+                }}
+                disabled={!photo}
+              />
+              {photo && (
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span>Reference Exponent</span>
+                    <span className="tabular-nums text-content-secondary">
+                      {adjustments.referenceExponent.toFixed(2)}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label="Reset reference exponent"
+                      disabled={
+                        view !== 'positive' ||
+                        adjustments.referenceExponent ===
+                          defaultNegativeAdjustments.referenceExponent
+                      }
+                      onClick={() =>
+                        adjust({
+                          referenceExponent:
+                            defaultNegativeAdjustments.referenceExponent,
+                        })
+                      }
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                  <Slider
+                    label="Reference Exponent"
+                    valueText={adjustments.referenceExponent.toFixed(2)}
+                    value={adjustments.referenceExponent}
+                    min={0.5}
+                    max={4}
+                    step={0.05}
+                    disabled={view !== 'positive'}
+                    onValueChange={(referenceExponent) =>
+                      adjust({ referenceExponent })
+                    }
+                  />
+                </div>
+              )}
+              {view === 'positive' &&
+                fullResult &&
+                'error' in fullResult &&
+                positive && (
+                  <p role="status" className="text-xs text-content-secondary">
+                    Full RAW detail is unavailable.
+                  </p>
+                )}
+              {photo && view === 'positive' && !positive && (
+                <p role="status" className="text-xs text-content-secondary">
+                  {conversion && 'error' in conversion
+                    ? conversion.error
+                    : 'Converting negative…'}
+                </p>
+              )}
+            </div>
+          </SidebarSection>
           {photo &&
             adjustmentSections.map(({ title, icon: Icon, controls }) => (
               <SidebarSection
@@ -1289,7 +1329,10 @@ export function NegativeWorkspace({
                 variant="outline"
                 disabled={
                   view !== 'positive' ||
-                  !Object.values(adjustments).some(Boolean)
+                  !Object.entries(defaultNegativeAdjustments).some(
+                    ([field, value]) =>
+                      adjustments[field as keyof NegativeAdjustments] !== value,
+                  )
                 }
                 onClick={() =>
                   setFrameAdjustments((previous) => {
