@@ -13,8 +13,12 @@ let rawWork = Promise.resolve();
 export function useColorNegative(
   file: File | undefined,
   adjustments: NegativeAdjustments,
+  fullResolution = false,
 ) {
-  const request = useMemo(() => ({ file }), [file]);
+  const request = useMemo(
+    () => ({ file, fullResolution }),
+    [file, fullResolution],
+  );
   const [rendered, setRendered] = useState<{
     request: typeof request;
     result: Result;
@@ -26,7 +30,7 @@ export function useColorNegative(
   const retirePreviews = useRef<((current?: Result) => void) | null>(null);
 
   useEffect(() => {
-    const { file } = request;
+    const { file, fullResolution } = request;
     if (!file) return;
     let active = true;
     let worker: Worker | undefined;
@@ -47,7 +51,14 @@ export function useColorNegative(
     retirePreviews.current = retire;
 
     const pump = () => {
-      if (!ready || !worker || inFlight || desired === lastSent) return;
+      if (
+        !ready ||
+        !worker ||
+        inFlight ||
+        desired === lastSent ||
+        (fullResolution && desired.draft)
+      )
+        return;
       inFlight = lastSent = desired;
       worker.postMessage(inFlight satisfies NegativeWorkerInput);
     };
@@ -55,7 +66,7 @@ export function useColorNegative(
       if (desired.adjustments === next) return;
       clearTimeout(timer);
       desired = { adjustments: next, draft: true };
-      pump();
+      if (!fullResolution) pump();
       timer = setTimeout(() => {
         desired = { adjustments: next, draft: false };
         pump();
@@ -115,7 +126,9 @@ export function useColorNegative(
       rawWork = rawWork.then(async () => {
         if (!active) return;
         try {
-          const decode = platform().decodeCr3Linear;
+          const decode = fullResolution
+            ? platform().decodeCr3LinearFull
+            : platform().decodeCr3Linear;
           if (!decode) throw Error('Linear RAW decoding is unavailable.');
           const bytes = await file.arrayBuffer();
           if (active) render({ linearPpm: await decode(bytes) });

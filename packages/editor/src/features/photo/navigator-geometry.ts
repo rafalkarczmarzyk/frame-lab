@@ -13,11 +13,19 @@ export const roundManualScale = (scale: number, photo: Size, viewport: Size) =>
     manualMinimumScale(photo, viewport),
     Math.min(8, Math.round(scale * 100 + 1e-9) / 100),
   );
-export function constrainView(view: View, photo: Size, viewport: Size): View {
-  const axis = (offset: number, image: number, available: number) =>
-    image <= available
-      ? (available - image) / 2
-      : Math.max(available - image, Math.min(0, offset));
+export function constrainView(
+  view: View,
+  photo: Size,
+  viewport: Size,
+  panMargin = 0,
+): View {
+  const axis = (offset: number, image: number, available: number) => {
+    const center = (available - image) / 2;
+    const min = image <= available ? center : available - image;
+    const max = image <= available ? center : 0;
+    const margin = Math.min(image, available) * panMargin;
+    return Math.max(min - margin, Math.min(max + margin, offset));
+  };
   return {
     scale: view.scale,
     x: axis(view.x, photo.width * view.scale, viewport.width),
@@ -30,6 +38,7 @@ export function zoomView(
   photo: Size,
   viewport: Size,
   anchor = { x: viewport.width / 2, y: viewport.height / 2 },
+  panMargin = 0,
 ): View {
   scale = Math.max(minimumScale(photo, viewport), Math.min(8, scale));
   return constrainView(
@@ -40,6 +49,7 @@ export function zoomView(
     },
     photo,
     viewport,
+    panMargin,
   );
 }
 export function visiblePhoto(view: View, photo: Size, viewport: Size) {

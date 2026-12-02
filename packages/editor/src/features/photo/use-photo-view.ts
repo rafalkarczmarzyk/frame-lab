@@ -28,6 +28,9 @@ export function usePhotoView({
   disabled,
   liveKeys,
   orientation,
+  inset = 0,
+  panMargin = 0,
+  preservePixelScale = false,
 }: {
   host: RefObject<HTMLDivElement | null>;
   photo: Size;
@@ -36,8 +39,11 @@ export function usePhotoView({
   disabled: boolean;
   liveKeys?: readonly string[];
   orientation?: PhotoOrientation;
+  inset?: number;
+  panMargin?: number;
+  preservePixelScale?: boolean;
 }) {
-  const [session] = useState(() => new NavigatorSession());
+  const [session] = useState(() => new NavigatorSession(panMargin));
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const { platform } = usePlatform();
   const [pixelRatio, setPixelRatio] = useState(() => devicePixelRatio);
@@ -57,9 +63,14 @@ export function usePhotoView({
     pointer: number;
     element: HTMLElement;
   } | null>(null);
-  const current = useRef({ disabled, viewport, os: platformOS(platform) });
+  const current = useRef({
+    disabled,
+    viewport,
+    inset,
+    os: platformOS(platform),
+  });
   useLayoutEffect(() => {
-    current.current = { disabled, viewport, os: platformOS(platform) };
+    current.current = { disabled, viewport, inset, os: platformOS(platform) };
   });
   const finishPan = (cancel = false) => {
     const drag = pan.current;
@@ -76,8 +87,15 @@ export function usePhotoView({
   useLayoutEffect(() => {
     finishPanRef.current();
     editingDrag.current = false;
-    session.configure(documentKey, photo, viewport, undefined, orientation);
-  }, [session, documentKey, photo, viewport, orientation]);
+    session.configure(
+      documentKey,
+      photo,
+      viewport,
+      undefined,
+      orientation,
+      preservePixelScale,
+    );
+  }, [session, documentKey, photo, viewport, orientation, preservePixelScale]);
   useEffect(() => {
     session.retain(liveKeys);
   }, [session, liveKeys]);
@@ -222,8 +240,8 @@ export function usePhotoView({
           ),
         );
         session.zoom(raw, true, {
-          x: event.clientX - rect.left - 28,
-          y: event.clientY - rect.top - 28,
+          x: event.clientX - rect.left - current.current.inset,
+          y: event.clientY - rect.top - current.current.inset,
         });
         wheelZoom.current = { raw, snapshot: session.getSnapshot() };
       } else {

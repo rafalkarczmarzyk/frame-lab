@@ -1,10 +1,15 @@
+import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
 import {
   calibrateColorNegative,
   renderColorNegative,
   renderColorNegative16,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
+import {
+  orientPoint,
+  orientedSize,
+  type PhotoOrientation,
+} from '../../../../core/src/photo-orientation';
 import { readLinearPpm, readRaster } from './read-negative-source';
 import { encodeTiff16, type TiffCompression } from './export-tiff';
 
@@ -17,6 +22,7 @@ type Input = {
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
   orientation: PhotoOrientation;
+  crop?: FrameCrop;
 };
 
 function orientRgb16(
@@ -56,6 +62,113 @@ function orientRgb16(
   return { rgb, width: outWidth, height: outHeight };
 }
 
+function exportGeometry(
+  width: number,
+  height: number,
+  orientation: PhotoOrientation,
+  crop?: FrameCrop,
+) {
+  const size = orientedSize({ width, height }, orientation);
+  const rect =
+    crop && mapCrop(crop.rect, (point) => orientPoint(point, orientation));
+  const angle =
+    ((crop?.angle ?? 0) * (orientation.mirrored ? -1 : 1) * Math.PI) / 180;
+  const outputWidth = Math.max(1, Math.round(size.width * (rect?.width ?? 1)));
+  const outputHeight = Math.max(
+    1,
+    Math.round(size.height * (rect?.height ?? 1)),
+  );
+  const left = size.width * (rect?.x ?? 0);
+  const top = size.height * (rect?.y ?? 0);
+  return {
+    width: outputWidth,
+    height: outputHeight,
+    angle,
+    centerX: angle
+      ? left + (size.width * (rect?.width ?? 1)) / 2
+      : Math.round(left) + outputWidth / 2,
+    centerY: angle
+      ? top + (size.height * (rect?.height ?? 1)) / 2
+      : Math.round(top) + outputHeight / 2,
+    size,
+  };
+}
+
+function cropRgb16(
+  source: ReturnType<typeof orientRgb16>,
+  geometry: ReturnType<typeof exportGeometry>,
+) {
+  const { width, height, angle, centerX, centerY } = geometry;
+  if (
+    !angle &&
+    width === source.width &&
+    height === source.height &&
+    centerX === width / 2 &&
+    centerY === height / 2
+  )
+    return source.rgb;
+  const output = new Uint16Array(width * height * 3);
+  if (!angle) {
+    const left = centerX - width / 2;
+    const top = centerY - height / 2;
+    const startX = Math.max(0, left);
+    const endX = Math.min(source.width, left + width);
+    if (startX >= endX) return output;
+    for (
+      let y = Math.max(0, top);
+      y < Math.min(source.height, top + height);
+      y++
+    ) {
+      const row = y * source.width;
+      const target = ((y - top) * width + startX - left) * 3;
+      output.set(
+        source.rgb.subarray((row + startX) * 3, (row + endX) * 3),
+        target,
+      );
+    }
+    return output;
+  }
+
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (let y = 0; y < height; y++) {
+    const dy = y + 0.5 - height / 2;
+    for (let x = 0; x < width; x++) {
+      const dx = x + 0.5 - width / 2;
+      const sx = centerX + dx * cos - dy * sin - 0.5;
+      const sy = centerY + dx * sin + dy * cos - 0.5;
+      if (
+        sx < -0.5 ||
+        sy < -0.5 ||
+        sx >= source.width - 0.5 ||
+        sy >= source.height - 0.5
+      )
+        continue;
+      const px = Math.max(0, sx);
+      const py = Math.max(0, sy);
+      const x0 = Math.floor(px);
+      const y0 = Math.floor(py);
+      const x1 = Math.min(x0 + 1, source.width - 1);
+      const y1 = Math.min(y0 + 1, source.height - 1);
+      const fx = px - x0;
+      const fy = py - y0;
+      const a = (y0 * source.width + x0) * 3;
+      const b = (y0 * source.width + x1) * 3;
+      const c = (y1 * source.width + x0) * 3;
+      const d = (y1 * source.width + x1) * 3;
+      const target = (y * width + x) * 3;
+      for (let channel = 0; channel < 3; channel++) {
+        const top =
+          source.rgb[a + channel]! * (1 - fx) + source.rgb[b + channel]! * fx;
+        const bottom =
+          source.rgb[c + channel]! * (1 - fx) + source.rgb[d + channel]! * fx;
+        output[target + channel] = Math.round(top * (1 - fy) + bottom * fy);
+      }
+    }
+  }
+  return output;
+}
+
 async function render(input: Input) {
   const source = input.linearPpm
     ? readLinearPpm(input.linearPpm)
@@ -70,6 +183,13 @@ async function render(input: Input) {
     source.height,
     source.alpha,
   );
+  const geometry = exportGeometry(
+    source.width,
+    source.height,
+    input.orientation,
+    input.crop,
+  );
+  const { width, height, angle, centerX, centerY, size } = geometry;
   if (input.format === 'tiff') {
     const rendered = renderColorNegative16(frame, input.adjustments);
     const oriented = orientRgb16(
@@ -79,9 +199,9 @@ async function render(input: Input) {
       input.orientation,
     );
     return encodeTiff16(
-      oriented.rgb,
-      oriented.width,
-      oriented.height,
+      cropRgb16(oriented, geometry),
+      width,
+      height,
       input.compression,
     );
   }
@@ -95,12 +215,22 @@ async function render(input: Input) {
     0,
   );
   const quarterTurns = ((input.orientation.quarterTurns % 4) + 4) % 4;
-  const width = quarterTurns % 2 ? rendered.height : rendered.width;
-  const height = quarterTurns % 2 ? rendered.width : rendered.height;
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw Error('Could not orient the exported image.');
+  if (
+    angle ||
+    centerX - width / 2 < 0 ||
+    centerY - height / 2 < 0 ||
+    centerX + width / 2 > size.width ||
+    centerY + height / 2 > size.height
+  ) {
+    context.fillStyle = 'black';
+    context.fillRect(0, 0, width, height);
+  }
   context.translate(width / 2, height / 2);
+  context.rotate(-angle);
+  context.translate(size.width / 2 - centerX, size.height / 2 - centerY);
   context.scale(input.orientation.mirrored ? -1 : 1, 1);
   context.rotate((quarterTurns * Math.PI) / 2);
   context.drawImage(sourceCanvas, -rendered.width / 2, -rendered.height / 2);

@@ -1,3 +1,4 @@
+import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
 import type { NegativeAdjustments } from '../../../../core/src/color-negative';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
@@ -12,6 +13,7 @@ export interface PhotoExportRequest {
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
   orientation: PhotoOrientation;
+  crop?: FrameCrop;
   signal: AbortSignal;
 }
 
@@ -30,6 +32,7 @@ export async function renderPhotoExport({
   compression,
   adjustments,
   orientation,
+  crop,
   signal,
 }: PhotoExportRequest): Promise<Blob> {
   signal.throwIfAborted();
@@ -83,6 +86,7 @@ export async function renderPhotoExport({
       compression,
       adjustments,
       orientation,
+      crop,
     };
     worker.postMessage(input, linearPpm ? [linearPpm] : []);
   });

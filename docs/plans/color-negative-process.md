@@ -1,7 +1,10 @@
 # Proces wywoływania kolorowego negatywu
 
-Stan: orientacja klatki zapisana w `ae659fa`. Eksport zaimplementowany,
-oczekuje na odbiór. Kalibracja rolki [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
+Stan: etap gotowy i zamknięty. Orientacja klatki jest w `ae659fa`,
+a eksport w `d6d0f5a`. Ręczny odbiór eksportu, pełna rozdzielczość
+pozytywu w podglądzie oraz pomiary jakości i wydajności pozostają
+otwartymi tematami poza tym etapem. Kalibracja rolki
+[odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
 Gałąź: `codex/progressive-cr3-import`.
 
 ## Zakres i zgodność

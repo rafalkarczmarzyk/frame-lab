@@ -1,3 +1,4 @@
+import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
 import type { NegativeAdjustments } from '../../../../core/src/color-negative';
 import { defaultNegativeAdjustments } from '../../../../core/src/color-negative';
@@ -19,6 +20,7 @@ export interface NegativeRollExportOptions {
   format: PhotoExportFormat;
   quality: number;
   compression: TiffCompression;
+  crops: ReadonlyMap<string, FrameCrop>;
   adjustments: ReadonlyMap<string, NegativeAdjustments>;
 }
 
@@ -44,6 +46,7 @@ export async function exportNegativeRoll(
         adjustments:
           options.adjustments.get(photo.id) ?? defaultNegativeAdjustments,
         orientation: photo.orientation ?? { quarterTurns: 0, mirrored: false },
+        crop: options.crops.get(photo.id),
         signal,
       });
       signal.throwIfAborted();

@@ -18,6 +18,10 @@
 - Export developed frames as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG; export a
   complete roll as a ZIP archive.
 - Add lossless ZIP compression for TIFF and show the encoded frame size in Export settings.
+- Crop and straighten individual frames with aspect ratios and draggable handles.
+  Apply the saved crop to the preview and exported images.
+- Load full RAW detail after the quick CR3 preview and base 100% zoom on RAW dimensions.
+- Use the full viewport and allow limited panning past the image edges.
 
 ## 0.1.0-beta
 

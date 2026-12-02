@@ -85,27 +85,39 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
   warning: 'Configuration could not be initialized. Settings may not be saved.',
 }));
 const configListeners = new Set<() => void>();
+let fullDecodeQueue = Promise.resolve();
 configurePlatform({
   ...(desktop.platform === 'darwin'
     ? {
         decodeCr3: desktop.decodeCr3,
         decodeCr3Linear: desktop.decodeCr3Linear,
-        decodeCr3LinearFull: async (bytes) => {
-          const decoded = await desktop.beginCr3LinearFull(bytes);
-          try {
-            const output = new Uint8Array(decoded.byteLength);
-            const chunkSize = 8 * 1024 * 1024;
-            for (let offset = 0; offset < output.length; offset += chunkSize) {
-              const chunk = await desktop.readCr3LinearChunk(
-                decoded.id,
-                offset,
-              );
-              output.set(new Uint8Array(chunk), offset);
+        decodeCr3LinearFull: (bytes) => {
+          const pending = fullDecodeQueue.then(async () => {
+            const decoded = await desktop.beginCr3LinearFull(bytes);
+            try {
+              const output = new Uint8Array(decoded.byteLength);
+              const chunkSize = 8 * 1024 * 1024;
+              for (
+                let offset = 0;
+                offset < output.length;
+                offset += chunkSize
+              ) {
+                const chunk = await desktop.readCr3LinearChunk(
+                  decoded.id,
+                  offset,
+                );
+                output.set(new Uint8Array(chunk), offset);
+              }
+              return output.buffer;
+            } finally {
+              await desktop.releaseCr3Linear(decoded.id);
             }
-            return output.buffer;
-          } finally {
-            await desktop.releaseCr3Linear(decoded.id);
-          }
+          });
+          fullDecodeQueue = pending.then(
+            () => {},
+            () => {},
+          );
+          return pending;
         },
       }
     : {}),

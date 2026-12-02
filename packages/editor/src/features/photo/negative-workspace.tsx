@@ -1,3 +1,10 @@
+import { NumberField } from '@/components/ui/number-field';
+import {
+  fullCrop,
+  mapCrop,
+  type CropRect,
+} from '../../../../core/src/frame-crop';
+import { CropOverlay } from './crop-overlay';
 import type { TiffCompression } from './export-tiff';
 import {
   useEffect,
@@ -11,6 +18,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   Contrast,
+  Crop,
   Download,
   FlipHorizontal2,
   FlipVertical2,
@@ -41,6 +49,7 @@ import {
 import {
   originalOrientation,
   orientedSize,
+  orientPoint,
   unorientPoint,
   type OrientationAction,
   type PhotoOrientation,
@@ -68,13 +77,32 @@ import {
 } from '@/lib/export-preferences';
 import { platform } from '@/lib/platform';
 
-const padding = 28;
 const emptyDimensions = { width: 1000, height: 1000 };
 const processes = [{ value: 'color-negative', label: 'Color Negative' }];
 const views = [
   { value: 'negative', label: 'Negative' },
   { value: 'positive', label: 'Positive' },
 ] as const;
+const cropRatios = [
+  { value: 'free', label: 'Free' },
+  { value: 'original', label: 'Original' },
+  ...['1:1', '3:2', '4:3', '4:5', '16:9'].map((value) => ({
+    value,
+    label: value,
+  })),
+];
+type CropSettings = {
+  rect: CropRect;
+  proportion: string;
+  swapped: boolean;
+  angle: number;
+};
+const defaultCrop: CropSettings = {
+  rect: fullCrop,
+  proportion: 'free',
+  swapped: false,
+  angle: 0,
+};
 const orientationControls = [
   ['left', 'Rotate left 90°', RotateCcw],
   ['right', 'Rotate right 90°', RotateCw],
@@ -190,10 +218,31 @@ export function NegativeWorkspace({
     process === 'color-negative' ? photo?.sourceFile : undefined,
     adjustments,
   );
-  const positive =
-    view === 'positive' && conversion && 'image' in conversion
-      ? conversion
+  const rawFile =
+    photo?.sourceFile && /\.cr3$/iu.test(photo.sourceFile.name)
+      ? photo.sourceFile
       : undefined;
+  const fullResult = useColorNegative(
+    rawFile && conversion ? rawFile : undefined,
+    adjustments,
+    true,
+  );
+  const fullPositive =
+    fullResult && 'image' in fullResult ? fullResult : undefined;
+  const fullDimensions = useMemo(
+    () =>
+      fullPositive && {
+        width: fullPositive.image.width,
+        height: fullPositive.image.height,
+      },
+    [fullPositive?.image.width, fullPositive?.image.height],
+  );
+  const positive =
+    view === 'positive'
+      ? (fullPositive ??
+        (conversion && 'image' in conversion ? conversion : undefined))
+      : undefined;
+  const rawDetailPending = !!rawFile && !fullResult;
   const pickingNeutral = neutralPicker === documentKey && !!positive;
   useEffect(() => storeExportQuality(jpegQuality), [jpegQuality]);
   useEffect(() => {
@@ -228,26 +277,92 @@ export function NegativeWorkspace({
     };
   }, [photo, ready, onPreviewReady]);
 
-  const sourceDimensions = photo?.document.photo.dimensions ?? emptyDimensions;
+  const sourceDimensions =
+    fullDimensions ?? photo?.document.photo.dimensions ?? emptyDimensions;
   const dimensions = useMemo(
     () => orientedSize(sourceDimensions, orientation),
     [sourceDimensions, orientation],
   );
   const { width, height } = dimensions;
-  const viewport = useMemo(
-    () => ({
-      width: Math.max(1, size.width - padding * 2),
-      height: Math.max(1, size.height - padding * 2),
-    }),
-    [size],
+  const viewport = size;
+  const [crops, setCrops] = useState(() => new Map<string, CropSettings>());
+  const [cropDraft, setCropDraft] = useState<
+    (CropSettings & { key: string }) | null
+  >(null);
+  const crop = crops.get(documentKey) ?? defaultCrop;
+  const editingCrop =
+    cropDraft?.key === documentKey && !loading ? cropDraft : null;
+  const displayCrop = (rect: CropRect) =>
+    mapCrop(rect, (point) => orientPoint(point, orientation));
+  const sourceCrop = (rect: CropRect) =>
+    mapCrop(rect, (point) => unorientPoint(point, orientation));
+  const selectedRect = useMemo(
+    () => mapCrop(crop.rect, (point) => orientPoint(point, orientation)),
+    [crop.rect, orientation],
   );
+  const cropped = !editingCrop && (crop.rect !== fullCrop || crop.angle !== 0);
+  const output = useMemo(
+    () => ({
+      width: cropped ? selectedRect.width * width : width,
+      height: cropped ? selectedRect.height * height : height,
+    }),
+    [cropped, selectedRect, width, height],
+  );
+  const cropCenterX = (selectedRect.x + selectedRect.width / 2) * width;
+  const cropCenterY = (selectedRect.y + selectedRect.height / 2) * height;
+  const cropAngle = crop.angle * (orientation.mirrored ? -1 : 1);
+  const ratioFor = (settings: CropSettings) => {
+    if (settings.proportion === 'free') return undefined;
+    if (settings.proportion === 'original') return width / height;
+    const [w = 1, h = 1] = settings.proportion.split(':').map(Number);
+    return settings.swapped ? h / w : w / h;
+  };
+  const changeCropRatio = (settings: CropSettings) => {
+    const ratio = ratioFor(settings);
+    const rect = displayCrop(settings.rect);
+    if (!ratio) {
+      setCropDraft({ ...settings, key: documentKey });
+      return;
+    }
+    const normalized = (ratio * height) / width;
+    const w = Math.min(rect.width, rect.height * normalized);
+    const h = w / normalized;
+    setCropDraft({
+      ...settings,
+      key: documentKey,
+      rect: sourceCrop({
+        x: rect.x + (rect.width - w) / 2,
+        y: rect.y + (rect.height - h) / 2,
+        width: w,
+        height: h,
+      }),
+    });
+  };
+  const saveCrop = (settings: CropSettings) => {
+    setCrops((previous) =>
+      new Map(
+        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
+      ).set(documentKey, settings),
+    );
+    setCropDraft(null);
+  };
+  useEffect(() => {
+    if (!editingCrop) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCropDraft(null);
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
   const navigation = usePhotoView({
+    preservePixelScale: !!rawFile,
+    panMargin: 0.25,
     host,
-    photo: dimensions,
+    photo: output,
     viewport,
     documentKey,
-    disabled: disabled || pickingNeutral,
+    disabled: disabled || (pickingNeutral && !editingCrop),
     liveKeys: viewKeys,
     orientation,
   });
@@ -283,6 +398,45 @@ export function NegativeWorkspace({
       )
       ? photo.previewImage
       : photo?.image;
+  const displayImage = positive?.image ?? image;
+  const [croppedOverview, setCroppedOverview] = useState('');
+  const overviewSource = positive?.image ?? photo?.previewImage ?? photo?.image;
+  useEffect(() => {
+    if (!cropped || !overviewSource) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 320 / Math.max(output.width, output.height));
+    canvas.width = Math.max(1, Math.round(output.width * scale));
+    canvas.height = Math.max(1, Math.round(output.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.fillStyle = 'black';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.translate(canvas.width / 2, canvas.height / 2);
+    context.scale(canvas.width / output.width, canvas.height / output.height);
+    context.rotate((-cropAngle * Math.PI) / 180);
+    context.translate(width / 2 - cropCenterX, height / 2 - cropCenterY);
+    context.scale(orientation.mirrored ? -1 : 1, 1);
+    context.rotate((orientation.quarterTurns * Math.PI) / 2);
+    context.drawImage(
+      overviewSource,
+      -sourceDimensions.width / 2,
+      -sourceDimensions.height / 2,
+      sourceDimensions.width,
+      sourceDimensions.height,
+    );
+    setCroppedOverview(canvas.toDataURL());
+  }, [
+    cropped,
+    overviewSource,
+    output,
+    cropAngle,
+    cropCenterX,
+    cropCenterY,
+    width,
+    height,
+    orientation,
+    sourceDimensions,
+  ]);
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
   const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
@@ -295,6 +449,7 @@ export function NegativeWorkspace({
         compression,
         adjustments,
         orientation,
+        crop,
       },
     [
       exportFile,
@@ -303,6 +458,7 @@ export function NegativeWorkspace({
       compression,
       adjustments,
       orientation,
+      crop,
     ],
   );
   const [prepared, setPrepared] = useState<{
@@ -311,7 +467,7 @@ export function NegativeWorkspace({
     error?: string;
   }>();
   useEffect(() => {
-    if (!exportRequest || loading || batchBusy) return;
+    if (!exportRequest || loading || batchBusy || rawDetailPending) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void renderPhotoExport({
@@ -338,7 +494,7 @@ export function NegativeWorkspace({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [exportRequest, loading, batchBusy]);
+  }, [exportRequest, loading, batchBusy, rawDetailPending]);
   const currentExport =
     prepared?.request === exportRequest ? prepared : undefined;
   const exportCurrent = async () => {
@@ -373,7 +529,7 @@ export function NegativeWorkspace({
             label="Toolbar zoom"
             fit={fit}
             scale={scale}
-            photo={dimensions}
+            photo={output}
             viewport={viewport}
             disabled={disabled}
             onZoom={navigation.zoom}
@@ -410,6 +566,7 @@ export function NegativeWorkspace({
                       quality: jpegQuality,
                       compression: tiffCompression,
                       adjustments: frameAdjustments,
+                      crops,
                     }),
                 },
               ]}
@@ -440,12 +597,12 @@ export function NegativeWorkspace({
           aria-label="Photo viewport"
           style={{ cursor: pickingNeutral ? 'crosshair' : navigation.cursor }}
           onClick={(event) => {
-            if (!pickingNeutral || !positive) return;
+            if (editingCrop || !pickingNeutral || !positive) return;
             const rect = event.currentTarget.getBoundingClientRect();
-            const localX = event.clientX - rect.left - padding;
-            const localY = event.clientY - rect.top - padding;
-            const u = (localX - x) / (width * scale);
-            const v = (localY - y) / (height * scale);
+            const localX = event.clientX - rect.left;
+            const localY = event.clientY - rect.top;
+            const u = (localX - x) / (output.width * scale);
+            const v = (localY - y) / (output.height * scale);
             if (
               localX < 0 ||
               localY < 0 ||
@@ -457,7 +614,26 @@ export function NegativeWorkspace({
               v >= 1
             )
               return;
-            const source = unorientPoint({ x: u, y: v }, orientation);
+            const radians = (cropAngle * Math.PI) / 180;
+            const dx = (u - 0.5) * output.width;
+            const dy = (v - 0.5) * output.height;
+            const point = cropped
+              ? {
+                  x:
+                    (cropCenterX +
+                      dx * Math.cos(radians) -
+                      dy * Math.sin(radians)) /
+                    width,
+                  y:
+                    (cropCenterY +
+                      dx * Math.sin(radians) +
+                      dy * Math.cos(radians)) /
+                    height,
+                }
+              : { x: u, y: v };
+            if (point.x < 0 || point.x >= 1 || point.y < 0 || point.y >= 1)
+              return;
+            const source = unorientPoint(point, orientation);
             const sampled = pickNeutral(
               positive.image,
               source.x * positive.image.width,
@@ -476,7 +652,8 @@ export function NegativeWorkspace({
         >
           {photo ? (
             <>
-              {detailLoading === photo && (
+              {(detailLoading === photo ||
+                (view === 'positive' && rawDetailPending)) && (
                 <div
                   role="status"
                   className="pointer-events-none absolute bottom-3 right-3 z-20 w-40 rounded-md bg-panel-base px-3 py-2 text-xs text-content-primary"
@@ -502,39 +679,70 @@ export function NegativeWorkspace({
                 aria-label={`Photo preview: ${photo.document.photo.name}`}
               >
                 <Stage width={size.width} height={size.height}>
-                  <Layer
-                    ref={layer}
-                    listening={false}
-                    clipX={padding}
-                    clipY={padding}
-                    clipWidth={viewport.width}
-                    clipHeight={viewport.height}
-                  >
+                  <Layer ref={layer} listening={false}>
                     <Group
-                      x={padding + x}
-                      y={padding + y}
+                      x={x}
+                      y={y}
                       scaleX={scale}
                       scaleY={scale}
+                      clipWidth={output.width}
+                      clipHeight={output.height}
                     >
-                      <Rect width={width} height={height} fill={alphaMatte} />
+                      {cropped && (
+                        <Rect
+                          width={output.width}
+                          height={output.height}
+                          fill="black"
+                        />
+                      )}
                       <Group
-                        x={width / 2}
-                        y={height / 2}
-                        scaleX={orientation.mirrored ? -1 : 1}
+                        x={cropped ? output.width / 2 : 0}
+                        y={cropped ? output.height / 2 : 0}
+                        rotation={cropped ? -cropAngle : 0}
+                        offsetX={cropped ? cropCenterX : 0}
+                        offsetY={cropped ? cropCenterY : 0}
                       >
-                        <Group rotation={orientation.quarterTurns * 90}>
-                          <CanvasImage
-                            image={positive?.image ?? image}
-                            x={-sourceDimensions.width / 2}
-                            y={-sourceDimensions.height / 2}
-                            width={sourceDimensions.width}
-                            height={sourceDimensions.height}
-                          />
+                        <Rect width={width} height={height} fill={alphaMatte} />
+                        <Group
+                          x={width / 2}
+                          y={height / 2}
+                          scaleX={orientation.mirrored ? -1 : 1}
+                        >
+                          <Group rotation={orientation.quarterTurns * 90}>
+                            <CanvasImage
+                              image={displayImage}
+                              x={-sourceDimensions.width / 2}
+                              y={-sourceDimensions.height / 2}
+                              width={sourceDimensions.width}
+                              height={sourceDimensions.height}
+                            />
+                          </Group>
                         </Group>
                       </Group>
                     </Group>
                   </Layer>
                 </Stage>
+                {editingCrop && (
+                  <CropOverlay
+                    key={documentKey}
+                    rect={displayCrop(editingCrop.rect)}
+                    ratio={ratioFor(editingCrop)}
+                    angle={editingCrop.angle * (orientation.mirrored ? -1 : 1)}
+                    onRotate={(angle) =>
+                      setCropDraft({
+                        ...editingCrop,
+                        angle: angle * (orientation.mirrored ? -1 : 1),
+                      })
+                    }
+                    width={width * scale}
+                    height={height * scale}
+                    x={x}
+                    y={y}
+                    onChange={(rect) =>
+                      setCropDraft({ ...editingCrop, rect: sourceCrop(rect) })
+                    }
+                  />
+                )}
               </div>
             </>
           ) : (
@@ -547,35 +755,6 @@ export function NegativeWorkspace({
       </div>
       <ToolSidebar aria-label="Photo tools">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <PhotoNavigator
-            photo={dimensions}
-            viewport={viewport}
-            view={navigation.state.view}
-            preview={positive?.overviewUrl ?? thumbnail ?? ''}
-            orientation={orientation}
-            mode={fit ? 'fit' : 'manual'}
-            status={
-              loading
-                ? 'busy'
-                : !photo
-                  ? 'empty'
-                  : disabled || !thumbnail
-                    ? 'busy'
-                    : 'ready'
-            }
-            onZoom={navigation.zoom}
-            onPan={navigation.session.pan}
-            onPanStart={() => {
-              navigation.beginOverviewPan();
-              overviewStart.current = { x, y };
-            }}
-            onPanCancel={() =>
-              navigation.session.pan(
-                overviewStart.current.x,
-                overviewStart.current.y,
-              )
-            }
-          />
           <SidebarSection
             id="photo"
             title="Photo info"
@@ -605,6 +784,40 @@ export function NegativeWorkspace({
               <p className="text-xs text-content-muted">No photo open</p>
             )}
           </SidebarSection>
+          <PhotoNavigator
+            panMargin={0.25}
+            photo={output}
+            viewport={viewport}
+            view={navigation.state.view}
+            preview={
+              cropped
+                ? croppedOverview
+                : (positive?.overviewUrl ?? thumbnail ?? '')
+            }
+            orientation={cropped ? undefined : orientation}
+            mode={fit ? 'fit' : 'manual'}
+            status={
+              loading
+                ? 'busy'
+                : !photo
+                  ? 'empty'
+                  : disabled || !thumbnail
+                    ? 'busy'
+                    : 'ready'
+            }
+            onZoom={navigation.zoom}
+            onPan={navigation.session.pan}
+            onPanStart={() => {
+              navigation.beginOverviewPan();
+              overviewStart.current = { x, y };
+            }}
+            onPanCancel={() =>
+              navigation.session.pan(
+                overviewStart.current.x,
+                overviewStart.current.y,
+              )
+            }
+          />
           <SidebarSection
             id="process"
             title="Process"
@@ -628,6 +841,14 @@ export function NegativeWorkspace({
                 }}
                 disabled={!photo}
               />
+              {view === 'positive' &&
+                fullResult &&
+                'error' in fullResult &&
+                positive && (
+                  <p role="status" className="text-xs text-content-secondary">
+                    Full RAW detail is unavailable.
+                  </p>
+                )}
               {photo && view === 'positive' && !positive && (
                 <p role="status" className="text-xs text-content-secondary">
                   {conversion && 'error' in conversion
@@ -641,6 +862,7 @@ export function NegativeWorkspace({
             <SidebarSection
               id="orientation"
               title="Orientation"
+              iconTone="position"
               icon={<RotateCw />}
             >
               <div
@@ -653,6 +875,7 @@ export function NegativeWorkspace({
                     key={action}
                     label={label}
                     disabled={
+                      !!editingCrop ||
                       !onOrientPhoto ||
                       loading ||
                       (action === 'reset' &&
@@ -667,12 +890,113 @@ export function NegativeWorkspace({
               </div>
             </SidebarSection>
           )}
+          {photo && (
+            <SidebarSection
+              id="crop"
+              title="Crop"
+              iconTone="sizing"
+              icon={<Crop />}
+              defaultOpen={false}
+            >
+              <Select
+                aria-label="Crop aspect ratio"
+                options={cropRatios}
+                value={(editingCrop ?? crop).proportion}
+                disabled={disabled}
+                onValueChange={(proportion) =>
+                  changeCropRatio({
+                    ...(editingCrop ?? crop),
+                    proportion,
+                    swapped: false,
+                  })
+                }
+              />
+              <div className="mt-3">
+                <NumberField
+                  label="Angle"
+                  unit="°"
+                  min={-45}
+                  max={45}
+                  step={0.1}
+                  value={
+                    (editingCrop ?? crop).angle *
+                    (orientation.mirrored ? -1 : 1)
+                  }
+                  disabled={disabled}
+                  onValueChange={(angle) =>
+                    setCropDraft({
+                      ...(editingCrop ?? crop),
+                      key: documentKey,
+                      angle: angle * (orientation.mirrored ? -1 : 1),
+                    })
+                  }
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {editingCrop ? (
+                  <>
+                    <Button size="sm" onClick={() => saveCrop(editingCrop)}>
+                      Done
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setCropDraft(null)}
+                    >
+                      Cancel
+                    </Button>
+                    {!['free', 'original', '1:1'].includes(
+                      editingCrop.proportion,
+                    ) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          changeCropRatio({
+                            ...editingCrop,
+                            swapped: !editingCrop.swapped,
+                          })
+                        }
+                      >
+                        Swap aspect ratio
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => {
+                      setNeutralPicker(null);
+                      setCropDraft({ ...crop, key: documentKey });
+                    }}
+                  >
+                    Edit crop
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => {
+                    if (editingCrop)
+                      setCropDraft({ ...defaultCrop, key: documentKey });
+                    else saveCrop(defaultCrop);
+                  }}
+                >
+                  Reset
+                </Button>
+              </div>
+            </SidebarSection>
+          )}
           {photo &&
             adjustmentSections.map(({ title, icon: Icon, controls }) => (
               <SidebarSection
                 key={title}
                 id={title.toLowerCase()}
                 title={title}
+                iconTone={title === 'Tone' ? 'typography' : 'caption'}
                 icon={<Icon />}
               >
                 {controls.map(([field, label]) => {

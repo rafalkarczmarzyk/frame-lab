@@ -58,6 +58,7 @@ export function changeZoom(
   setting: ZoomSetting,
   manual = false,
   anchor?: { x: number; y: number },
+  panMargin = 0,
 ): NavigatorState {
   if (!manual) state = finishZoom(state);
   const requested = resolve(setting, state);
@@ -77,6 +78,7 @@ export function changeZoom(
     state.photo,
     state.viewport,
     anchor,
+    panMargin,
   );
   if (manual) {
     if (sameScale(view.scale, state.view.scale)) return state;
@@ -91,6 +93,23 @@ export function changeZoom(
     };
   }
   const next = setting === 'fit' ? 'fit' : view.scale;
+  if (setting === 'fit' && panMargin) {
+    const centered = constrainView(
+      {
+        ...view,
+        x: (state.viewport.width - state.photo.width * view.scale) / 2,
+        y: (state.viewport.height - state.photo.height * view.scale) / 2,
+      },
+      state.photo,
+      state.viewport,
+    );
+    return {
+      ...state,
+      setting: 'fit',
+      previous: state.setting === 'fit' ? state.previous : state.setting,
+      view: centered,
+    };
+  }
   if (state.setting === next) return state;
   return { ...state, setting: next, previous: state.setting, view };
 }
@@ -115,11 +134,17 @@ export function panView(
   state: NavigatorState,
   x: number,
   y: number,
+  panMargin = 0,
 ): NavigatorState {
   state = finishZoom(state);
   return {
     ...state,
-    view: constrainView({ ...state.view, x, y }, state.photo, state.viewport),
+    view: constrainView(
+      { ...state.view, x, y },
+      state.photo,
+      state.viewport,
+      panMargin,
+    ),
   };
 }
 export function resizeNavigator(
@@ -128,11 +153,13 @@ export function resizeNavigator(
   viewport: Size,
   previousOrientation = originalOrientation,
   orientation = originalOrientation,
+  preservePixelScale = false,
 ): NavigatorState {
   state = finishZoom(state);
-  const resolutionScale =
-    orientedSize(state.photo, previousOrientation).width /
-    orientedSize(photo, orientation).width;
+  const resolutionScale = preservePixelScale
+    ? 1
+    : orientedSize(state.photo, previousOrientation).width /
+      orientedSize(photo, orientation).width;
   const center = orientPoint(
     unorientPoint(
       {
@@ -181,6 +208,12 @@ export function resizeNavigator(
 
 /** Session-only view state. Never passed to the document, presets or edit history. */
 export class NavigatorSession {
+  private readonly panMargin: number;
+
+  constructor(panMargin = 0) {
+    this.panMargin = panMargin;
+  }
+
   private entries = new Map<string, NavigatorState>();
   private orientations = new Map<string, PhotoOrientation>();
   private key = '';
@@ -199,6 +232,7 @@ export class NavigatorSession {
     viewport: Size,
     liveKeys?: readonly string[],
     orientation = originalOrientation,
+    preservePixelScale = false,
   ) {
     const previousOrientation =
       this.orientations.get(key) ?? originalOrientation;
@@ -227,6 +261,7 @@ export class NavigatorSession {
             viewport,
             previousOrientation,
             orientation,
+            preservePixelScale,
           )
         : initialNavigatorState(photo, viewport),
     );
@@ -255,12 +290,15 @@ export class NavigatorSession {
     anchor?: { x: number; y: number },
   ) => {
     if (this.snapshot)
-      this.publish(changeZoom(this.snapshot, setting, manual, anchor));
+      this.publish(
+        changeZoom(this.snapshot, setting, manual, anchor, this.panMargin),
+      );
   };
   toggle = () => {
     if (this.snapshot) this.publish(toggleZoom(this.snapshot));
   };
   pan = (x: number, y: number) => {
-    if (this.snapshot) this.publish(panView(this.snapshot, x, y));
+    if (this.snapshot)
+      this.publish(panView(this.snapshot, x, y, this.panMargin));
   };
 }

@@ -616,6 +616,7 @@ function PhotoWorkspaceContent({
     !!assetError ||
     !!fontError;
   const navigation = usePhotoView({
+    inset: 28,
     host,
     photo: dimensions,
     viewport,

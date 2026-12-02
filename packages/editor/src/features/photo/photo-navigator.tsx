@@ -15,6 +15,7 @@ import {
 
 export interface PhotoNavigatorProps {
   photo: Size;
+  panMargin?: number;
   viewport: Size;
   view: View;
   preview: string;
@@ -30,6 +31,7 @@ export interface PhotoNavigatorProps {
 /** Controlled panel; preview contains the composition, without selection handles. */
 export function PhotoNavigator({
   photo,
+  panMargin = 0,
   viewport,
   view,
   preview,
@@ -135,6 +137,7 @@ export function PhotoNavigator({
                     { scale: view.scale, x: startX, y: startY },
                     photo,
                     viewport,
+                    panMargin,
                   );
                   drag.current = {
                     x: event.clientX,
