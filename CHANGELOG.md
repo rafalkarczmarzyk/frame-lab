@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show developed previews in the film roll with each frame’s saved crop and adjustments.
+
 - Bootstrap FrameLab from FrameNote with shared web and Electron entry points.
 - Import JPEG and PNG into a local photo roll, switch frames, and inspect them
   using the inherited Navigator, Fit, zoom and pan controls.

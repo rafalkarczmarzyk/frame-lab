@@ -12,6 +12,9 @@ export interface PhotoFrame {
 export interface SessionPhoto extends PhotoFrame {
   editor: SessionDocument;
 }
+export interface NegativeRollFrame extends PhotoFrame {
+  positiveThumbnail: string;
+}
 export interface PhotoRollState {
   items: PhotoFrame[];
   activeId: string | null;

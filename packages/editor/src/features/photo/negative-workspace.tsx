@@ -9,6 +9,7 @@ import {
   mapCrop,
   type CropRect,
 } from '../../../../core/src/frame-crop';
+import { renderPhotoOverview } from './render-photo-overview';
 import { CropOverlay } from './crop-overlay';
 import type { TiffCompression } from './export-tiff';
 import {
@@ -179,7 +180,7 @@ export function NegativeWorkspace({
   thumbnail?: string;
   documentKey: string;
   viewKeys?: readonly string[];
-  filmRoll?: ReactNode;
+  filmRoll?: (thumbnails: ReadonlyMap<string, string>) => ReactNode;
   zoomHost?: HTMLElement | null;
   loading?: boolean;
   loadingLabel?: string;
@@ -264,19 +265,19 @@ export function NegativeWorkspace({
   );
   const fullPositive =
     fullResult && 'image' in fullResult ? fullResult : undefined;
+  const fullWidth = fullPositive?.image.width;
+  const fullHeight = fullPositive?.image.height;
   const fullDimensions = useMemo(
     () =>
-      fullPositive && {
-        width: fullPositive.image.width,
-        height: fullPositive.image.height,
-      },
-    [fullPositive?.image.width, fullPositive?.image.height],
+      fullWidth && fullHeight
+        ? { width: fullWidth, height: fullHeight }
+        : undefined,
+    [fullWidth, fullHeight],
   );
-  const positive =
-    view === 'positive'
-      ? (fullPositive ??
-        (conversion && 'image' in conversion ? conversion : undefined))
-      : undefined;
+  const developed =
+    fullPositive ??
+    (conversion && 'image' in conversion ? conversion : undefined);
+  const positive = view === 'positive' ? developed : undefined;
   const rawDetailPending = !!rawFile && !fullResult;
   const pickingNeutral = neutralPicker === documentKey && !!positive;
   useEffect(() => storeExportQuality(jpegQuality), [jpegQuality]);
@@ -438,40 +439,56 @@ export function NegativeWorkspace({
   const overviewSource = positive?.image ?? photo?.previewImage ?? photo?.image;
   useEffect(() => {
     if (!cropped || !overviewSource) return;
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 320 / Math.max(output.width, output.height));
-    canvas.width = Math.max(1, Math.round(output.width * scale));
-    canvas.height = Math.max(1, Math.round(output.height * scale));
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    context.fillStyle = 'black';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.translate(canvas.width / 2, canvas.height / 2);
-    context.scale(canvas.width / output.width, canvas.height / output.height);
-    context.rotate((-cropAngle * Math.PI) / 180);
-    context.translate(width / 2 - cropCenterX, height / 2 - cropCenterY);
-    context.scale(orientation.mirrored ? -1 : 1, 1);
-    context.rotate((orientation.quarterTurns * Math.PI) / 2);
-    context.drawImage(
-      overviewSource,
-      -sourceDimensions.width / 2,
-      -sourceDimensions.height / 2,
-      sourceDimensions.width,
-      sourceDimensions.height,
-    );
-    setCroppedOverview(canvas.toDataURL());
-  }, [
-    cropped,
-    overviewSource,
-    output,
-    cropAngle,
-    cropCenterX,
-    cropCenterY,
-    width,
-    height,
-    orientation,
-    sourceDimensions,
-  ]);
+    const frame = requestAnimationFrame(() => {
+      setCroppedOverview(
+        renderPhotoOverview(
+          overviewSource,
+          sourceDimensions,
+          crop,
+          orientation,
+        ),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cropped, overviewSource, crop, orientation, sourceDimensions]);
+
+  const [rollThumbnails, setRollThumbnails] = useState(
+    () => new Map<string, string>(),
+  );
+  useEffect(() => {
+    if (!viewKeys) return;
+    const frame = requestAnimationFrame(() => {
+      setRollThumbnails((previous) => {
+        const retained = new Map(
+          [...previous].filter(([key]) => viewKeys.includes(key)),
+        );
+        return retained.size === previous.size ? previous : retained;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [viewKeys]);
+  const hasFilmRoll = !!filmRoll;
+  useEffect(() => {
+    if (!hasFilmRoll || !activePhotoId || !developed) return;
+    const frame = requestAnimationFrame(() => {
+      const { image } = developed;
+      // Keep the crop in source coordinates so FilmRoll can apply orientation.
+      const src = renderPhotoOverview(
+        image,
+        image,
+        crop,
+        originalOrientation,
+        'image/webp',
+      );
+      if (!src) return;
+      setRollThumbnails((previous) =>
+        previous.get(activePhotoId) === src
+          ? previous
+          : new Map(previous).set(activePhotoId, src),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hasFilmRoll, activePhotoId, developed, crop]);
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
   const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
@@ -790,7 +807,7 @@ export function NegativeWorkspace({
             />
           )}
         </div>
-        {filmRoll}
+        {filmRoll?.(rollThumbnails)}
       </div>
       <ToolSidebar aria-label="Photo tools">
         <div className="min-h-0 flex-1 overflow-y-auto">

@@ -29,28 +29,27 @@ export async function readRaster(file: File, fullResolution = false) {
     const context = canvas.getContext('2d');
     if (!context) throw Error('Could not read the scan pixels.');
     context.drawImage(source, 0, 0, width, height);
-    const { data } = context.getImageData(0, 0, width, height);
-    const rgb = new Uint16Array(width * height * 3);
-    const alpha = new Uint8Array(width * height);
-    const linear = Uint16Array.from({ length: 256 }, (_, value) => {
-      const srgb = value / 255;
-      return Math.round(
-        65_535 *
-          (srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4),
-      );
-    });
-    for (
-      let pixel = 0, i = 0, j = 0;
-      i < data.length;
-      pixel++, i += 4, j += 3
-    ) {
-      rgb[j] = linear[data[i] ?? 0] ?? 0;
-      rgb[j + 1] = linear[data[i + 1] ?? 0] ?? 0;
-      rgb[j + 2] = linear[data[i + 2] ?? 0] ?? 0;
-      alpha[pixel] = data[i + 3] ?? 255;
-    }
-    return { rgb, width, height, alpha };
+    return readRasterPixels(context.getImageData(0, 0, width, height));
   } finally {
     source.close();
   }
+}
+
+export function readRasterPixels({ data, width, height }: ImageData) {
+  const rgb = new Uint16Array(width * height * 3);
+  const alpha = new Uint8Array(width * height);
+  const linear = Uint16Array.from({ length: 256 }, (_, value) => {
+    const srgb = value / 255;
+    return Math.round(
+      65_535 *
+        (srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4),
+    );
+  });
+  for (let pixel = 0, i = 0, j = 0; i < data.length; pixel++, i += 4, j += 3) {
+    rgb[j] = linear[data[i] ?? 0] ?? 0;
+    rgb[j + 1] = linear[data[i + 1] ?? 0] ?? 0;
+    rgb[j + 2] = linear[data[i + 2] ?? 0] ?? 0;
+    alpha[pixel] = data[i + 3] ?? 255;
+  }
+  return { rgb, width, height, alpha };
 }

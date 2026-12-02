@@ -291,19 +291,21 @@ export default function App() {
             onExportAll={exportAll}
             onExportError={setError}
             filmRoll={
-              session.items.length > 1 && (
-                <FilmRoll
-                  className="shrink-0"
-                  photos={session.items.map((item) => ({
-                    id: item.id,
-                    src: item.thumbnailUrl,
-                    name: item.photo.name,
-                    orientation: item.orientation,
-                  }))}
-                  activePhotoId={session.activeId ?? undefined}
-                  onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-                />
-              )
+              session.items.length > 1
+                ? (thumbnails) => (
+                    <FilmRoll
+                      className="shrink-0"
+                      photos={session.items.map((item) => ({
+                        id: item.id,
+                        src: thumbnails.get(item.id) ?? item.positiveThumbnail,
+                        name: item.photo.name,
+                        orientation: item.orientation,
+                      }))}
+                      activePhotoId={session.activeId ?? undefined}
+                      onSelectPhoto={(id) => !batch && void selectPhoto(id)}
+                    />
+                  )
+                : undefined
             }
           />
         </Suspense>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '@/lib/create-id';
 import { loadPhoto, type LoadedPhoto } from './load-photo';
-import { removeSessionFrame, type PhotoRollState } from './session-state';
+import { removeSessionFrame, type NegativeRollFrame } from './session-state';
 import { photoThumbnail } from './photo-thumbnail';
 import { readCr3Preview } from './cr3-preview';
 import { platform } from '@/lib/platform';
@@ -45,7 +45,10 @@ async function loadEmbeddedPreview(
 }
 
 export function usePhotoSession() {
-  const [session, setSession] = useState<PhotoRollState>({
+  const [session, setSession] = useState<{
+    items: NegativeRollFrame[];
+    activeId: string | null;
+  }>({
     items: [],
     activeId: null,
   });
@@ -69,7 +72,7 @@ export function usePhotoSession() {
   } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState('');
-  const commit = useCallback((next: PhotoRollState) => {
+  const commit = useCallback((next: typeof session) => {
     state.current = next;
     setSession(next);
   }, []);
@@ -267,14 +270,15 @@ export function usePhotoSession() {
             }
             if (!loaded) break;
             if (generation.current !== token) break;
-            thumbnailUrl = await photoThumbnail(loaded);
+            const thumbnailsForFrame = await photoThumbnail(loaded);
+            thumbnailUrl = thumbnailsForFrame.thumbnailUrl;
             if (generation.current !== token) break;
             const id = createId();
             const item = {
               id,
               file: loaded.sourceFile,
               photo: loaded.document.photo,
-              thumbnailUrl,
+              ...thumbnailsForFrame,
             };
             thumbnails.current.add(thumbnailUrl);
             thumbnailUrl = undefined;
