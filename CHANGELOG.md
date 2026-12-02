@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Give developed negatives deeper shadows and preserve color through highlight compression using a shared luminance curve.
+- Adjust temperature and tint separately for shadows and highlights in the Color by tone panel.
+
 - Preserve camera RGB during CR3 negative conversion to prevent black-and-blue previews and exports on affected scans.
 
 - Show the decoded scan while the developed preview is loading.

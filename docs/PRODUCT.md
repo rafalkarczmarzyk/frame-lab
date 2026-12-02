@@ -12,6 +12,8 @@ color negatives. Photos are processed locally. The interface is English.
 - Choose **None** in **Inversion** to view and export the roll without
   inversion or color and tone adjustments. Crop and orientation still apply.
 - Adjust tone and color per frame, or sample a neutral area on the positive.
+- Use **Color by tone** to adjust temperature and tint separately for shadows
+  and highlights.
 - Rotate or flip individual frames and reset to the source orientation.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.

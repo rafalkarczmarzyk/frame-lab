@@ -20,6 +20,10 @@ const colorPresetSchema = z.strictObject({
     blacks: correction,
     temperature: correction,
     tint: correction,
+    shadowTemperature: correction.default(0),
+    shadowTint: correction.default(0),
+    highlightTemperature: correction.default(0),
+    highlightTint: correction.default(0),
     saturation: correction,
   }),
 });

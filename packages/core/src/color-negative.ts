@@ -12,6 +12,10 @@ export const defaultNegativeAdjustments = {
   blacks: 0,
   temperature: 0,
   tint: 0,
+  shadowTemperature: 0,
+  shadowTint: 0,
+  highlightTemperature: 0,
+  highlightTint: 0,
   saturation: 0,
 };
 export type ColorSettings = typeof defaultNegativeAdjustments;
@@ -26,6 +30,10 @@ export function snapshotColorSettings({
   blacks,
   temperature,
   tint,
+  shadowTemperature,
+  shadowTint,
+  highlightTemperature,
+  highlightTint,
   saturation,
 }: NegativeAdjustments): ColorSettings {
   return {
@@ -38,6 +46,10 @@ export function snapshotColorSettings({
     blacks,
     temperature,
     tint,
+    shadowTemperature,
+    shadowTint,
+    highlightTemperature,
+    highlightTint,
     saturation,
   };
 }
@@ -162,7 +174,8 @@ export function calibrateColorNegative(
   );
   const pivot = Math.max(0.01, percentile([...luminance], 0.5, 1));
   const white = Math.max(0.01, percentile(luminance, 0.992, 1));
-  return { rgb, width, height, alpha, curves, pivot, white };
+  const black = Math.min(white * 0.15, percentile(luminance, 0.02, 0));
+  return { rgb, width, height, alpha, curves, pivot, black, white };
 }
 
 export function renderColorNegative(
@@ -191,6 +204,7 @@ function render(
     alpha,
     curves,
     pivot,
+    black,
     white,
   }: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
@@ -209,15 +223,13 @@ function render(
   const exponent = adjustments.referenceExponent ?? 1;
   // Scale all three inversion powers together and preserve the neutral pivot.
   const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
+  const range = white - black;
   const display = curves.map((curve) =>
-    Float32Array.from(curve, (value) => {
-      const inverted =
-        exponent === 1
-          ? value
-          : Math.expm1(Math.log1p(value) * exponent) * pivotScale;
-      const linear = ((inverted * exposure) / white) ** 1.18;
-      return (1.28 * linear) / (linear + 0.72);
-    }),
+    Float32Array.from(curve, (value) =>
+      exponent === 1
+        ? value
+        : Math.expm1(Math.log1p(value) * exponent) * pivotScale,
+    ),
   );
   const tableSize = 4096;
   const tone = Float32Array.from({ length: tableSize }, (_, index) => {
@@ -243,6 +255,16 @@ function render(
     );
   });
   const saturation = 1 + adjustments.saturation / 100;
+  const shadowTemperature = (adjustments.shadowTemperature * saturation) / 100;
+  const shadowTint = (adjustments.shadowTint * saturation) / 100;
+  const highlightTemperature =
+    (adjustments.highlightTemperature * saturation) / 100;
+  const highlightTint = (adjustments.highlightTint * saturation) / 100;
+  const hasTonalBalance =
+    shadowTemperature !== 0 ||
+    shadowTint !== 0 ||
+    highlightTemperature !== 0 ||
+    highlightTint !== 0;
   const toDisplay = (linear: number) =>
     srgb[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
   const outWidth = Math.ceil(width / step);
@@ -262,11 +284,45 @@ function render(
       const r = (red[rgb[i] ?? 0] ?? 0) * gainRed;
       const g = (green[rgb[i + 1] ?? 0] ?? 0) * gainGreen;
       const b = (blue[rgb[i + 2] ?? 0] ?? 0) * gainBlue;
-      const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const normalized = Math.max(0, (luminance * exposure - black) / range);
+      // Map luminance once for all channels, with a continuous highlight shoulder.
+      const light =
+        normalized <= 0.7 ? normalized : 1 - 0.09 / (normalized - 0.4);
+      const scale = luminance > 0 ? light / luminance : 0;
+      const peak = Math.max(r, g, b) * scale - light;
+      const chroma = peak > 1 - light ? (1 - light) / peak : 1;
+      const color = scale * chroma * saturation;
       const offset = tone[Math.round(clamp(light) * (tableSize - 1))] ?? 0;
-      pixels[j] = toDisplay(light + (r - light) * saturation + offset);
-      pixels[j + 1] = toDisplay(light + (g - light) * saturation + offset);
-      pixels[j + 2] = toDisplay(light + (b - light) * saturation + offset);
+      let redShift = 0;
+      let greenShift = 0;
+      let blueShift = 0;
+      if (hasTonalBalance) {
+        const dark = 1 - light;
+        const shadowWeight = light * dark ** 2;
+        const highlightWeight = light ** 2 * dark;
+        const warmth =
+          shadowTemperature * shadowWeight +
+          highlightTemperature * highlightWeight;
+        const tint =
+          shadowTint * shadowWeight + highlightTint * highlightWeight;
+        const redDelta = warmth + tint * 0.5;
+        const blueDelta = -warmth + tint * 0.5;
+        // Center the color shifts so they preserve the pixel's luminance.
+        const center = 0.2126 * redDelta - 0.7152 * tint + 0.0722 * blueDelta;
+        redShift = redDelta - center;
+        greenShift = -tint - center;
+        blueShift = blueDelta - center;
+      }
+      pixels[j] = toDisplay(
+        light + (r - luminance) * color + offset + redShift,
+      );
+      pixels[j + 1] = toDisplay(
+        light + (g - luminance) * color + offset + greenShift,
+      );
+      pixels[j + 2] = toDisplay(
+        light + (b - luminance) * color + offset + blueShift,
+      );
       if (channels === 4) pixels[j + 3] = alpha?.[pixel] ?? 255;
     }
   }

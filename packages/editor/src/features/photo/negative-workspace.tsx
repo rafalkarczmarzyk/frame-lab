@@ -148,6 +148,16 @@ const adjustmentSections = [
     ],
   },
   {
+    title: 'Color by tone',
+    icon: Palette,
+    controls: [
+      ['shadowTemperature', 'Shadow temperature'],
+      ['shadowTint', 'Shadow tint'],
+      ['highlightTemperature', 'Highlight temperature'],
+      ['highlightTint', 'Highlight tint'],
+    ],
+  },
+  {
     title: 'Tone',
     icon: Contrast,
     controls: [
@@ -1339,8 +1349,9 @@ export function NegativeWorkspace({
             adjustmentSections.map(({ title, icon: Icon, controls }) => (
               <SidebarSection
                 key={title}
-                id={title.toLowerCase()}
+                id={title.toLowerCase().replaceAll(' ', '-')}
                 title={title}
+                defaultOpen={title !== 'Color by tone'}
                 iconTone={title === 'Tone' ? 'typography' : 'caption'}
                 icon={<Icon />}
               >
