@@ -18,7 +18,7 @@ type History = {
  * Returned documents are detached so React/editor callers may safely mutate them.
  * IDs belong to documents (including the empty workspace), never mounted layers.
  */
-export class EditHistorySession {
+export class EditHistorySession<Document extends object = SessionDocument> {
   private histories = new Map<string, History>();
   private assets = new Map<string, string>();
   private assetIds = new Map<string, string>();
@@ -44,7 +44,7 @@ export class EditHistorySession {
     this.prune();
   }
 
-  private snapshot(document: SessionDocument): Snapshot {
+  private snapshot(document: Document): Snapshot {
     const assets = new Set<string>();
     const json = JSON.stringify(document, (key, value) => {
       if ((key === 'source' || key === 'svg') && typeof value === 'string') {
@@ -62,7 +62,7 @@ export class EditHistorySession {
     return { json, assets: [...assets] };
   }
 
-  private restore(snapshot: Snapshot): SessionDocument {
+  private restore(snapshot: Snapshot): Document {
     return JSON.parse(snapshot.json, (_key, value) =>
       value && typeof value === 'object' && 'historyAsset' in value
         ? this.assets.get(value.historyAsset)
@@ -73,12 +73,18 @@ export class EditHistorySession {
   private equal(a: Snapshot, b: Snapshot) {
     const content = (snapshot: Snapshot) => {
       const document = JSON.parse(snapshot.json);
-      delete document.layout.activeId;
-      delete document.selection;
+      if (document.layout) {
+        delete document.layout.activeId;
+        delete document.selection;
+      }
       delete document.presetId;
       return JSON.stringify(document);
     };
     return content(a) === content(b);
+  }
+
+  has(id: string) {
+    return this.histories.has(id);
   }
 
   private history(id: string) {
@@ -88,7 +94,7 @@ export class EditHistorySession {
   }
 
   /** Import/reset starts a fresh history even when an ID is reused. */
-  reset(id: string, document: SessionDocument) {
+  reset(id: string, document: Document) {
     this.histories.set(id, {
       current: this.snapshot(document),
       past: [],
@@ -99,7 +105,11 @@ export class EditHistorySession {
   }
 
   /** Reconcile import/close/reset while preserving histories of surviving photos. */
-  synchronize(previous: PhotoSessionState, next: PhotoSessionState) {
+  synchronize(
+    this: EditHistorySession<SessionDocument>,
+    previous: PhotoSessionState,
+    next: PhotoSessionState,
+  ) {
     const before = previous.items.length ? previous.items : [previous.empty];
     const after = next.items.length ? next.items : [next.empty];
     const ids = new Set(after.map((item) => item.id));
@@ -119,7 +129,7 @@ export class EditHistorySession {
   }
 
   /** Protect resources referenced by settings clipboard or external documents. */
-  retain(documents: readonly SessionDocument[]) {
+  retain(documents: readonly Document[]) {
     this.retained = documents.map((document) => this.snapshot(document));
     this.prune();
   }
@@ -134,7 +144,7 @@ export class EditHistorySession {
     return this.restore(this.history(id).current);
   }
 
-  observe(id: string, document: SessionDocument) {
+  observe(id: string, document: Document) {
     const history = this.history(id);
     const next = this.snapshot(document);
     if (!this.equal(next, history.current))
@@ -150,11 +160,11 @@ export class EditHistorySession {
   }
 
   /** Live updates within a gesture/typing group do not consume steps. */
-  update(id: string, document: SessionDocument) {
+  update(id: string, document: Document) {
     const history = this.history(id);
     if (!history.pending) throw Error('Begin an edit before updating it.');
     history.current = this.snapshot(document);
-    this.prune();
+    if (this.assets.size) this.prune();
   }
 
   commit(id: string) {
@@ -181,7 +191,7 @@ export class EditHistorySession {
     this.prune();
   }
 
-  record(id: string, document: SessionDocument, label: string) {
+  record(id: string, document: Document, label: string) {
     this.begin(id, label);
     this.update(id, document);
     this.commit(id);

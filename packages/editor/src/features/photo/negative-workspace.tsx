@@ -69,6 +69,7 @@ import {
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import {
+  changeOrientation,
   originalOrientation,
   orientedSize,
   orientPoint,
@@ -82,6 +83,8 @@ import type { LoadedPhoto } from './load-photo';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
+import { platform } from '@/lib/platform';
+import { HistoryControls } from './history-controls';
 import { PhotoHistogram } from './photo-histogram';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
@@ -180,6 +183,7 @@ export function NegativeWorkspace({
   viewKeys,
   filmRoll,
   zoomHost,
+  historyHost,
   presetToolbarHost,
   loading = false,
   loadingLabel,
@@ -189,7 +193,7 @@ export function NegativeWorkspace({
   onRequestPhotoDetail,
   detailLoading,
   orientation = originalOrientation,
-  onOrientPhoto,
+  onSetOrientation,
   exportPhotos = [],
   activePhotoId = '',
   batchBusy = false,
@@ -205,6 +209,7 @@ export function NegativeWorkspace({
     renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
   ) => ReactNode;
   zoomHost?: HTMLElement | null;
+  historyHost?: HTMLElement | null;
   presetToolbarHost?: HTMLElement | null;
   loading?: boolean;
   loadingLabel?: string;
@@ -214,7 +219,7 @@ export function NegativeWorkspace({
   onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
   detailLoading?: LoadedPhoto | null;
   orientation?: PhotoOrientation;
-  onOrientPhoto?: (action: OrientationAction) => void;
+  onSetOrientation?: (key: string, orientation: PhotoOrientation) => void;
   exportPhotos?: readonly {
     id: string;
     file: File;
@@ -245,7 +250,27 @@ export function NegativeWorkspace({
     presetId,
     selectPreset,
     adjust,
-  } = useFrameEdits(documentKey, viewKeys);
+    orient,
+    historyStatus,
+    restoreHistory,
+    beginEdit,
+    commitEdit,
+    cancelEdit,
+  } = useFrameEdits(documentKey, viewKeys, onSetOrientation);
+  const editInteraction = (label: string) => ({
+    begin: () => beginEdit(label),
+    commit: commitEdit,
+    cancel: cancelEdit,
+  });
+  const orientPhoto = (action: OrientationAction) => {
+    const label =
+      action === 'reset'
+        ? 'Reset orientation'
+        : action === 'left' || action === 'right'
+          ? 'Rotate'
+          : 'Flip';
+    orient(changeOrientation(orientation, action), label);
+  };
   const [colorPicker, setColorPicker] = useState<{
     documentKey: string;
     mode: ColorPickerMode;
@@ -326,7 +351,7 @@ export function NegativeWorkspace({
       }}
       onPaste={() => {
         if (!copiedSettings) return;
-        adjust(copiedSettings, id);
+        adjust(copiedSettings, id, 'Paste settings');
         if (id !== activePhotoId && invert)
           setPendingRollPreviews((previous) => new Set(previous).add(id));
         showSettingsFeedback(`Settings pasted to ${name}.`);
@@ -655,6 +680,77 @@ export function NegativeWorkspace({
   ]);
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
+  const historyDisabled = !photo || loading || exporting || !!editingCrop;
+  const historyCommand = useRef({ historyDisabled, restoreHistory });
+  useLayoutEffect(() => {
+    historyCommand.current = { historyDisabled, restoreHistory };
+  }, [historyDisabled, restoreHistory]);
+  useEffect(() => {
+    const run = (direction: 'undo' | 'redo') => {
+      const command = historyCommand.current;
+      if (!command.historyDisabled) command.restoreHistory(direction);
+    };
+    const allowsTextUndo = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement &&
+          ![
+            'number',
+            'range',
+            'color',
+            'checkbox',
+            'radio',
+            'button',
+            'file',
+          ].includes(target.type)));
+    const keydown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        !(event.metaKey || event.ctrlKey)
+      )
+        return;
+      const key = event.key.toLowerCase();
+      const direction =
+        key === 'z'
+          ? event.shiftKey
+            ? 'redo'
+            : 'undo'
+          : key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey
+            ? 'redo'
+            : null;
+      if (
+        !direction ||
+        allowsTextUndo(event.target) ||
+        (event.target instanceof Element && event.target.closest('dialog'))
+      )
+        return;
+      event.preventDefault();
+      run(direction);
+    };
+    window.addEventListener('keydown', keydown, true);
+    const unsubscribe = platform().onHistoryCommand?.((direction) => {
+      const target = document.activeElement;
+      if (target?.closest('dialog')) return;
+      if (allowsTextUndo(target)) document.execCommand(direction);
+      else run(direction);
+    });
+    return () => {
+      window.removeEventListener('keydown', keydown, true);
+      unsubscribe?.();
+    };
+  }, []);
+  const { canUndo, canRedo, undoLabel, redoLabel } = historyStatus;
+  useEffect(() => {
+    platform().updateHistoryMenu?.({
+      canUndo: canUndo && !historyDisabled,
+      canRedo: canRedo && !historyDisabled,
+      undoLabel,
+      redoLabel,
+    });
+  }, [canUndo, canRedo, undoLabel, redoLabel, historyDisabled]);
   const exportStatus = exporting
     ? 'Exporting…'
     : loading
@@ -663,6 +759,16 @@ export function NegativeWorkspace({
 
   return (
     <EditorWorkspace>
+      {historyHost &&
+        createPortal(
+          <HistoryControls
+            status={historyStatus}
+            disabled={historyDisabled}
+            onUndo={() => restoreHistory('undo')}
+            onRedo={() => restoreHistory('redo')}
+          />,
+          historyHost,
+        )}
       {zoomHost &&
         createPortal(
           <div className="grid max-w-92 grid-cols-[minmax(0,20rem)_auto] items-center gap-2">
@@ -810,7 +916,7 @@ export function NegativeWorkspace({
                     );
                     return;
                   }
-                  adjust({ filmBase });
+                  adjust({ filmBase }, documentKey, 'Sample film base');
                   setFilmBaseError('');
                 })
               ) {
@@ -857,7 +963,7 @@ export function NegativeWorkspace({
               );
               return;
             }
-            adjust(sampled);
+            adjust(sampled, documentKey, 'Sample color');
             setColorPickerError('');
           }}
           className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
@@ -1025,8 +1131,7 @@ export function NegativeWorkspace({
         }
         disabled={!activePhotoId || loading || exporting}
         onApply={(preset) => {
-          adjust(preset.settings);
-          selectPreset(preset.id);
+          adjust(preset.settings, documentKey, 'Apply preset', preset.id);
         }}
       />
       <ToolSidebar aria-label="Photo tools">
@@ -1129,8 +1234,10 @@ export function NegativeWorkspace({
                           title={description}
                           aria-label={description}
                           icon={<Icon aria-hidden="true" />}
-                          disabled={!!editingCrop || !onOrientPhoto || loading}
-                          onClick={() => onOrientPhoto?.(action)}
+                          disabled={
+                            !!editingCrop || !onSetOrientation || loading
+                          }
+                          onClick={() => orientPhoto(action)}
                         >
                           {text}
                         </Button>
@@ -1145,11 +1252,11 @@ export function NegativeWorkspace({
                   icon={<RotateCcw aria-hidden="true" />}
                   disabled={
                     !!editingCrop ||
-                    !onOrientPhoto ||
+                    !onSetOrientation ||
                     loading ||
                     (!orientation.quarterTurns && !orientation.mirrored)
                   }
-                  onClick={() => onOrientPhoto?.('reset')}
+                  onClick={() => orientPhoto('reset')}
                 >
                   Reset
                 </Button>
@@ -1309,7 +1416,11 @@ export function NegativeWorkspace({
                       onClick={() => {
                         filmBaseRequest.current++;
                         setFilmBaseError('');
-                        adjust({ filmBase: undefined });
+                        adjust(
+                          { filmBase: undefined },
+                          documentKey,
+                          'Clear film base',
+                        );
                       }}
                     >
                       Clear sample
@@ -1335,6 +1446,7 @@ export function NegativeWorkspace({
                   <p className="text-xs">Reference Exponent</p>
                   <RangeField
                     label="Reference Exponent"
+                    interaction={editInteraction('Reference exponent')}
                     resetValue={defaultNegativeAdjustments.referenceExponent}
                     valueText={adjustments.referenceExponent.toFixed(2)}
                     value={adjustments.referenceExponent}
@@ -1453,6 +1565,7 @@ export function NegativeWorkspace({
                       <p className="text-xs">{label}</p>
                       <RangeField
                         label={label}
+                        interaction={editInteraction(label)}
                         valueText={formatted}
                         unit={exposure ? 'EV' : undefined}
                         resetValue={defaultNegativeAdjustments[field]}
@@ -1515,6 +1628,10 @@ export function NegativeWorkspace({
                       label={label}
                       value={analogMetadata[key]}
                       disabled={loading || exporting}
+                      onEditStart={() =>
+                        beginEdit(`Edit ${label.toLowerCase()}`)
+                      }
+                      onEditEnd={commitEdit}
                       onChange={(value) =>
                         updateAnalogMetadata({ [key]: value })
                       }
@@ -1532,6 +1649,8 @@ export function NegativeWorkspace({
                         type="datetime-local"
                         value={analogMetadata.capturedAt}
                         disabled={loading || exporting}
+                        onFocus={() => beginEdit('Edit date and time')}
+                        onBlur={commitEdit}
                         onChange={(event) =>
                           updateAnalogMetadata({
                             capturedAt: event.currentTarget.value,
@@ -1546,6 +1665,8 @@ export function NegativeWorkspace({
                         id={id}
                         value={analogMetadata.author}
                         disabled={loading || exporting}
+                        onFocus={() => beginEdit('Edit author')}
+                        onBlur={commitEdit}
                         onChange={(event) =>
                           updateAnalogMetadata({
                             author: event.currentTarget.value,

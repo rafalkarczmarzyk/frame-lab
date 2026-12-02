@@ -622,6 +622,33 @@ app.whenReady().then(async () => {
       {
         label: 'Edit',
         submenu: [
+          {
+            id: 'edit-undo',
+            label: 'Undo',
+            enabled: false,
+            accelerator: 'CmdOrCtrl+Z',
+            click: () => command('undo'),
+          },
+          {
+            id: 'edit-redo',
+            label: 'Redo',
+            enabled: false,
+            accelerator: 'CmdOrCtrl+Shift+Z',
+            click: () => command('redo'),
+          },
+          ...(process.platform === 'darwin'
+            ? []
+            : [
+                {
+                  id: 'edit-redo-alternate',
+                  enabled: false,
+                  label: 'Redo',
+                  visible: false,
+                  accelerator: 'Ctrl+Y',
+                  click: () => command('redo'),
+                },
+              ]),
+          { type: 'separator' },
           { role: 'cut' },
           { role: 'copy' },
           { role: 'paste' },

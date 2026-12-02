@@ -15,6 +15,12 @@ color negatives. Photos are processed locally. The interface is English.
 - Use **Color by tone** to adjust temperature and tint separately for shadows
   and highlights.
 - Rotate or flip individual frames and reset to the source orientation.
+- Undo and redo edits to the selected frame from the toolbar, keyboard
+  shortcuts, or desktop **Edit** menu. Use Cmd+Z and Cmd+Shift+Z on macOS,
+  or Ctrl+Z and Ctrl+Shift+Z (also Ctrl+Y) on Windows and Linux.
+  History is per frame and lasts for the session. A slider gesture, crop
+  confirmation, or preset application each creates one step. Desktop
+  **Settings → Editing** retains 100 steps per frame by default (1–1000).
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Toggle **Histogram** in the toolbar to see RGB distribution over the

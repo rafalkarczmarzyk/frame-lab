@@ -38,6 +38,7 @@ const NegativeWorkspace = lazy(() =>
 export default function App() {
   const [presetToolbarHost, setPresetToolbarHost] =
     useState<HTMLDivElement | null>(null);
+  const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingDisposeRoll, setPendingDisposeRoll] = useState(false);
@@ -58,7 +59,7 @@ export default function App() {
     previewReady,
     requestPhotoDetail,
     detailLoading,
-    orientPhoto,
+    setOrientation,
   } = usePhotoSession();
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
@@ -223,6 +224,7 @@ export default function App() {
       )}
       <AppHeader
         zoomAction={<div ref={setZoomHost} />}
+        historyAction={<div ref={setHistoryHost} />}
         photoAction={
           <PhotoActions
             hasPhoto={session.items.length > 0}
@@ -310,10 +312,11 @@ export default function App() {
             onRequestPhotoDetail={requestPhotoDetail}
             detailLoading={detailLoading}
             zoomHost={zoomHost}
+            historyHost={historyHost}
             presetToolbarHost={presetToolbarHost}
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={activeFrame?.orientation}
-            onOrientPhoto={orientPhoto}
+            onSetOrientation={setOrientation}
             exportPhotos={session.items}
             activePhotoId={session.activeId ?? ''}
             batchBusy={!!batch}

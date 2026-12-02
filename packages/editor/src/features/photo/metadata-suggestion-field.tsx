@@ -59,12 +59,16 @@ export function MetadataSuggestionField({
   value,
   disabled,
   onChange,
+  onEditStart,
+  onEditEnd,
 }: {
   field: MetadataField;
   label: string;
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  onEditStart?: () => void;
+  onEditEnd?: () => void;
 }) {
   const listId = useId();
   const [history, setHistory] = useState(() => readHistory(field));
@@ -135,11 +139,13 @@ export function MetadataSuggestionField({
             disabled={disabled}
             value={value}
             onFocus={() => {
+              onEditStart?.();
               setOpen(true);
               setActive(-1);
             }}
             onClick={() => setOpen(true)}
             onBlur={(event) => {
+              onEditEnd?.();
               if (open) remember(event.currentTarget.value);
               setOpen(false);
               setActive(-1);

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './tooltip';
 import { NumberField } from './number-field';
@@ -12,6 +12,7 @@ export function RangeField({
   valueText,
   value,
   onValueChange,
+  interaction,
   min = 0,
   max = 100,
   step = 1,
@@ -28,6 +29,7 @@ export function RangeField({
   valueText?: string;
   value: number;
   onValueChange: (value: number) => void;
+  interaction?: { begin(): void; commit(): void; cancel(): void };
   min?: number;
   max?: number;
   step?: number;
@@ -39,6 +41,77 @@ export function RangeField({
   icon?: ReactNode;
   tooltip?: string;
 }) {
+  const pointer = useRef<number | null>(null);
+  const typing = useRef(false);
+  const cancelled = useRef(false);
+  const change = (next: number) => {
+    if (!cancelled.current) onValueChange(next);
+  };
+  const handlers: ComponentProps<typeof InlineInputGroup> = interaction
+    ? {
+        onPointerDownCapture(event) {
+          if (
+            disabled ||
+            event.button !== 0 ||
+            !(event.target instanceof Element) ||
+            !event.target.closest('.control-slider, button')
+          )
+            return;
+          if (pointer.current !== null) return;
+          pointer.current = event.pointerId;
+          cancelled.current = false;
+          interaction.begin();
+        },
+        onPointerUp(event) {
+          if (pointer.current !== event.pointerId) return;
+          pointer.current = null;
+          if (!cancelled.current) interaction.commit();
+          cancelled.current = false;
+        },
+        onPointerCancel(event) {
+          if (pointer.current !== event.pointerId) return;
+          pointer.current = null;
+          cancelled.current = false;
+          interaction.cancel();
+        },
+        onLostPointerCapture(event) {
+          if (pointer.current !== event.pointerId) return;
+          pointer.current = null;
+          if (!cancelled.current) interaction.commit();
+          cancelled.current = false;
+        },
+        onFocus(event) {
+          if (
+            event.target instanceof HTMLInputElement &&
+            pointer.current === null
+          ) {
+            typing.current = true;
+            interaction.begin();
+          }
+        },
+        onBlur(event) {
+          if (event.target instanceof HTMLInputElement && typing.current) {
+            typing.current = false;
+            if (pointer.current === null && !cancelled.current)
+              interaction.commit();
+          }
+        },
+        onKeyDownCapture(event) {
+          if (
+            event.key !== 'Escape' ||
+            (!typing.current && pointer.current === null)
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          cancelled.current = true;
+          interaction.cancel();
+          if (typing.current && event.target instanceof HTMLElement)
+            event.target.blur();
+          if (pointer.current === null) cancelled.current = false;
+        },
+      }
+    : {};
   const slider = (
     <Slider
       id={id}
@@ -47,10 +120,10 @@ export function RangeField({
       onReset={
         resetValue === undefined || value === resetValue
           ? undefined
-          : () => onValueChange(resetValue)
+          : () => change(resetValue)
       }
       value={Math.max(min, Math.min(value, sliderMax ?? max))}
-      onValueChange={onValueChange}
+      onValueChange={change}
       min={min}
       max={sliderMax ?? max}
       step={step}
@@ -62,7 +135,7 @@ export function RangeField({
       label={inputLabel}
       hideLabel
       value={value}
-      onValueChange={onValueChange}
+      onValueChange={change}
       min={min}
       max={max}
       step={step}
@@ -78,6 +151,7 @@ export function RangeField({
 
   return (
     <InlineInputGroup
+      {...handlers}
       label={label}
       className={cn(
         'grid gap-2',

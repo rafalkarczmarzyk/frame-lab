@@ -4,10 +4,11 @@ import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Switch } from '@/components/ui/switch';
+import { NumberField } from '@/components/ui/number-field';
 import { InlineNotice } from '@/components/ui/inline-notice';
 
 import type { SettingsValues } from '../../../../core/src/desktop-config';
-const defaults = { window: false };
+const defaults = { history: 100, window: false };
 function Help({ label, children }: { label: string; children: string }) {
   return (
     <IconButton
@@ -33,6 +34,7 @@ export function SettingsDialog({
   onClose(): void;
 }) {
   const [draft, setDraft] = useState(() => ({
+    history: initial.historyLimit,
     window: initial.rememberWindow,
   }));
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export function SettingsDialog({
           setError('');
           try {
             await onSave({
-              historyLimit: initial.historyLimit,
+              historyLimit: draft.history,
               rememberWindow: draft.window,
               checkUpdatesAtStartup: false,
             });
@@ -88,6 +90,35 @@ export function SettingsDialog({
         </header>
         <fieldset disabled={busy} className="space-y-6 border-0 px-8 pb-8">
           {warning && <InlineNotice tone="warning">{warning}</InlineNotice>}
+          <section aria-labelledby={`${title}-editing`} className="space-y-3">
+            <h2
+              id={`${title}-editing`}
+              className="text-xs font-semibold uppercase tracking-wider text-content-secondary"
+            >
+              Editing
+            </h2>
+            <div className="flex items-center gap-2 rounded-xl border border-panel-border bg-accordion-base p-4">
+              <span className="min-w-0 flex-1 text-sm font-semibold">
+                Undo steps per photo
+              </span>
+              <Help label="undo history">
+                Keep 1–1000 steps per photo. Lowering the limit removes older
+                steps when you save.
+              </Help>
+              <NumberField
+                className="w-28 shrink-0"
+                hideLabel
+                label="Undo steps per photo"
+                value={draft.history}
+                min={1}
+                max={1000}
+                onValueChange={(history) => {
+                  if (Number.isInteger(history))
+                    setDraft({ ...draft, history });
+                }}
+              />
+            </div>
+          </section>
           <section aria-labelledby={`${title}-startup`} className="space-y-3">
             <h2
               id={`${title}-startup`}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Undo and redo edits per photo from the toolbar, keyboard shortcuts, or the desktop Edit menu.
+- Set the number of undo steps per photo in desktop Settings.
 - Restore the full toolbar zoom slider width alongside the histogram button.
 
 - Toggle a translucent RGB histogram over the photo to inspect the scan, positive, and per-channel clipping while adjusting it.

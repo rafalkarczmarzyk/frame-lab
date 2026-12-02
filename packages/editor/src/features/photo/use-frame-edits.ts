@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import { fullCrop, type CropRect } from '../../../../core/src/frame-crop';
+import { platform } from '@/lib/platform';
+import {
+  originalOrientation,
+  type PhotoOrientation,
+} from '../../../../core/src/photo-orientation';
+import { EditHistorySession } from './edit-history';
+import type { HistoryStatus } from './history-controls';
 import type { AnalogMetadata } from './analog-export-metadata';
 
 export type CropSettings = {
@@ -34,29 +41,106 @@ type FrameEdits = {
   crop?: CropSettings;
   metadata?: AnalogMetadata;
   presetId?: string;
+  orientation?: PhotoOrientation;
 };
 
-export function useFrameEdits(activeKey: string, liveKeys?: readonly string[]) {
+const emptyStatus: HistoryStatus = {
+  canUndo: false,
+  canRedo: false,
+  truncated: false,
+};
+const emptyFrame: FrameEdits = {
+  adjustments: defaultNegativeAdjustments,
+  crop: defaultCrop,
+  metadata: defaultAnalogMetadata,
+  orientation: originalOrientation,
+};
+
+export function useFrameEdits(
+  activeKey: string,
+  liveKeys: readonly string[] | undefined,
+  setOrientation?: (key: string, orientation: PhotoOrientation) => void,
+) {
+  const [history] = useState(
+    () =>
+      new EditHistorySession<FrameEdits>({
+        limit: platform().configuration?.current().historyLimit,
+      }),
+  );
+  const pending = useRef<string | undefined>(undefined);
   const [frames, setFrames] = useState(() => new Map<string, FrameEdits>());
+  const current = useRef(frames);
+  const [, refreshHistory] = useState(0);
+
+  useEffect(() => {
+    const configuration = platform().configuration;
+    return configuration?.subscribe(() => {
+      history.setLimit(configuration.current().historyLimit);
+      refreshHistory((revision) => revision + 1);
+    });
+  }, [history]);
+
   useEffect(() => {
     if (!liveKeys) return;
     const retained = new Set(liveKeys);
-    const frame = requestAnimationFrame(() => {
-      setFrames((previous) => {
-        const next = new Map(
-          [...previous].filter(([key]) => retained.has(key)),
-        );
-        return next.size === previous.size ? previous : next;
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [liveKeys]);
+    const next = new Map(current.current);
+    for (const id of next.keys()) {
+      if (retained.has(id)) continue;
+      history.remove(id);
+      next.delete(id);
+    }
+    if (pending.current && !retained.has(pending.current))
+      pending.current = undefined;
+    if (next.size !== current.current.size) {
+      current.current = next;
+      setFrames(next);
+    }
+  }, [history, liveKeys]);
 
-  function update(key: string, change: (frame: FrameEdits) => FrameEdits) {
+  useEffect(() => {
+    if (!pending.current || pending.current === activeKey) return;
+    history.commit(pending.current);
+    pending.current = undefined;
+  }, [activeKey, history]);
+
+  function publish(key: string, frame: FrameEdits) {
+    current.current = new Map(current.current).set(key, frame);
+    setFrames(current.current);
+  }
+
+  function ensure(key: string) {
+    if (!history.has(key)) {
+      history.reset(key, current.current.get(key) ?? emptyFrame);
+      publish(key, current.current.get(key) ?? emptyFrame);
+    }
+  }
+
+  function finish(cancel = false) {
+    const key = pending.current;
+    if (!key) return;
+    pending.current = undefined;
+    if (cancel) {
+      history.cancel(key);
+      publish(key, history.document(key));
+    } else {
+      history.commit(key);
+      refreshHistory((revision) => revision + 1);
+    }
+  }
+
+  function update(
+    key: string,
+    label: string,
+    change: (frame: FrameEdits) => FrameEdits,
+  ) {
     if (liveKeys && !liveKeys.includes(key)) return;
-    setFrames((previous) =>
-      new Map(previous).set(key, change(previous.get(key) ?? {})),
-    );
+    const previous = current.current.get(key) ?? emptyFrame;
+    const next = change(previous);
+    if (JSON.stringify(previous) === JSON.stringify(next)) return;
+    ensure(key);
+    if (pending.current === key) history.update(key, next);
+    else history.record(key, next, label);
+    publish(key, next);
   }
 
   const exportEdits = useMemo(() => {
@@ -80,26 +164,90 @@ export function useFrameEdits(activeKey: string, liveKeys?: readonly string[]) {
     crop: active?.crop ?? defaultCrop,
     analogMetadata: active?.metadata ?? defaultAnalogMetadata,
     presetId: active?.presetId,
-    adjust(patch: Partial<NegativeAdjustments>, key = activeKey) {
-      update(key, (frame) => ({
-        ...frame,
-        adjustments: {
-          ...(frame.adjustments ?? defaultNegativeAdjustments),
-          ...patch,
-        },
-      }));
+    historyStatus: history.has(activeKey)
+      ? history.status(activeKey)
+      : emptyStatus,
+    restoreHistory(direction: 'undo' | 'redo') {
+      finish();
+      if (!history.has(activeKey)) return;
+      const status = history.status(activeKey);
+      if (!(direction === 'undo' ? status.canUndo : status.canRedo)) return;
+      const previous =
+        current.current.get(activeKey)?.orientation ?? originalOrientation;
+      const restored = history[direction](activeKey);
+      const orientation = restored.orientation ?? originalOrientation;
+      publish(activeKey, restored);
+      if (
+        previous.mirrored !== orientation.mirrored ||
+        previous.quarterTurns !== orientation.quarterTurns
+      )
+        setOrientation?.(activeKey, orientation);
+    },
+    beginEdit(label: string) {
+      if (liveKeys && !liveKeys.includes(activeKey)) return;
+      finish();
+      ensure(activeKey);
+      history.begin(activeKey, label);
+      pending.current = activeKey;
+    },
+    commitEdit: () => finish(),
+    cancelEdit: () => finish(true),
+    adjust(
+      patch: Partial<NegativeAdjustments>,
+      key = activeKey,
+      label = 'Adjust color',
+      presetId?: string,
+    ) {
+      update(key, label, (frame) => {
+        const previous = frame.adjustments ?? defaultNegativeAdjustments;
+        const adjustments = { ...previous, ...patch };
+        if (
+          JSON.stringify(previous) === JSON.stringify(adjustments) &&
+          (presetId === undefined || frame.presetId === presetId)
+        )
+          return frame;
+        return {
+          ...frame,
+          adjustments,
+          ...(presetId === undefined ? {} : { presetId }),
+        };
+      });
     },
     updateAnalogMetadata(patch: Partial<AnalogMetadata>) {
-      update(activeKey, (frame) => ({
-        ...frame,
-        metadata: { ...(frame.metadata ?? defaultAnalogMetadata), ...patch },
-      }));
+      update(activeKey, 'Edit metadata', (frame) => {
+        const previous = frame.metadata ?? defaultAnalogMetadata;
+        const metadata = { ...previous, ...patch };
+        return JSON.stringify(previous) === JSON.stringify(metadata)
+          ? frame
+          : { ...frame, metadata };
+      });
     },
     setCrop(crop: CropSettings) {
-      update(activeKey, (frame) => ({ ...frame, crop }));
+      update(activeKey, 'Crop', (frame) =>
+        JSON.stringify(frame.crop ?? defaultCrop) === JSON.stringify(crop)
+          ? frame
+          : { ...frame, crop },
+      );
+    },
+    orient(orientation: PhotoOrientation, label: string) {
+      const previous =
+        current.current.get(activeKey)?.orientation ?? originalOrientation;
+      if (
+        previous.mirrored === orientation.mirrored &&
+        previous.quarterTurns === orientation.quarterTurns
+      )
+        return;
+      finish();
+      update(activeKey, label, (frame) => ({ ...frame, orientation }));
+      setOrientation?.(activeKey, orientation);
     },
     selectPreset(presetId: string) {
-      update(activeKey, (frame) => ({ ...frame, presetId }));
+      if (liveKeys && !liveKeys.includes(activeKey)) return;
+      ensure(activeKey);
+      const frame = { ...current.current.get(activeKey), presetId };
+      finish();
+      history.observe(activeKey, frame);
+      publish(activeKey, frame);
     },
   };
 }
