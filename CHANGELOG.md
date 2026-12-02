@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore the full toolbar zoom slider width alongside the histogram button.
+
 - Toggle a translucent RGB histogram over the photo to inspect the scan, positive, and per-channel clipping while adjusting it.
 - Put Navigator above Photo info in the photo sidebar.
 

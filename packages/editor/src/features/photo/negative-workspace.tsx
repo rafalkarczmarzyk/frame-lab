@@ -665,7 +665,7 @@ export function NegativeWorkspace({
     <EditorWorkspace>
       {zoomHost &&
         createPortal(
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="grid max-w-92 grid-cols-[minmax(0,20rem)_auto] items-center gap-2">
             <PhotoZoomSlider
               compact
               label="Toolbar zoom"
