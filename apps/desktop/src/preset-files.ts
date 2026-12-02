@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { parseColorPreset } from '../../../packages/core/src/color-presets';
 import { readPreset } from '../../../scripts/preset-node';
 import { presetFilename } from '../../../packages/core/src/preset-filename';
 import { presetByteLimit } from '../../../packages/core/src/presets';
@@ -25,7 +26,12 @@ export class PresetFiles {
   private names = new Map<string, string>();
   private loaded = false;
   private queue: Promise<unknown> = Promise.resolve();
-  constructor(privateDirectory: string) {
+  private readonly parse: (source: string) => { id: string; name: string };
+  constructor(
+    privateDirectory: string,
+    parse: (source: string) => { id: string; name: string } = readPreset,
+  ) {
+    this.parse = parse;
     this.directory = join(privateDirectory, 'presets');
   }
   readonly directory: string;
@@ -40,12 +46,17 @@ export class PresetFiles {
       if (!info.isFile()) throw Error('Preset must be a regular file: ' + name);
       if (info.size > presetByteLimit)
         throw Error('Preset exceeds 5 MB: ' + name);
-      const preset = readPreset(await readFile(file, 'utf8'));
-      validId(preset.id);
-      if (next.has(preset.id))
-        throw Error('Duplicate preset identifier: ' + name);
-      names.set(preset.id, name);
-      next.set(preset.id, JSON.stringify(preset));
+      try {
+        const preset = this.parse(await readFile(file, 'utf8'));
+        validId(preset.id);
+        if (next.has(preset.id)) throw Error('Duplicate preset identifier.');
+        names.set(preset.id, name);
+        next.set(preset.id, JSON.stringify(preset));
+      } catch (cause) {
+        throw Error(`Could not read preset "${name}": ${String(cause)}`, {
+          cause,
+        });
+      }
     }
     this.saved = next;
     this.names = names;
@@ -59,7 +70,7 @@ export class PresetFiles {
       if (!Array.isArray(values)) throw Error('Invalid preset library.');
       const next = new Map<string, string>();
       for (const value of values) {
-        const preset = readPreset(JSON.stringify(value));
+        const preset = this.parse(JSON.stringify(value));
         validId(preset.id);
         if (next.has(preset.id)) throw Error('Duplicate preset identifier.');
         next.set(preset.id, JSON.stringify(preset));
@@ -84,7 +95,7 @@ export class PresetFiles {
         if (
           !info.isFile() ||
           info.size > presetByteLimit ||
-          JSON.stringify(readPreset(await readFile(file, 'utf8'))) !==
+          JSON.stringify(this.parse(await readFile(file, 'utf8'))) !==
             this.saved.get(id)
         )
           throw Error('Preset changed on disk. Restart before saving.');
@@ -184,3 +195,9 @@ export class PresetFiles {
 }
 
 export { ConfigFile } from './config-file.mts';
+
+export class ColorPresetFiles extends PresetFiles {
+  constructor(privateDirectory: string) {
+    super(privateDirectory, parseColorPreset);
+  }
+}

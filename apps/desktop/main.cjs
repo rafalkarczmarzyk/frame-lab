@@ -28,11 +28,11 @@ const profile = app.commandLine.getSwitchValue('user-data-dir');
 const userData = profile || path.join(app.getPath('appData'), 'FrameLab');
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
-const { PresetFiles, ConfigFile } = require('./preset-files.cjs');
+const { ColorPresetFiles, ConfigFile } = require('./preset-files.cjs');
 const dataDirectory = profile
   ? path.join(userData, 'FrameLab')
   : path.join(app.getPath('home'), 'FrameLab');
-const presetFiles = new PresetFiles(dataDirectory);
+const presetFiles = new ColorPresetFiles(dataDirectory);
 const configuration = new ConfigFile(dataDirectory);
 let configurationInitialized = false;
 const rendererRoot = path.join(__dirname, 'renderer');

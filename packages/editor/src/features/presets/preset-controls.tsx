@@ -38,25 +38,18 @@ import {
 import { prepareImageAssets } from '../caption/image-assets';
 import { svgIcon } from '../caption/svg-icons';
 
-export function PresetControls({
-  layout,
-  icons,
-  onApply,
-  disabled: disabledProp = false,
-  persist = true,
-  panelHost,
-  toolbarHost,
-  initialPresetId = 'builtin-default',
-  selectedPresetId,
-  onSelectedPresetChange,
-  onBrowse,
-  onClose,
-}: {
-  layout: CaptionLayout;
-  icons: SvgAsset[];
-  onApply: (preset: LayoutPreset) => void;
+type PresetIdentity = { id: string; name: string };
+type PresetCollection<P> = {
+  presets: P[];
+  ready: Promise<void>;
+  warning: string;
+  issues: string[];
+  original: string | null;
+  commit: (update: (current: P[]) => P[]) => Promise<P[]>;
+};
+type PresetControlProps<P> = {
+  onApply: (preset: P) => void;
   disabled?: boolean;
-  persist?: boolean;
   panelHost: HTMLElement | null;
   toolbarHost: HTMLElement | null;
   initialPresetId?: string;
@@ -64,33 +57,95 @@ export function PresetControls({
   onSelectedPresetChange?: (id: string) => void;
   onBrowse: () => void;
   onClose: () => void;
+};
+
+export function PresetControls({
+  layout,
+  icons,
+  persist = true,
+  ...props
+}: PresetControlProps<LayoutPreset> & {
+  layout: CaptionLayout;
+  icons: SvgAsset[];
+  persist?: boolean;
+}) {
+  return (
+    <PresetLibraryControls
+      {...props}
+      builtinPresets={builtinPresets}
+      createCollection={() =>
+        new AsyncPresetStore(
+          persist
+            ? (platform().presets ?? {
+                read: async () =>
+                  platform().storage.getItem(presetStorageKey) ?? '[]',
+                write: async (source) =>
+                  platform().storage.setItem(presetStorageKey, source),
+              })
+            : { read: async () => '[]', write: async () => {} },
+          svgIcon,
+        )
+      }
+      capture={(id, name, template) =>
+        createPreset(id, name, layout, icons, template)
+      }
+      duplicate={(id, name, source) =>
+        createPreset(id, name, source.layout, source.icons, source)
+      }
+      parse={(source) => parsePreset(source, svgIcon)}
+      prepareImport={async (preset) => {
+        await Promise.all(
+          preset.layout.containers.map((container) =>
+            prepareImageAssets(container.images),
+          ),
+        );
+      }}
+      isModified={(preset) => isPresetModified(preset, layout, icons)}
+      subject="layout"
+    />
+  );
+}
+
+export function PresetLibraryControls<P extends PresetIdentity>({
+  onApply,
+  disabled: disabledProp = false,
+  panelHost,
+  toolbarHost,
+  initialPresetId = 'builtin-default',
+  selectedPresetId,
+  onSelectedPresetChange,
+  onBrowse,
+  onClose,
+  builtinPresets,
+  createCollection,
+  capture,
+  duplicate,
+  parse,
+  prepareImport,
+  isModified,
+  subject,
+}: PresetControlProps<P> & {
+  builtinPresets: readonly P[];
+  createCollection: () => PresetCollection<P>;
+  capture: (id: string, name: string, template?: P) => P;
+  duplicate: (id: string, name: string, source: P) => P;
+  parse: (source: string) => P;
+  prepareImport?: (preset: P) => Promise<void>;
+  isModified: (preset: P | undefined) => boolean;
+  subject: 'layout' | 'color settings';
 }) {
   const actionHost = toolbarHost ?? document.getElementById('preset-actions');
   const importInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
-  const [pendingPreset, setPendingPreset] = useState<LayoutPreset | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<LayoutPreset | null>(null);
+  const [pendingPreset, setPendingPreset] = useState<P | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<P | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const revealPresets = () => {
     setQuery('');
     setCategory('all');
   };
-  const [collection] = useState(
-    () =>
-      new AsyncPresetStore(
-        persist
-          ? (platform().presets ?? {
-              read: async () =>
-                platform().storage.getItem(presetStorageKey) ?? '[]',
-              write: async (source) => {
-                platform().storage.setItem(presetStorageKey, source);
-              },
-            })
-          : { read: async () => '[]', write: async () => {} },
-        svgIcon,
-      ),
-  );
+  const [collection] = useState(createCollection);
   const [presets, setPresets] = useState(collection.presets);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -120,7 +175,7 @@ export function PresetControls({
   const [name, setName] = useState('');
   const [naming, setNaming] = useState(false);
   const [renameId, setRenameId] = useState<string | null>(null);
-  const [draftPreset, setDraftPreset] = useState<LayoutPreset | null>(null);
+  const [draftPreset, setDraftPreset] = useState<P | null>(null);
   const allPresets = [...builtinPresets, ...presets];
   const search = query.trim().toLocaleLowerCase();
   const visibleGroups = [
@@ -137,7 +192,7 @@ export function PresetControls({
     .filter((group) => group.presets.length > 0);
   const current = allPresets.find((preset) => preset.id === selected);
   const builtin = builtinPresets.some((preset) => preset.id === selected);
-  const dirty = isPresetModified(current, layout, icons);
+  const dirty = isModified(current);
   const startCopy = () => {
     setDraftPreset(null);
     setRenameId(null);
@@ -145,7 +200,7 @@ export function PresetControls({
     setNaming(true);
     onBrowse();
   };
-  const startDuplicate = (preset: LayoutPreset) => {
+  const startDuplicate = (preset: P) => {
     setDraftPreset(structuredClone(preset));
     setRenameId(null);
     setName(copyPresetName(preset.name));
@@ -153,7 +208,7 @@ export function PresetControls({
     setError('');
     onBrowse();
   };
-  const store = async (update: (current: LayoutPreset[]) => LayoutPreset[]) => {
+  const store = async (update: (current: P[]) => P[]) => {
     try {
       setSaving(true);
       setPresets(await collection.commit(update));
@@ -174,14 +229,12 @@ export function PresetControls({
       setError('Enter a preset name.');
       return;
     }
-    const preset = createPreset(
-      replace && current && !builtin ? current.id : createId(),
-      title,
-      draftPreset && !replace ? draftPreset.layout : layout,
-      draftPreset && !replace ? draftPreset.icons : icons,
-      draftPreset && !replace ? draftPreset : current,
-    );
-    const next = (latest: LayoutPreset[]) =>
+    const id = replace && current && !builtin ? current.id : createId();
+    const preset =
+      draftPreset && !replace
+        ? duplicate(id, title, draftPreset)
+        : capture(id, title, current);
+    const next = (latest: P[]) =>
       replace && current && !builtin
         ? latest.map((item) => (item.id === current.id ? preset : item))
         : [...latest, preset];
@@ -192,7 +245,7 @@ export function PresetControls({
       if (!replace) revealPresets();
     }
   };
-  const apply = (preset: LayoutPreset) => {
+  const apply = (preset: P) => {
     if (!onSelectedPresetChange) setSelected(preset.id);
     setName(preset.name);
     setDraftPreset(null);
@@ -200,7 +253,7 @@ export function PresetControls({
     setError('');
     onApply(structuredClone(preset));
   };
-  const requestApply = (preset: LayoutPreset) => {
+  const requestApply = (preset: P) => {
     if (dirty) setPendingPreset(preset);
     else apply(preset);
   };
@@ -268,6 +321,7 @@ export function PresetControls({
       {actionHost &&
         createPortal(
           <PresetToolbar
+            subject={subject}
             live
             selected={selected}
             options={allPresets.map((preset, index) => ({
@@ -357,7 +411,11 @@ export function PresetControls({
         createPortal(
           <FloatingPanel
             title="Manage presets"
-            description="Apply a layout or manage your saved presets."
+            description={
+              subject === 'layout'
+                ? 'Apply a layout or manage your saved presets.'
+                : 'Apply color settings or manage your saved presets.'
+            }
             onClose={onClose}
             surface="solid"
             className="h-full w-full rounded-none shadow-none"
@@ -430,15 +488,15 @@ export function PresetControls({
                     className="min-w-0 gap-1.5 px-2 text-xs whitespace-nowrap"
                     disabled={disabled}
                     onClick={() => {
-                      const preset = createPreset(
-                        current?.id ?? createId(),
+                      const preset = capture(
+                        current && (!builtin || subject === 'layout')
+                          ? current.id
+                          : createId(),
                         current?.name ?? 'Untitled',
-                        layout,
-                        icons,
                         current,
                       );
                       try {
-                        parsePreset(JSON.stringify(preset), svgIcon);
+                        parse(JSON.stringify(preset));
                       } catch (cause) {
                         setError(
                           cause instanceof Error
@@ -573,7 +631,7 @@ export function PresetControls({
           description={
             <>
               Delete “{pendingDelete.name}” from your saved presets? This cannot
-              be undone. The current photo layout will be kept.
+              be undone. The current photo {subject} will be kept.
             </>
           }
           confirmLabel="Delete preset"
@@ -585,7 +643,8 @@ export function PresetControls({
             if (
               await store((latest) => latest.filter((p) => p.id !== preset.id))
             ) {
-              if (selected === preset.id) setSelected(builtinPresets[0]!.id);
+              if (selected === preset.id)
+                setSelected(builtinPresets[0]?.id ?? '');
               if (renameId === preset.id) {
                 setNaming(false);
                 setRenameId(null);
@@ -619,14 +678,10 @@ export function PresetControls({
             if (file.size > 5_000_000)
               throw Error('Preset must be smaller than 5 MB.');
             const preset = {
-              ...parsePreset(await file.text(), svgIcon),
+              ...parse(await file.text()),
               id: createId(),
             };
-            await Promise.all(
-              preset.layout.containers.map((container) =>
-                prepareImageAssets(container.images),
-              ),
-            );
+            if (prepareImport) await prepareImport(preset);
             if (await store((latest) => [...latest, preset])) {
               revealPresets();
               requestApply(preset);

@@ -1,4 +1,22 @@
-# Preset format
+# Preset formats
+
+## FrameLab color presets
+
+FrameLab color presets store an `id`, a `name`, and the numeric adjustments
+in `settings`. The [color preset schema](../packages/core/src/color-presets.ts)
+validates the same JSON for imports, browser storage, and desktop files. During
+alpha the format has no version field and can change incompatibly. Incompatible
+files produce an error and are preserved.
+
+Desktop creates `~/FrameLab/presets` when it first loads the library and stores
+one JSON file per preset. With a custom profile, it uses
+`<user-data-dir>/FrameLab/presets`. Web stores its library in the current browser
+profile.
+
+## Inherited FrameNote layout presets
+
+The schema below describes FrameNote layout presets retained by the inherited
+layout editor code. The FrameLab color editor uses the schema above.
 
 New presets and exports use **`version: 1`**. One current
 [Zod schema](../packages/core/src/preset-schema.ts) validates every preset;

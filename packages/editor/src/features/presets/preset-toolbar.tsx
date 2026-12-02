@@ -7,6 +7,7 @@ import type { ActionMenuItem } from '@/components/ui/action-menu';
 
 /** Same header controls before and after a photo is opened. */
 export function PresetToolbar({
+  subject = 'layout',
   selected,
   options,
   onSelect,
@@ -18,6 +19,7 @@ export function PresetToolbar({
   warning,
   live = false,
 }: {
+  subject?: 'layout' | 'color settings';
   selected: string;
   options: readonly SelectOption[];
   onSelect: (id: string) => void;
@@ -42,7 +44,7 @@ export function PresetToolbar({
   return (
     <div
       className="flex min-w-0 items-center gap-2"
-      aria-label="Layout presets"
+      aria-label={subject === 'layout' ? 'Layout presets' : 'Color presets'}
       data-preset-live={live || undefined}
     >
       <div className="w-28 min-w-0 sm:w-44 lg:w-56 [&_button>span:first-child]:truncate">
@@ -77,7 +79,7 @@ export function PresetToolbar({
             ? 'The selected preset is up to date'
             : selected && !selected.startsWith('builtin-')
               ? 'Update the selected preset'
-              : 'Save the current layout as a new preset'
+              : `Save the current ${subject} as a new preset`
         }
         menuLabel="Preset actions"
         disabled={disabled}

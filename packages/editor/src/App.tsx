@@ -23,6 +23,8 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { FilmRoll } from '@/components/ui/film-roll';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
 import { platform } from '@/lib/platform';
+import { PresetToolbar } from '@/features/presets/preset-toolbar';
+import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { usePhotoSession } from '@/features/photo/use-photo-session';
 
@@ -34,6 +36,8 @@ const NegativeWorkspace = lazy(() =>
 );
 
 export default function App() {
+  const [presetToolbarHost, setPresetToolbarHost] =
+    useState<HTMLDivElement | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingDisposeRoll, setPendingDisposeRoll] = useState(false);
@@ -229,6 +233,30 @@ export default function App() {
             onDisposeRoll={() => setPendingDisposeRoll(true)}
           />
         }
+        presetAction={
+          <div
+            id="preset-actions"
+            ref={setPresetToolbarHost}
+            className="min-w-0 shrink [&:has(>[data-preset-live])>.preset-placeholder]:hidden"
+          >
+            <div className="preset-placeholder" aria-hidden="true" inert>
+              <PresetToolbar
+                subject="color settings"
+                selected={defaultColorPreset.id}
+                options={[
+                  {
+                    value: defaultColorPreset.id,
+                    label: defaultColorPreset.name,
+                  },
+                ]}
+                onSelect={() => {}}
+                onSave={() => {}}
+                items={[]}
+                disabled
+              />
+            </div>
+          </div>
+        }
       >
         <div
           id="export-actions"
@@ -282,6 +310,7 @@ export default function App() {
             onRequestPhotoDetail={requestPhotoDetail}
             detailLoading={detailLoading}
             zoomHost={zoomHost}
+            presetToolbarHost={presetToolbarHost}
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={activeFrame?.orientation}
             onOrientPhoto={orientPhoto}
@@ -292,7 +321,7 @@ export default function App() {
             onExportError={setError}
             filmRoll={
               session.items.length > 1
-                ? (thumbnails) => (
+                ? (thumbnails, renderPhotoActions) => (
                     <FilmRoll
                       className="shrink-0"
                       photos={session.items.map((item) => ({
@@ -301,6 +330,8 @@ export default function App() {
                         name: item.photo.name,
                         orientation: item.orientation,
                       }))}
+                      renderPhotoActions={renderPhotoActions}
+                      disabled={loading || !!batch}
                       activePhotoId={session.activeId ?? undefined}
                       onSelectPhoto={(id) => !batch && void selectPhoto(id)}
                     />

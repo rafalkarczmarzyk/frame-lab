@@ -13,11 +13,13 @@ import { Button } from '@/components/ui/button';
 export function AppHeader({
   children,
   photoAction,
+  presetAction,
   historyAction,
   zoomAction,
 }: {
   children?: ReactNode;
   photoAction?: ReactNode;
+  presetAction?: ReactNode;
   historyAction?: ReactNode;
   zoomAction?: ReactNode;
 }) {
@@ -106,6 +108,7 @@ export function AppHeader({
           </div>
         )}
         <div className="min-w-0 flex-1" />
+        {presetAction}
         {children && (
           <div className="flex shrink-0 items-center">{children}</div>
         )}

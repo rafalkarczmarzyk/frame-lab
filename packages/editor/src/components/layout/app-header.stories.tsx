@@ -4,7 +4,7 @@ import { HistoryControls } from '@/features/photo/history-controls';
 import { Download } from 'lucide-react';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { expect, userEvent, within } from 'storybook/test';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { AppHeader } from './app-header';
 import { PlatformProvider } from '../platform-provider';
@@ -31,17 +31,20 @@ function HeaderPreview({
   const [layout, setLayout] = useState(() =>
     structuredClone(builtinPresets[0]!.layout),
   );
-  const attach = useCallback((node: HTMLDivElement | null) => {
-    setToolbarHost(node?.querySelector('#preset-actions') ?? null);
-  }, []);
   return (
     <PlatformProvider platform={platform}>
       <div
         style={{ maxWidth: width }}
         className="min-h-96 bg-workspace-base text-content-primary"
-        ref={attach}
       >
         <AppHeader
+          presetAction={
+            <div
+              id="preset-actions"
+              ref={setToolbarHost}
+              className="min-w-0 shrink"
+            />
+          }
           zoomAction={
             <PhotoZoomSlider
               compact

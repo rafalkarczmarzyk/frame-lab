@@ -42,7 +42,7 @@ export function PhotoSettingsActions({
   return (
     <>
       <Tooltip
-        content="Copy all layout settings from this photo."
+        content="Copy color and tone settings from this photo."
         disabledTrigger={disabled}
       >
         <button
@@ -58,7 +58,7 @@ export function PhotoSettingsActions({
       <Tooltip
         content={
           copied
-            ? 'Replace this photo’s layout with the copied settings.'
+            ? 'Apply the copied color and tone settings to this photo.'
             : 'Copy settings from a photo first, then paste them here.'
         }
         disabledTrigger={disabled || !copied}

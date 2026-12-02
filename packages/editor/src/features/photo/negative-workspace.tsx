@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Check,
   Contrast,
   CornerUpLeft,
   CornerUpRight,
@@ -44,6 +45,7 @@ import type Konva from 'konva';
 import {
   EditorWorkspace,
   ToolSidebar,
+  ToolSidebarFooter,
 } from '@/components/layout/editor-workspace';
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Select } from '@/components/ui/select';
@@ -55,6 +57,8 @@ import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SplitButton } from '@/components/ui/split-button';
 import {
   defaultNegativeAdjustments,
+  snapshotColorSettings,
+  type ColorSettings,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import {
@@ -72,6 +76,14 @@ import type { LoadedPhoto } from './load-photo';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
+import { PhotoSettingsActions } from './photo-settings-actions';
+import {
+  defaultColorPreset,
+  parseColorPreset,
+} from '../../../../core/src/color-presets';
+import { PresetLibraryControls } from '../presets/preset-controls';
+import { ColorPresetStore } from '../presets/color-preset-store';
+import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
 import { fitScale } from './navigator-geometry';
@@ -179,6 +191,7 @@ export function NegativeWorkspace({
   viewKeys,
   filmRoll,
   zoomHost,
+  presetToolbarHost,
   loading = false,
   loadingLabel,
   onCancelLoading,
@@ -198,8 +211,12 @@ export function NegativeWorkspace({
   thumbnail?: string;
   documentKey: string;
   viewKeys?: readonly string[];
-  filmRoll?: (thumbnails: ReadonlyMap<string, string>) => ReactNode;
+  filmRoll?: (
+    thumbnails: ReadonlyMap<string, string>,
+    renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
+  ) => ReactNode;
   zoomHost?: HTMLElement | null;
+  presetToolbarHost?: HTMLElement | null;
   loading?: boolean;
   loadingLabel?: string;
   onCancelLoading?: () => void;
@@ -281,18 +298,78 @@ export function NegativeWorkspace({
   };
   const adjustments: NegativeAdjustments =
     frameAdjustments.get(documentKey) ?? defaultNegativeAdjustments;
-  const adjust = (values: Partial<NegativeAdjustments>) => {
+  const [presetPanelOpen, setPresetPanelOpen] = useState(false);
+  const [presetPanelHost, setPresetPanelHost] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [presetByFrame, setPresetByFrame] = useState(
+    () => new Map<string, string>(),
+  );
+  const selectPreset = (id: string) => {
+    setPresetByFrame((previous) =>
+      new Map(
+        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
+      ).set(documentKey, id),
+    );
+  };
+  const [pendingRollPreviews, setPendingRollPreviews] = useState(
+    () => new Set<string>(),
+  );
+  const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
+    null,
+  );
+  const [settingsFeedback, setSettingsFeedback] = useState('');
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
+
+  const showSettingsFeedback = (message: string) => {
+    clearTimeout(feedbackTimer.current);
+    setSettingsFeedback(message);
+    feedbackTimer.current = setTimeout(() => setSettingsFeedback(''), 1800);
+  };
+  const adjust = (
+    values: Partial<NegativeAdjustments>,
+    targetId = documentKey,
+  ) => {
     setFrameAdjustments((previous) => {
       const next = new Map(
         [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
       );
-      next.set(documentKey, {
-        ...(previous.get(documentKey) ?? defaultNegativeAdjustments),
+      next.set(targetId, {
+        ...(previous.get(targetId) ?? defaultNegativeAdjustments),
         ...values,
       });
       return next;
     });
   };
+  const settingsActions = (
+    placement: 'sidebar' | 'film',
+    id: string,
+    name: string,
+  ) => (
+    <PhotoSettingsActions
+      placement={placement}
+      copied={copiedSettings !== null}
+      disabled={loading || exporting}
+      onCopy={() => {
+        setCopiedSettings(
+          snapshotColorSettings(
+            frameAdjustments.get(id) ?? defaultNegativeAdjustments,
+          ),
+        );
+        showSettingsFeedback(`Settings copied from ${name}.`);
+      }}
+      onPaste={() => {
+        if (!copiedSettings) return;
+        adjust(copiedSettings, id);
+        if (id !== activePhotoId && invert)
+          setPendingRollPreviews((previous) => new Set(previous).add(id));
+        showSettingsFeedback(`Settings pasted to ${name}.`);
+      }}
+    />
+  );
   const { result: conversion, requestFilmBase } = useColorNegative(
     invert ? photo?.sourceFile : undefined,
     adjustments,
@@ -325,8 +402,7 @@ export function NegativeWorkspace({
     previewPositive &&
     previewPositive.adjustments.filmBase === adjustments.filmBase;
   const fullHasCurrentBase =
-    fullPositive &&
-    fullPositive.adjustments.filmBase === adjustments.filmBase;
+    fullPositive && fullPositive.adjustments.filmBase === adjustments.filmBase;
   const positive =
     previewHasCurrentBase && !fullHasCurrentBase
       ? previewPositive
@@ -562,6 +638,58 @@ export function NegativeWorkspace({
     });
     return () => cancelAnimationFrame(frame);
   }, [hasFilmRoll, activePhotoId, overviewSource, crop]);
+  const nextRollPreview = pendingRollPreviews.values().next().value;
+  const rollPreviewFile =
+    invert && nextRollPreview !== activePhotoId
+      ? exportPhotos.find(({ id }) => id === nextRollPreview)?.file
+      : undefined;
+  const rollPreviewAdjustments =
+    (nextRollPreview && frameAdjustments.get(nextRollPreview)) ||
+    defaultNegativeAdjustments;
+  const { result: rollPreview } = useColorNegative(
+    rollPreviewFile,
+    rollPreviewAdjustments,
+  );
+  const rollPreviewCrop =
+    (nextRollPreview && crops.get(nextRollPreview)) || defaultCrop;
+  useEffect(() => {
+    if (!nextRollPreview || (rollPreviewFile && !rollPreview)) return;
+    if (
+      rollPreview &&
+      'image' in rollPreview &&
+      rollPreview.adjustments !== rollPreviewAdjustments
+    )
+      return;
+
+    const frame = requestAnimationFrame(() => {
+      if (rollPreviewFile && rollPreview && 'image' in rollPreview) {
+        const src = renderPhotoOverview(
+          rollPreview.image,
+          rollPreview.image,
+          rollPreviewCrop,
+          originalOrientation,
+          'image/webp',
+        );
+        if (src)
+          setRollThumbnails((previous) =>
+            new Map(previous).set(nextRollPreview, src),
+          );
+      }
+      setPendingRollPreviews((previous) => {
+        const next = new Set(previous);
+        next.delete(nextRollPreview);
+        return next;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    nextRollPreview,
+    rollPreviewFile,
+    rollPreview,
+    rollPreviewAdjustments,
+    rollPreviewCrop,
+  ]);
+
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
   const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
@@ -756,14 +884,18 @@ export function NegativeWorkspace({
                   'Click inside the scan on the unexposed film edge.',
                 );
               } else {
-                setColorPickerError('Click inside the photo to sample a color.');
+                setColorPickerError(
+                  'Click inside the photo to sample a color.',
+                );
               }
               return;
             }
             if (pickingFilmBase) {
               const point = unorientPoint({ x: u, y: v }, orientation);
               const requestId = filmBaseRequest.current + 1;
-              const sample = fullPositive ? requestFullFilmBase : requestFilmBase;
+              const sample = fullPositive
+                ? requestFullFilmBase
+                : requestFilmBase;
               if (
                 sample(point, (filmBase) => {
                   if (filmBaseRequest.current !== requestId) return;
@@ -825,6 +957,18 @@ export function NegativeWorkspace({
           }}
           className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
         >
+          {settingsFeedback && (
+            <div
+              className="photo-settings-feedback"
+              role="status"
+              aria-live="polite"
+            >
+              <div className="settings-feedback-toast flex items-center gap-3 text-2xl font-medium">
+                <Check className="size-6 shrink-0" aria-hidden="true" />
+                <span>{settingsFeedback}</span>
+              </div>
+            </div>
+          )}
           {photo ? (
             <>
               {(detailLoading === photo || rawDetailPending) && (
@@ -925,10 +1069,56 @@ export function NegativeWorkspace({
             />
           )}
         </div>
-        {filmRoll?.(rollThumbnails)}
+        {filmRoll?.(rollThumbnails, (item) =>
+          settingsActions('film', item.id, item.name),
+        )}
       </div>
+      {presetPanelOpen && (
+        <div
+          ref={setPresetPanelHost}
+          className="max-h-[40vh] w-full shrink-0 md:max-h-none md:w-80"
+        />
+      )}
+      <PresetLibraryControls
+        subject="color settings"
+        builtinPresets={[defaultColorPreset]}
+        createCollection={() => new ColorPresetStore()}
+        toolbarHost={presetToolbarHost ?? null}
+        panelHost={presetPanelHost}
+        onBrowse={() => setPresetPanelOpen(true)}
+        onClose={() => setPresetPanelOpen(false)}
+        selectedPresetId={
+          presetByFrame.get(documentKey) ?? defaultColorPreset.id
+        }
+        onSelectedPresetChange={selectPreset}
+        capture={(id, name) => ({
+          id,
+          name,
+          settings: snapshotColorSettings(adjustments),
+        })}
+        duplicate={(id, name, source) => ({ ...source, id, name })}
+        parse={parseColorPreset}
+        isModified={(preset) =>
+          !!preset &&
+          Object.keys(preset.settings).some((key) => {
+            const field = key as keyof ColorSettings;
+            return preset.settings[field] !== adjustments[field];
+          })
+        }
+        disabled={!activePhotoId || loading || exporting}
+        onApply={(preset) => {
+          adjust(preset.settings);
+          selectPreset(preset.id);
+        }}
+      />
       <ToolSidebar aria-label="Photo tools">
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={
+            photo && activePhotoId
+              ? 'min-h-0 flex-1 overflow-y-auto pb-20'
+              : 'min-h-0 flex-1 overflow-y-auto'
+          }
+        >
           <SidebarSection
             id="photo"
             title="Photo info"
@@ -1006,8 +1196,13 @@ export function NegativeWorkspace({
               <div className="space-y-2">
                 {orientationGroups.map(({ label, actions }) => (
                   <div key={label} className="space-y-1">
-                    <div className="text-xs text-content-secondary">{label}</div>
-                    <InlineInputGroup label={label} className="control-segments">
+                    <div className="text-xs text-content-secondary">
+                      {label}
+                    </div>
+                    <InlineInputGroup
+                      label={label}
+                      className="control-segments"
+                    >
                       {actions.map(([action, text, description, Icon]) => (
                         <Button
                           key={action}
@@ -1255,7 +1450,7 @@ export function NegativeWorkspace({
                   aria-label="Reset inversion adjustments"
                   disabled={
                     adjustments.referenceExponent ===
-                      defaultNegativeAdjustments.referenceExponent
+                    defaultNegativeAdjustments.referenceExponent
                   }
                   onClick={() =>
                     adjust({
@@ -1269,7 +1464,8 @@ export function NegativeWorkspace({
               )}
             </div>
           </SidebarSection>
-          {photo && invert &&
+          {photo &&
+            invert &&
             adjustmentSections.map(({ title, icon: Icon, controls }) => (
               <SidebarSection
                 key={title}
@@ -1281,10 +1477,12 @@ export function NegativeWorkspace({
                 {title === 'Color' && (
                   <div className="mb-3 space-y-2">
                     <div className="flex flex-wrap gap-2">
-                      {([
-                        ['neutral', 'Pick neutral'],
-                        ['skin-tone', 'Pick skin tone'],
-                      ] as const).map(([mode, label]) => (
+                      {(
+                        [
+                          ['neutral', 'Pick neutral'],
+                          ['skin-tone', 'Pick skin tone'],
+                        ] as const
+                      ).map(([mode, label]) => (
                         <div key={mode} className="flex items-center gap-2">
                           <IconButton
                             label={label}
@@ -1356,7 +1554,8 @@ export function NegativeWorkspace({
                     aria-label={`Reset ${title.toLowerCase()} adjustments`}
                     disabled={controls.every(
                       ([field]) =>
-                        adjustments[field] === defaultNegativeAdjustments[field],
+                        adjustments[field] ===
+                        defaultNegativeAdjustments[field],
                     )}
                     onClick={() =>
                       adjust(
@@ -1566,6 +1765,15 @@ export function NegativeWorkspace({
             </div>
           )}
         </div>
+        {photo && activePhotoId && (
+          <ToolSidebarFooter aria-label="Photo settings actions">
+            {settingsActions(
+              'sidebar',
+              activePhotoId,
+              photo.document.photo.name,
+            )}
+          </ToolSidebarFooter>
+        )}
       </ToolSidebar>
     </EditorWorkspace>
   );

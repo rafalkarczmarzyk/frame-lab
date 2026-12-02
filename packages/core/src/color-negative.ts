@@ -14,8 +14,36 @@ export const defaultNegativeAdjustments = {
   tint: 0,
   saturation: 0,
 };
+export type ColorSettings = typeof defaultNegativeAdjustments;
+
+export function snapshotColorSettings({
+  referenceExponent,
+  exposure,
+  contrast,
+  highlights,
+  shadows,
+  whites,
+  blacks,
+  temperature,
+  tint,
+  saturation,
+}: NegativeAdjustments): ColorSettings {
+  return {
+    referenceExponent,
+    exposure,
+    contrast,
+    highlights,
+    shadows,
+    whites,
+    blacks,
+    temperature,
+    tint,
+    saturation,
+  };
+}
+
 export type FilmBase = readonly [red: number, green: number, blue: number];
-export type NegativeAdjustments = typeof defaultNegativeAdjustments & {
+export type NegativeAdjustments = ColorSettings & {
   filmBase?: FilmBase;
 };
 
