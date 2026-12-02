@@ -1,0 +1,60 @@
+{
+  "camera": [
+    { "name": "Canon AE-1" },
+    { "name": "Canon AE-1 Program" },
+    { "name": "Canon A-1" },
+    { "name": "Canon F-1" },
+    { "name": "Canon New F-1" },
+    { "name": "Canon T90" },
+    { "name": "Canon Canonet QL17 G-III" },
+    { "name": "Canon EOS 650" },
+    { "name": "Canon EOS-1" },
+    { "name": "Canon EOS-1N" },
+    { "name": "Canon EOS-1V" },
+    { "name": "Canon EOS 3" },
+    { "name": "Canon EOS 5", "aliases": ["EOS A2", "EOS A2E"] },
+    {
+      "name": "Canon EOS 50E",
+      "aliases": ["Canon EOS Elan IIE", "Canon EOS Elan II E", "Canon EOS 55"]
+    },
+    { "name": "Canon EOS 30", "aliases": ["EOS Elan 7E", "EOS 7"] },
+    { "name": "Canon EOS 300", "aliases": ["EOS Rebel 2000", "EOS Kiss III"] }
+  ],
+  "lens": [
+    { "name": "Canon EF 24mm f/2.8" },
+    { "name": "Canon EF 28mm f/2.8" },
+    { "name": "Canon EF 35mm f/2" },
+    { "name": "Canon EF 40mm f/2.8 STM" },
+    { "name": "Canon EF 50mm f/1.4 USM" },
+    { "name": "Canon EF 50mm f/1.8 II" },
+    { "name": "Canon EF 50mm f/1.8 STM" },
+    { "name": "Canon EF 85mm f/1.8 USM" },
+    { "name": "Canon EF 100mm f/2.8 Macro USM" },
+    {
+      "name": "Canon EF 24-85mm f/3.5-4.5 USM",
+      "aliases": ["EF24-85mm", "24–85mm"]
+    },
+    { "name": "Canon EF 24-105mm f/4L IS USM" },
+    { "name": "Canon EF 28-80mm f/3.5-5.6 II" },
+    { "name": "Canon EF 70-200mm f/4L USM" },
+    { "name": "Canon EF 100-300mm f/5.6" },
+    { "name": "Canon EF 100-300mm f/5.6L" },
+    { "name": "Canon EF 100-300mm f/4.5-5.6 USM" }
+  ],
+  "film": [
+    { "name": "Kodak ColorPlus 200", "iso": 200 },
+    { "name": "Kodak Gold 200", "iso": 200 },
+    { "name": "Kodak Ultramax 400", "iso": 400 },
+    { "name": "Kodak Ektar 100", "iso": 100 },
+    { "name": "Kodak Portra 160", "iso": 160 },
+    { "name": "Kodak Portra 400", "iso": 400 },
+    { "name": "Kodak Portra 800", "iso": 800 },
+    { "name": "Kodak Tri-X 400", "iso": 400 },
+    { "name": "Fujifilm Superia X-TRA 400", "iso": 400 },
+    { "name": "Fujifilm Pro 400H", "iso": 400 },
+    { "name": "Ilford HP5 Plus", "iso": 400 },
+    { "name": "Ilford FP4 Plus", "iso": 125 },
+    { "name": "CineStill 800T", "iso": 800 },
+    { "name": "Lomography Color Negative 400", "iso": 400 }
+  ]
+}

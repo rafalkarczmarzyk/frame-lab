@@ -291,7 +291,7 @@ export default function App() {
             onExportAll={exportAll}
             onExportError={setError}
             filmRoll={
-              session.items.length > 0 && (
+              session.items.length > 1 && (
                 <FilmRoll
                   className="shrink-0"
                   photos={session.items.map((item) => ({

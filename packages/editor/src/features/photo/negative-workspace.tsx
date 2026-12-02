@@ -1,3 +1,8 @@
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { filmIso, type AnalogMetadata } from './analog-export-metadata';
+import { MetadataSuggestionField } from './metadata-suggestion-field';
+import { Switch } from '@/components/ui/switch';
 import { NumberField } from '@/components/ui/number-field';
 import {
   fullCrop,
@@ -20,6 +25,7 @@ import {
   Contrast,
   Crop,
   Download,
+  Tags,
   FlipHorizontal2,
   FlipVertical2,
   LoaderCircle,
@@ -83,6 +89,19 @@ const views = [
   { value: 'negative', label: 'Negative' },
   { value: 'positive', label: 'Positive' },
 ] as const;
+const analogMetadataFields = [
+  ['camera', 'Camera'],
+  ['lens', 'Lens'],
+  ['film', 'Film'],
+] as const;
+const defaultAnalogMetadata = {
+  enabled: false,
+  camera: '',
+  lens: '',
+  film: '',
+  author: '',
+  capturedAt: '',
+};
 const cropRatios = [
   { value: 'free', label: 'Free' },
   { value: 'original', label: 'Original' },
@@ -200,6 +219,22 @@ export function NegativeWorkspace({
   const [singleExporting, setSingleExporting] = useState(false);
   const exporting = singleExporting || batchBusy;
   const exportTarget = document.getElementById('export-actions');
+  const [metadataByFrame, setMetadataByFrame] = useState(
+    () => new Map<string, AnalogMetadata>(),
+  );
+  const analogMetadata =
+    metadataByFrame.get(documentKey) ?? defaultAnalogMetadata;
+  const nominalIso = filmIso(analogMetadata.film);
+  const updateAnalogMetadata = (patch: Partial<AnalogMetadata>) => {
+    setMetadataByFrame((previous) =>
+      new Map(
+        [...previous].filter(([key]) => !viewKeys || viewKeys.includes(key)),
+      ).set(documentKey, {
+        ...(previous.get(documentKey) ?? defaultAnalogMetadata),
+        ...patch,
+      }),
+    );
+  };
   const adjustments =
     frameAdjustments.get(documentKey) ?? defaultNegativeAdjustments;
   const adjust = (values: Partial<NegativeAdjustments>) => {
@@ -440,6 +475,7 @@ export function NegativeWorkspace({
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const exportQuality = exportFormat === 'jpg' ? jpegQuality / 100 : 1;
   const compression = exportFormat === 'tiff' ? tiffCompression : 'none';
+  const exportMetadata = analogMetadata.enabled ? analogMetadata : undefined;
   const exportRequest = useMemo(
     () =>
       exportFile && {
@@ -450,6 +486,7 @@ export function NegativeWorkspace({
         adjustments,
         orientation,
         crop,
+        metadata: exportMetadata,
       },
     [
       exportFile,
@@ -459,6 +496,7 @@ export function NegativeWorkspace({
       adjustments,
       orientation,
       crop,
+      exportMetadata,
     ],
   );
   const [prepared, setPrepared] = useState<{
@@ -567,6 +605,7 @@ export function NegativeWorkspace({
                       compression: tiffCompression,
                       adjustments: frameAdjustments,
                       crops,
+                      metadataByFrame,
                     }),
                 },
               ]}
@@ -1053,6 +1092,72 @@ export function NegativeWorkspace({
                 )}
               </SidebarSection>
             ))}
+          {photo && (
+            <SidebarSection
+              id="metadata"
+              title="Metadata"
+              icon={<Tags />}
+              iconTone="caption"
+              defaultOpen={false}
+            >
+              <Switch
+                label="Override metadata"
+                checked={analogMetadata.enabled}
+                disabled={loading || exporting}
+                onCheckedChange={(enabled) => updateAnalogMetadata({ enabled })}
+              />
+              {analogMetadata.enabled && (
+                <div className="mt-3 space-y-3">
+                  {analogMetadataFields.map(([key, label]) => (
+                    <MetadataSuggestionField
+                      key={key}
+                      field={key}
+                      label={label}
+                      value={analogMetadata[key]}
+                      disabled={loading || exporting}
+                      onChange={(value) =>
+                        updateAnalogMetadata({ [key]: value })
+                      }
+                    />
+                  ))}
+                  {nominalIso !== undefined && (
+                    <p className="text-xs text-content-secondary">
+                      ISO {nominalIso}
+                    </p>
+                  )}
+                  <Field label="Date and time taken">
+                    {(id) => (
+                      <Input
+                        id={id}
+                        type="datetime-local"
+                        value={analogMetadata.capturedAt}
+                        disabled={loading || exporting}
+                        onChange={(event) =>
+                          updateAnalogMetadata({
+                            capturedAt: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    )}
+                  </Field>
+                  <Field label="Author">
+                    {(id) => (
+                      <Input
+                        id={id}
+                        value={analogMetadata.author}
+                        disabled={loading || exporting}
+                        onChange={(event) =>
+                          updateAnalogMetadata({
+                            author: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    )}
+                  </Field>
+                </div>
+              )}
+            </SidebarSection>
+          )}
           <SidebarSection
             id="export"
             defaultOpen={false}

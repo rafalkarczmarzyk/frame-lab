@@ -1,3 +1,5 @@
+import { embedRasterXmp } from '../../lib/embed-raster-xmp';
+import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
 import {
   calibrateColorNegative,
@@ -23,6 +25,7 @@ type Input = {
   adjustments: NegativeAdjustments;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
+  metadata?: AnalogMetadata;
 };
 
 function orientRgb16(
@@ -203,6 +206,7 @@ async function render(input: Input) {
       width,
       height,
       input.compression,
+      input.metadata,
     );
   }
   const rendered = renderColorNegative(frame, input.adjustments, 1);
@@ -242,7 +246,7 @@ async function render(input: Input) {
   });
   if (blob.type !== mimeType)
     throw Error('The browser could not encode this format.');
-  return blob;
+  return embedRasterXmp(blob, analogXmp(input.metadata));
 }
 
 self.onmessage = async ({ data }: MessageEvent<Input>) => {

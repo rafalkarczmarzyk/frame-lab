@@ -1,3 +1,5 @@
+import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
+
 export type TiffCompression = 'none' | 'zip';
 
 /** Encode little-endian RGB TIFF with unsigned 16-bit samples. */
@@ -6,14 +8,18 @@ export async function encodeTiff16(
   width: number,
   height: number,
   compression: TiffCompression,
+  metadata?: AnalogMetadata,
 ) {
   if (rgb.length !== width * height * 3)
     throw Error('The rendered TIFF pixels are incomplete.');
-  const entries = 10;
+  const xml = analogXmp(metadata);
+  const xmp = xml ? new TextEncoder().encode(xml) : undefined;
+  const entries = xmp ? 11 : 10;
   const ifdOffset = 8;
   const ifdEnd = ifdOffset + 2 + entries * 12 + 4;
   const bitsOffset = ifdEnd;
-  const pixelOffset = bitsOffset + 6;
+  const xmpOffset = bitsOffset + 6;
+  const pixelOffset = xmpOffset + (xmp ? xmp.length + (xmp.length % 2) : 0);
   const pixels = new Uint8Array(rgb.length * 2);
   const samples = new DataView(pixels.buffer);
   for (let i = 0; i < rgb.length; i++) samples.setUint16(i * 2, rgb[i]!, true);
@@ -45,6 +51,10 @@ export async function encodeTiff16(
     [279, 4, 1, byteCount],
     [284, 3, 1, 1],
   ];
+  if (xmp) {
+    tags.push([700, 1, xmp.length, xmpOffset]);
+    bytes.set(xmp, xmpOffset);
+  }
   for (const [index, [tag, type, count, value]] of tags.entries()) {
     const offset = ifdOffset + 2 + index * 12;
     view.setUint16(offset, tag, true);

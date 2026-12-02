@@ -1,3 +1,4 @@
+import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
 import type { NegativeAdjustments } from '../../../../core/src/color-negative';
@@ -14,6 +15,7 @@ export interface PhotoExportRequest {
   adjustments: NegativeAdjustments;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
+  metadata?: AnalogMetadata;
   signal: AbortSignal;
 }
 
@@ -33,6 +35,7 @@ export async function renderPhotoExport({
   adjustments,
   orientation,
   crop,
+  metadata,
   signal,
 }: PhotoExportRequest): Promise<Blob> {
   signal.throwIfAborted();
@@ -87,6 +90,7 @@ export async function renderPhotoExport({
       adjustments,
       orientation,
       crop,
+      metadata,
     };
     worker.postMessage(input, linearPpm ? [linearPpm] : []);
   });
