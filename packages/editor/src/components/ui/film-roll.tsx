@@ -48,7 +48,7 @@ export function FilmRoll({
   cassetteScale = 0.9,
   className,
   disabled = false,
-  variant = 'emerald',
+  variant,
   renderPhotoActions,
 }: FilmRollProps) {
   const frameWidth = Math.round((height * 148) / 180);

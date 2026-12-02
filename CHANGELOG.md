@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the FrameLab wordmark on the film canister and Film Base amber for the default canister label and primary interface accent. Use the same brand mark at all web header widths.
+
 - Undo and redo edits per photo from the toolbar, keyboard shortcuts, or the desktop Edit menu.
 - Set the number of undo steps per photo in desktop Settings.
 - Restore the full toolbar zoom slider width alongside the histogram button.

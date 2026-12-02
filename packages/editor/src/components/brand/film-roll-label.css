@@ -1,6 +1,12 @@
 .film-roll-label {
   --film-label-ink: var(--color-film-ink);
 }
+.film-roll-label-film-base {
+  --film-label-start: var(--color-film-base);
+  --film-label-light: var(--color-film-base-label-light);
+  --film-label-mid: var(--color-film-base);
+  --film-label-end: var(--color-film-base-label-end);
+}
 .film-roll-label-emerald {
   --film-label-start: var(--color-film-emerald-start);
   --film-label-light: var(--color-film-emerald-light);

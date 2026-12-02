@@ -72,7 +72,6 @@ import {
   X,
 } from 'lucide-react';
 import { FrameLabLogo } from '../components/brand/frame-lab-logo';
-import { FrameLabIcon } from '../components/brand/frame-lab-icon';
 import { PhotoIcon } from '../components/icons/photo-icon';
 import { AlignAuto } from '../components/icons/align-auto';
 
@@ -113,11 +112,6 @@ const customIcons: IconEntry[] = [
     usage: 'Full brand wordmark in the application header.',
   },
   {
-    name: 'FrameLabIcon',
-    Icon: FrameLabIcon,
-    usage: 'Standalone brand mark, available for compact brand placements.',
-  },
-  {
     name: 'PhotoIcon',
     Icon: PhotoIcon,
     usage: 'Photo section symbol and empty workspace photo placeholder.',
@@ -132,9 +126,7 @@ const customIcons: IconEntry[] = [
 const groups: { title: string; icons: IconEntry[] }[] = [
   {
     title: 'Brand & header',
-    icons: customIcons.filter(
-      ({ name }) => name === 'FrameLabLogo' || name === 'FrameLabIcon',
-    ),
+    icons: customIcons.filter(({ name }) => name === 'FrameLabLogo'),
   },
   {
     title: 'Photo',

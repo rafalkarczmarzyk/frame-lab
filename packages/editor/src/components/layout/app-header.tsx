@@ -7,7 +7,6 @@ import { MacOSTitleBar } from './macos-title-bar';
 import { cn } from '@/lib/utils';
 import { AboutSplash } from '@/features/about/about-splash';
 import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
-import { FrameLabIcon } from '@/components/brand/frame-lab-icon';
 import { Button } from '@/components/ui/button';
 
 export function AppHeader({
@@ -82,7 +81,7 @@ export function AppHeader({
               >
                 <span className="inline-flex shrink-0 items-center">
                   <FrameLabLogo className="hidden h-[22px] w-auto sm:block" />
-                  <FrameLabIcon className="size-[22px] sm:hidden" />
+                  <FrameLabLogo compact className="size-[22px] sm:hidden" />
                 </span>
               </button>
             </Tooltip>

@@ -105,5 +105,6 @@ obsługa fokusu i powrót do wyzwalacza są częścią wspólnego wzorca.
 ### Film Base i Emulsion
 
 Film Base (`#D18B4C`) i Emulsion (`#653C29`) to kolory identyfikacji FrameLab.
-Interfejs używa palety FrameNote, z akcentem Emerald i ciemnoszarym tłem
-podglądu zdjęcia. Rolka ma własne odcienie kanistra i taśmy.
+Film Base jest głównym akcentem interfejsu i bazą domyślnej etykiety kasetki.
+Gradient etykiety korzysta też z Emulsion. Na etykiecie znajduje się wektorowy
+logotyp FrameLab. Rolka ma własne odcienie obudowy kasetki i taśmy.

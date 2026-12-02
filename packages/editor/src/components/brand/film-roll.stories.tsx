@@ -7,11 +7,11 @@ import { FilmRollEnd } from './film-roll-end';
 const meta = {
   title: 'Photo session/Film roll artwork',
   component: FilmRollStart,
-  args: { width: 96, height: 162, variant: 'emerald', exposures: 12 },
+  args: { width: 96, height: 162, variant: 'film-base', exposures: 12 },
   argTypes: {
     variant: {
       control: 'select',
-      options: ['emerald', 'gold', 'ivory', 'coral'],
+      options: ['film-base', 'emerald', 'gold', 'ivory', 'coral'],
     },
     exposures: { control: { type: 'number', min: 0, step: 1 } },
   },
@@ -60,15 +60,17 @@ export const Coral: Story = { args: { variant: 'coral' } };
 export const LabelVariants: Story = {
   render: () => (
     <div className="flex flex-wrap items-end gap-8">
-      {(['emerald', 'gold', 'ivory', 'coral'] as const).map((variant) => (
-        <FilmRollStart
-          key={variant}
-          variant={variant}
-          exposures={12}
-          width={96}
-          height={162}
-        />
-      ))}
+      {(['film-base', 'emerald', 'gold', 'ivory', 'coral'] as const).map(
+        (variant) => (
+          <FilmRollStart
+            key={variant}
+            variant={variant}
+            exposures={12}
+            width={96}
+            height={162}
+          />
+        ),
+      )}
     </div>
   ),
 };

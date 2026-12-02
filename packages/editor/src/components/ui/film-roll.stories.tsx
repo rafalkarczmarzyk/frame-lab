@@ -41,7 +41,7 @@ const meta = {
     height: { control: { type: 'range', min: 78, max: 312, step: 1 } },
     variant: {
       control: 'select',
-      options: ['emerald', 'gold', 'ivory', 'coral'],
+      options: ['film-base', 'emerald', 'gold', 'ivory', 'coral'],
     },
     photos: { control: false },
     onSelectPhoto: { control: false },
@@ -113,9 +113,11 @@ export const Coral: Story = { args: { variant: 'coral' } };
 export const ColorVariants: Story = {
   render: (args) => (
     <div className="space-y-7">
-      {(['emerald', 'gold', 'ivory', 'coral'] as const).map((variant) => (
-        <InteractiveRoll key={variant} {...args} variant={variant} />
-      ))}
+      {(['film-base', 'emerald', 'gold', 'ivory', 'coral'] as const).map(
+        (variant) => (
+          <InteractiveRoll key={variant} {...args} variant={variant} />
+        ),
+      )}
     </div>
   ),
 };

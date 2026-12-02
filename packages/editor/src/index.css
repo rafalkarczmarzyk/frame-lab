@@ -71,6 +71,16 @@
 
 /* Base palette above is also used by photo captions. UI roles below are independent. */
 :root {
+  --color-film-base-label-light: color-mix(
+    in srgb,
+    var(--color-film-base) 70%,
+    var(--color-porcelain)
+  );
+  --color-film-base-label-end: color-mix(
+    in srgb,
+    var(--color-film-base) 65%,
+    var(--color-emulsion)
+  );
   --control-height: 36px;
   --button-icon-size: 14px;
   --button-icon-only-size: 18px;
@@ -276,7 +286,7 @@
   --menu-item-hover: var(--tone-hover);
   --menu-item-selected: var(--tone-hover);
   --menu-text: var(--content-primary);
-  --accent-color: var(--color-emerald);
+  --accent-color: var(--color-film-base);
   --notice-warning: var(--color-yellow);
   --notice-error: var(--color-red);
   --token-warning-border: color-mix(
