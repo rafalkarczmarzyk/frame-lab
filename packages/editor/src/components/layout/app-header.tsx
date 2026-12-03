@@ -102,7 +102,7 @@ export function AppHeader({
           </div>
         )}
         {zoomAction && (
-          <div className="order-last basis-full @min-[1120px]:order-none @min-[1120px]:basis-92">
+          <div className="order-last min-w-0 basis-full @min-[1280px]:order-none @min-[1280px]:basis-auto">
             {zoomAction}
           </div>
         )}

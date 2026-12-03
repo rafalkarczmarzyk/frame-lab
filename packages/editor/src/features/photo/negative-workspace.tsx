@@ -1097,28 +1097,32 @@ export function NegativeWorkspace({
         )}
       {zoomHost &&
         createPortal(
-          <div className="grid max-w-92 grid-cols-[minmax(0,20rem)_auto] items-center gap-2">
-            <PhotoZoomSlider
-              compact
-              label="Toolbar zoom"
-              fit={fit}
-              fitMargin={fitMargin}
-              scale={scale}
-              photo={displaySize}
-              viewport={viewport}
-              disabled={disabled}
-              onZoom={navigation.zoom}
-            />
-            <IconButton
-              label="Histogram"
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-80 max-w-full">
+              <PhotoZoomSlider
+                compact
+                label="Toolbar zoom"
+                fit={fit}
+                fitMargin={fitMargin}
+                scale={scale}
+                photo={displaySize}
+                viewport={viewport}
+                disabled={disabled}
+                onZoom={navigation.zoom}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<ChartNoAxesCombined aria-hidden="true" />}
               aria-controls={histogramId}
               aria-pressed={histogramVisible && !!photo}
               disabled={!photo}
-              className="aria-pressed:bg-tone-hover"
+              className="whitespace-nowrap aria-pressed:bg-tone-hover"
               onClick={() => setHistogramVisible((visible) => !visible)}
             >
-              <ChartNoAxesCombined aria-hidden="true" />
-            </IconButton>
+              Histogram RGB
+            </Button>
           </div>,
           zoomHost,
         )}

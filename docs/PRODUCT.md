@@ -34,7 +34,7 @@ color negatives. Photos are processed locally. The interface is English.
   **Settings → Editing** retains 100 steps per frame by default (1–1000).
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
-- Toggle **Histogram** in the toolbar to see RGB distribution over the
+- Toggle **Histogram RGB** in the toolbar to see RGB distribution over the
   photo. **Scan** measures the linear preview before inversion and
   **Positive** measures the developed preview.
   The chart samples the full preview and reports both channel limits.

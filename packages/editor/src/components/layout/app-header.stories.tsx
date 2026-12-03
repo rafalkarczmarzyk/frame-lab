@@ -1,7 +1,7 @@
 import type { ZoomSetting } from '@/features/photo/navigator-state';
 import { PhotoZoomSlider } from '@/features/photo/photo-zoom-slider';
 import { HistoryControls } from '@/features/photo/history-controls';
-import { Download } from 'lucide-react';
+import { ChartNoAxesCombined, Download } from 'lucide-react';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { expect, userEvent, within } from 'storybook/test';
 import { useState } from 'react';
@@ -27,6 +27,7 @@ function HeaderPreview({
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const [zoomSetting, setZoomSetting] = useState<ZoomSetting>(1);
   const [hasPhoto, setHasPhoto] = useState(true);
+  const [histogramVisible, setHistogramVisible] = useState(false);
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState(() =>
     structuredClone(builtinPresets[0]!.layout),
@@ -46,16 +47,31 @@ function HeaderPreview({
             />
           }
           zoomAction={
-            <PhotoZoomSlider
-              compact
-              label="Toolbar zoom"
-              scale={zoomSetting === 'fit' ? 0.5 : zoomSetting}
-              fit={zoomSetting === 'fit'}
-              photo={{ width: 1200, height: 800 }}
-              viewport={{ width: 600, height: 400 }}
-              disabled={!hasPhoto}
-              onZoom={setZoomSetting}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-80 max-w-full">
+                <PhotoZoomSlider
+                  compact
+                  label="Toolbar zoom"
+                  scale={zoomSetting === 'fit' ? 0.5 : zoomSetting}
+                  fit={zoomSetting === 'fit'}
+                  photo={{ width: 1200, height: 800 }}
+                  viewport={{ width: 600, height: 400 }}
+                  disabled={!hasPhoto}
+                  onZoom={setZoomSetting}
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<ChartNoAxesCombined aria-hidden="true" />}
+                aria-pressed={histogramVisible && hasPhoto}
+                disabled={!hasPhoto}
+                className="whitespace-nowrap aria-pressed:bg-tone-hover"
+                onClick={() => setHistogramVisible((visible) => !visible)}
+              >
+                Histogram RGB
+              </Button>
+            </div>
           }
           historyAction={
             <HistoryControls
