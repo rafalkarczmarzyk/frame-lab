@@ -3,6 +3,7 @@ import {
   analysisLevels,
   calibrateColorNegative,
   calibrateColorNegativeArea,
+  type AnalysisLevels,
   type AreaAnalysis,
   calibrateNeutralSpots,
   type NeutralCalibration,
@@ -32,7 +33,7 @@ export type NegativeWorkerInput =
       neutralPoints: readonly [NeutralPoint, NeutralPoint];
       calibrationSettings: NegativeAdjustments;
     }
-  | { analysisArea: FrameCrop; filmBase?: FilmBase }
+  | { analysisArea: FrameCrop | null; filmBase?: FilmBase }
   | ({ analysisArea: FrameCrop; filmBase?: FilmBase } & (
       { fullAnalysisFile: File } | { fullAnalysisPpm: ArrayBuffer }
     ))
@@ -44,13 +45,21 @@ export type NegativeWorkerResult =
       dimensions: { width: number; height: number };
       scanHistogram?: PhotoHistogram;
     }
-  | { image: ImageBitmap; overview: Blob; positiveHistogram?: PhotoHistogram }
-  | { areaAnalysis: AreaAnalysis | undefined }
+  | {
+      image: ImageBitmap;
+      overview: Blob;
+      defaultAnalysis: AnalysisLevels;
+      positiveHistogram?: PhotoHistogram;
+      tonalInputHistogram?: Uint32Array;
+    }
+  | { areaAnalysis: AreaAnalysis | undefined; defaultAnalysis?: AnalysisLevels }
   | { neutralCalibration: NeutralCalibration | undefined }
   | { filmBase: FilmBase | undefined }
   | { error: string };
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 let histogramMode: HistogramMode | undefined;
+let defaultAnalysisCache:
+  { filmBase?: FilmBase; levels: AnalysisLevels } | undefined;
 let sampledFrame:
   { base: FilmBase; frame: NonNullable<typeof frame> } | undefined;
 
@@ -83,6 +92,22 @@ function frameWithBase(base?: FilmBase) {
   return sampledFrame.frame;
 }
 
+function defaultAnalysis(filmBase?: FilmBase) {
+  if (
+    !defaultAnalysisCache ||
+    defaultAnalysisCache.filmBase?.some(
+      (value, i) => value !== filmBase?.[i],
+    ) ||
+    (defaultAnalysisCache.filmBase === undefined && filmBase !== undefined)
+  ) {
+    defaultAnalysisCache = {
+      filmBase,
+      levels: analysisLevels(frameWithBase(filmBase)),
+    };
+  }
+  return defaultAnalysisCache.levels;
+}
+
 self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
     if ('filmBasePoint' in data) {
@@ -93,6 +118,9 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
     }
     if ('analysisArea' in data) {
       const area = data.analysisArea;
+      const full = 'fullAnalysisFile' in data || 'fullAnalysisPpm' in data;
+      const baseline =
+        !full && frame ? defaultAnalysis(data.filmBase) : undefined;
       const source =
         'fullAnalysisFile' in data
           ? await readRaster(data.fullAnalysisFile, true)
@@ -100,22 +128,27 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
             ? readLinearPpm(data.fullAnalysisPpm)
             : frame;
       const result =
-        source && calibrateColorNegativeArea(source, area, data.filmBase);
+        source && area
+          ? calibrateColorNegativeArea(source, area, data.filmBase)
+          : undefined;
       self.postMessage({
-        areaAnalysis: result && { area, ...analysisLevels(result) },
+        areaAnalysis:
+          area && result ? { area, ...analysisLevels(result) } : undefined,
+        defaultAnalysis: baseline,
       } satisfies NegativeWorkerResult);
       return;
     }
     if ('neutralPoints' in data) {
-      const { filmBase, referenceExponent, areaAnalysis } =
+      const { filmBase, referenceExponent, areaAnalysis, tonalAnalysis } =
         data.calibrationSettings;
-      const source = frameWithBase(areaAnalysis?.base ?? filmBase);
-      const calibrated = areaAnalysis
+      const automatic = areaAnalysis ?? tonalAnalysis;
+      const source = frameWithBase(automatic?.base ?? filmBase);
+      const calibrated = automatic
         ? {
             ...source,
-            pivot: areaAnalysis.pivot,
-            black: areaAnalysis.black,
-            white: areaAnalysis.white,
+            pivot: automatic.pivot,
+            black: automatic.black,
+            white: automatic.white,
           }
         : source;
       self.postMessage({
@@ -147,12 +180,14 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       } satisfies NegativeWorkerResult);
       return;
     }
+    const baseline = defaultAnalysis(data.adjustments.filmBase);
     const base =
       adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
-    const { rgba, width, height } = renderColorNegative(
+    const { rgba, width, height, tonalInputHistogram } = renderColorNegative(
       frameWithBase(base),
       data.adjustments,
       data.draft ? 3 : 1,
+      histogramMode === 'both',
     );
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d');
@@ -180,7 +215,13 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         ? measurePhotoHistogram(rgba, width, height)
         : undefined;
     self.postMessage(
-      { image, overview, positiveHistogram } satisfies NegativeWorkerResult,
+      {
+        image,
+        overview,
+        defaultAnalysis: baseline,
+        positiveHistogram,
+        tonalInputHistogram,
+      } satisfies NegativeWorkerResult,
       { transfer: [image] },
     );
   } catch (error) {

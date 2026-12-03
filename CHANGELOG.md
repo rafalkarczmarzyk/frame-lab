@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use Input Levels to override automatic black and white points and adjust midtone gamma on a single input histogram. The preview and full-resolution export share the same settings.
+
 - Inspect the default negative analysis area or move, resize, and rotate a custom selection independently of the export crop. Apply the selection to update the preview and export calibration.
 
 - Fine-tune negative inversion with Red Ratio and Blue Ratio, or calibrate both from two neutral areas. Ratio adjustments are included in color presets. Older app versions may reject presets saved with the new controls.

@@ -218,6 +218,12 @@ export function useFrameEdits(
             : {}),
           ...patch,
         };
+        if (
+          adjustments.blackPoint === undefined &&
+          adjustments.whitePoint === undefined &&
+          (adjustments.midtoneGamma ?? 1) === 1
+        )
+          delete adjustments.tonalAnalysis;
         let samplePoints = frame.samplePoints;
         if (sample || samplePoints) {
           samplePoints = { ...samplePoints };

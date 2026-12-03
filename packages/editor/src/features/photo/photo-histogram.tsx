@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import {
+  inputLevelMax,
+  tonalInputHistogramBins,
+} from '../../../../core/src/color-negative';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { PhotoHistogram as Histogram } from './photo-histogram-data';
 
@@ -150,5 +154,61 @@ export function PhotoHistogram({
         </p>
       )}
     </section>
+  );
+}
+
+export function TonalInputHistogram({ bins }: { bins?: Uint32Array }) {
+  const height = 60;
+  const count = bins?.length ?? tonalInputHistogramBins;
+  const frequencies = Array.from(bins ?? []).filter(
+    (frequency) => frequency > 0,
+  );
+  frequencies.sort((a, b) => a - b);
+  const peak = frequencies[Math.floor((frequencies.length - 1) * 0.99)] ?? 1;
+  const edges = Array.from(bins ?? [], (frequency, index) => {
+    const y = height * (1 - Math.sqrt(Math.min(frequency / peak, 1)));
+    return `L${index} ${y.toFixed(2)}h1`;
+  }).join('');
+  const scale = [0, 64, 128, 192, inputLevelMax];
+  return (
+    <div className="mx-2.5">
+      <div
+        aria-hidden="true"
+        className="relative h-5 text-xs text-content-secondary"
+      >
+        {scale.map((level) => (
+          <span
+            key={level}
+            className={`absolute top-0 ${level === 0 ? '' : level === inputLevelMax ? '-translate-x-full' : '-translate-x-1/2'}`}
+            style={{ left: `${(level / inputLevelMax) * 100}%` }}
+          >
+            {level}
+          </span>
+        ))}
+      </div>
+      <svg
+        role="img"
+        aria-label="Histogram of the whole scan after inversion and before black and white point mapping"
+        viewBox={`0 0 ${count} ${height}`}
+        preserveAspectRatio="none"
+        className="block h-24 w-full overflow-hidden rounded-t-sm border border-border-subtle bg-input-base"
+      >
+        <path
+          d={scale
+            .slice(1, -1)
+            .map((level) => `M${(level / inputLevelMax) * count} 0v${height}`)
+            .join(' ')}
+          fill="none"
+          className="stroke-border-subtle"
+          vectorEffect="non-scaling-stroke"
+        />
+        {bins && (
+          <path
+            d={`M0 ${height}${edges}L${count} ${height}Z`}
+            className="fill-content-secondary/70"
+          />
+        )}
+      </svg>
+    </div>
   );
 }

@@ -55,16 +55,18 @@ export function useNegativePreview(
   const previewPositive =
     conversion && 'image' in conversion ? conversion : undefined;
   // Show a fresh draft while the full-resolution RAW render catches up.
+  const hasCurrentCalibration = (rendered: NegativeAdjustments) =>
+    rendered.filmBase === adjustments.filmBase &&
+    rendered.areaAnalysis === adjustments.areaAnalysis &&
+    rendered.neutralAnalysis === adjustments.neutralAnalysis &&
+    rendered.tonalAnalysis === adjustments.tonalAnalysis &&
+    rendered.blackPoint === adjustments.blackPoint &&
+    rendered.whitePoint === adjustments.whitePoint &&
+    rendered.midtoneGamma === adjustments.midtoneGamma;
   const previewHasCurrentBase =
-    previewPositive &&
-    previewPositive.adjustments.filmBase === adjustments.filmBase &&
-    previewPositive.adjustments.areaAnalysis === adjustments.areaAnalysis &&
-    previewPositive.adjustments.neutralAnalysis === adjustments.neutralAnalysis;
+    previewPositive && hasCurrentCalibration(previewPositive.adjustments);
   const fullHasCurrentBase =
-    fullPositive &&
-    fullPositive.adjustments.filmBase === adjustments.filmBase &&
-    fullPositive.adjustments.areaAnalysis === adjustments.areaAnalysis &&
-    fullPositive.adjustments.neutralAnalysis === adjustments.neutralAnalysis;
+    fullPositive && hasCurrentCalibration(fullPositive.adjustments);
   const positive =
     previewHasCurrentBase && !fullHasCurrentBase
       ? previewPositive

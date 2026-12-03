@@ -12,6 +12,8 @@ import { filmIso } from './analog-export-metadata';
 import { MetadataSuggestionField } from './metadata-suggestion-field';
 import { Switch } from '@/components/ui/switch';
 import { NumberField } from '@/components/ui/number-field';
+import { Tooltip } from '@/components/ui/tooltip';
+import { RangeSlider } from '@/components/ui/range-slider';
 import {
   fullCrop,
   mapCrop,
@@ -68,7 +70,15 @@ import { SplitButton } from '@/components/ui/split-button';
 import {
   defaultNegativeAdjustments,
   defaultAnalysisArea,
+  adjustmentAnalysis,
+  effectiveTonalRange,
+  minimumTonalSpan,
+  decodeInputLevel,
+  encodeInputLevel,
+  inputLevelMax,
+  midtoneGammaRange,
   type FilmBase,
+  type AnalysisLevels,
   type AreaAnalysis,
   inversionRatio,
   type NeutralPoint,
@@ -93,7 +103,7 @@ import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
 import { platform } from '@/lib/platform';
 import { HistoryControls } from './history-controls';
-import { PhotoHistogram } from './photo-histogram';
+import { PhotoHistogram, TonalInputHistogram } from './photo-histogram';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
   defaultColorPreset,
@@ -467,6 +477,49 @@ export function NegativeWorkspace({
     window.addEventListener('keydown', cancel);
     return () => window.removeEventListener('keydown', cancel);
   }, [neutralPicker, cancelNeutralPicker]);
+  const automaticLevels =
+    adjustmentAnalysis(adjustments) ??
+    (previewPositive?.adjustments.filmBase === adjustments.filmBase
+      ? previewPositive?.defaultAnalysis
+      : undefined);
+  const tonalRange =
+    automaticLevels && effectiveTonalRange(automaticLevels, adjustments);
+  const midtoneGamma = adjustments.midtoneGamma ?? 1;
+  const setTonalPoint = (endpoint: 'black' | 'white', level: number) => {
+    if (!automaticLevels || !tonalRange) return;
+    const field = endpoint === 'black' ? 'blackPoint' : 'whitePoint';
+    const point = decodeInputLevel(level);
+    const bounded =
+      endpoint === 'black'
+        ? Math.min(point, Math.max(0, tonalRange.white - minimumTonalSpan))
+        : Math.max(point, tonalRange.black + minimumTonalSpan);
+    if (bounded === tonalRange[endpoint]) return;
+    adjust(
+      {
+        [field]: bounded,
+        tonalAnalysis:
+          adjustments.tonalAnalysis ?? previewPositive?.defaultAnalysis,
+      },
+      documentKey,
+      endpoint === 'black' ? 'Black point' : 'White point',
+    );
+  };
+  const setMidtoneGamma = (value: number) => {
+    const gamma = Math.max(
+      midtoneGammaRange.min,
+      Math.min(midtoneGammaRange.max, value),
+    );
+    if (gamma === midtoneGamma) return;
+    adjust(
+      {
+        midtoneGamma: gamma === 1 ? undefined : gamma,
+        tonalAnalysis:
+          adjustments.tonalAnalysis ?? previewPositive?.defaultAnalysis,
+      },
+      documentKey,
+      'Midtone gamma',
+    );
+  };
   const activeColorPicker =
     colorPicker?.documentKey === documentKey && positive
       ? colorPicker.mode
@@ -582,31 +635,37 @@ export function NegativeWorkspace({
     });
   };
   const analyzeArea = (
-    area: FrameCrop,
+    area: FrameCrop | null,
     filmBase: FilmBase | undefined,
     isCurrent: () => boolean,
-    receive: (result: AreaAnalysis | undefined) => void,
+    receive: (
+      result: AreaAnalysis | undefined,
+      baseline?: AnalysisLevels,
+    ) => void,
   ) => {
     const file = photo?.sourceFile;
-    return requestAreaAnalysis({ analysisArea: area, filmBase }, (result) => {
-      if (!isCurrent()) return;
-      if (result || !file) {
-        receive(result);
-        return;
-      }
-      cancelFullAreaRequest();
-      const controller = new AbortController();
-      fullAreaRequest.current = controller;
-      const finish = (fullResult?: AreaAnalysis) => {
-        if (fullAreaRequest.current !== controller) return;
-        fullAreaRequest.current = null;
-        if (isCurrent()) receive(fullResult);
-      };
-      void analyzeFullArea(file, area, filmBase, controller.signal).then(
-        finish,
-        () => finish(),
-      );
-    });
+    return requestAreaAnalysis(
+      { analysisArea: area, filmBase },
+      (result, baseline) => {
+        if (!isCurrent()) return;
+        if (!area || result || !file) {
+          receive(result, baseline);
+          return;
+        }
+        cancelFullAreaRequest();
+        const controller = new AbortController();
+        fullAreaRequest.current = controller;
+        const finish = (fullResult?: AreaAnalysis) => {
+          if (fullAreaRequest.current !== controller) return;
+          fullAreaRequest.current = null;
+          if (isCurrent()) receive(fullResult, baseline);
+        };
+        void analyzeFullArea(file, area, filmBase, controller.signal).then(
+          finish,
+          () => finish(),
+        );
+      },
+    );
   };
   const saveAnalysisArea = () => {
     if (!editingArea || editingArea.pending) return;
@@ -661,8 +720,12 @@ export function NegativeWorkspace({
         point && { mode: 'film-base', point },
       );
     };
-    const area = adjustments.areaAnalysis?.area;
-    if (!area) {
+    const area = adjustments.areaAnalysis?.area ?? null;
+    const manualRange =
+      adjustments.blackPoint !== undefined ||
+      adjustments.whitePoint !== undefined ||
+      midtoneGamma !== 1;
+    if (!area && !manualRange) {
       commit({ filmBase });
       return;
     }
@@ -671,11 +734,12 @@ export function NegativeWorkspace({
       area,
       filmBase,
       () => filmBaseRequest.current === requestId,
-      (areaAnalysis) => {
-        if (areaAnalysis) commit({ filmBase, areaAnalysis });
+      (areaAnalysis, baseline) => {
+        if ((!area || areaAnalysis) && baseline)
+          commit({ filmBase, areaAnalysis, tonalAnalysis: baseline });
         else
           showPhotoFeedback(
-            'Could not update the film base for this analysis area.',
+            'Could not update the film base for this calibration.',
             'error',
           );
       },
@@ -2056,6 +2120,138 @@ export function NegativeWorkspace({
               )}
             </div>
           </SidebarSection>
+          {photo && invert && automaticLevels && tonalRange && (
+            <SidebarSection
+              id="tonal-range"
+              title="Input Levels"
+              iconTone="typography"
+              icon={<Contrast />}
+            >
+              <div className="space-y-3">
+                <div>
+                  <TonalInputHistogram
+                    bins={previewPositive?.tonalInputHistogram}
+                  />
+                  <RangeSlider
+                    label="Input Levels"
+                    max={inputLevelMax}
+                    step={0.1}
+                    disabled={disabled || !!editingArea || !!editingCrop}
+                    lower={{
+                      label: 'Black point',
+                      value: encodeInputLevel(tonalRange.black),
+                      valueText: encodeInputLevel(tonalRange.black).toFixed(1),
+                      onValueChange: (value) => setTonalPoint('black', value),
+                      interaction: editInteraction('Black point'),
+                    }}
+                    middle={{
+                      label: 'Midtone gamma',
+                      value: encodeInputLevel(
+                        tonalRange.black +
+                          (tonalRange.white - tonalRange.black) *
+                            0.5 ** midtoneGamma,
+                      ),
+                      valueText: midtoneGamma.toFixed(2),
+                      onValueChange: (level) => {
+                        const fraction =
+                          (decodeInputLevel(level) - tonalRange.black) /
+                          (tonalRange.white - tonalRange.black);
+                        if (fraction <= 0)
+                          setMidtoneGamma(midtoneGammaRange.max);
+                        else if (fraction >= 1)
+                          setMidtoneGamma(midtoneGammaRange.min);
+                        else
+                          setMidtoneGamma(Math.log2(fraction) / Math.log2(0.5));
+                      },
+                      interaction: editInteraction('Midtone gamma'),
+                    }}
+                    upper={{
+                      label: 'White point',
+                      value: encodeInputLevel(tonalRange.white),
+                      valueText: encodeInputLevel(tonalRange.white).toFixed(1),
+                      onValueChange: (value) => setTonalPoint('white', value),
+                      interaction: editInteraction('White point'),
+                    }}
+                  />
+                </div>
+                {(
+                  [
+                    ['black', 'Black point', 'blackPoint'],
+                    ['white', 'White point', 'whitePoint'],
+                  ] as const
+                ).map(([endpoint, label, field]) => {
+                  const value = encodeInputLevel(tonalRange[endpoint]);
+                  const blocked = disabled || !!editingArea || !!editingCrop;
+                  const manual = adjustments[field] !== undefined;
+                  return (
+                    <div key={field} className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1">
+                        <NumberField
+                          label={label}
+                          tooltip="Level on a fixed logarithmic input scale."
+                          value={value}
+                          min={0}
+                          max={inputLevelMax}
+                          step={0.1}
+                          disabled={blocked}
+                          onValueChange={(next) =>
+                            setTonalPoint(endpoint, next)
+                          }
+                        />
+                      </div>
+                      <Tooltip
+                        content="Auto calculates this point from the Analysis area."
+                        disabledTrigger={blocked || !manual}
+                      >
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Auto ${label.toLowerCase()}`}
+                          disabled={blocked || !manual}
+                          onClick={() =>
+                            adjust(
+                              { [field]: undefined },
+                              documentKey,
+                              `Reset ${label.toLowerCase()}`,
+                            )
+                          }
+                        >
+                          Auto
+                        </Button>
+                      </Tooltip>
+                    </div>
+                  );
+                })}
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <NumberField
+                      label="Midtone gamma"
+                      tooltip="1.00 is neutral. Higher values brighten midtones and lower values darken them."
+                      value={midtoneGamma}
+                      {...midtoneGammaRange}
+                      step={0.01}
+                      disabled={disabled || !!editingArea || !!editingCrop}
+                      onValueChange={setMidtoneGamma}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="Reset midtone gamma"
+                    disabled={
+                      disabled ||
+                      !!editingArea ||
+                      !!editingCrop ||
+                      midtoneGamma === 1
+                    }
+                    onClick={() => setMidtoneGamma(1)}
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </div>
+            </SidebarSection>
+          )}
           {photo &&
             invert &&
             adjustmentSections.map(({ title, icon: Icon, controls }) => (

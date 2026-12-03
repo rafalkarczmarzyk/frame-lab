@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { PhotoHistogram } from './photo-histogram';
+import { PhotoHistogram, TonalInputHistogram } from './photo-histogram';
+import { RangeSlider } from '@/components/ui/range-slider';
+import { useState } from 'react';
+import {
+  inputLevelMax,
+  tonalInputHistogramBins,
+} from '../../../../core/src/color-negative';
 import { measurePhotoHistogram } from './photo-histogram-data';
 import landscape from '../../../../../tests/fixtures/synthetic-landscape.jpg';
 
@@ -54,4 +60,46 @@ export const ScanAndPositive: Story = {};
 export const ScanOnly: Story = { args: { inverted: false } };
 export const Empty: Story = {
   args: { hasPhoto: false, scan: undefined, positive: undefined },
+};
+
+export const TonalInput: Story = {
+  render: function Render() {
+    const [black, setBlack] = useState(8);
+    const [white, setWhite] = useState(185);
+    const [midpoint, setMidpoint] = useState(116);
+    const bins = Uint32Array.from(
+      { length: tonalInputHistogramBins },
+      (_, i) => {
+        const index = (i * 96) / tonalInputHistogramBins;
+        return Math.round(
+          320 * Math.exp(-(((index - 20) / 9) ** 2)) +
+            110 * Math.exp(-(((index - 47) / 17) ** 2)),
+        );
+      },
+    );
+    return (
+      <div className="bg-panel-base p-3">
+        <TonalInputHistogram bins={bins} />
+        <RangeSlider
+          label="Input Levels"
+          max={inputLevelMax}
+          lower={{
+            label: 'Black point',
+            value: black,
+            onValueChange: setBlack,
+          }}
+          middle={{
+            label: 'Midtone gamma',
+            value: midpoint,
+            onValueChange: setMidpoint,
+          }}
+          upper={{
+            label: 'White point',
+            value: white,
+            onValueChange: setWhite,
+          }}
+        />
+      </div>
+    );
+  },
 };

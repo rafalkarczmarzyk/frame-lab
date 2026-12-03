@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
 import { previewRasterSize } from './read-negative-source';
 import type {
+  AnalysisLevels,
   AreaAnalysis,
   FilmBase,
   NeutralCalibration,
@@ -18,8 +19,10 @@ type Preview = {
   overviewUrl: string;
   adjustments: NegativeAdjustments;
   sourceDimensions: { width: number; height: number };
+  defaultAnalysis: AnalysisLevels;
   scanHistogram?: PhotoHistogram;
   positiveHistogram?: PhotoHistogram;
+  tonalInputHistogram?: Uint32Array;
 };
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
@@ -43,7 +46,10 @@ type SampleNeutral = (
 type AreaRequest = Extract<NegativeWorkerInput, { analysisArea: unknown }>;
 type AnalyzeArea = (
   input: AreaRequest,
-  receive: (result: AreaAnalysis | undefined) => void,
+  receive: (
+    result: AreaAnalysis | undefined,
+    defaultAnalysis?: AnalysisLevels,
+  ) => void,
 ) => boolean;
 
 export function useColorNegative(
@@ -240,7 +246,7 @@ export function useColorNegative(
         if ('areaAnalysis' in data) {
           const receive = onArea;
           onArea = undefined;
-          if (active) receive?.(data.areaAnalysis);
+          if (active) receive?.(data.areaAnalysis, data.defaultAnalysis);
           return;
         }
         if ('neutralCalibration' in data) {
@@ -300,8 +306,10 @@ export function useColorNegative(
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
             sourceDimensions,
+            defaultAnalysis: data.defaultAnalysis,
             scanHistogram,
             positiveHistogram: data.positiveHistogram,
+            tonalInputHistogram: data.tonalInputHistogram,
           };
           if (!completed.draft) settled = result;
           previews.add(result);

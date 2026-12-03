@@ -72,6 +72,28 @@ export type AnalysisLevels = {
   white: number;
 };
 export type AreaAnalysis = AnalysisLevels & { area: FrameCrop };
+export const minimumTonalSpan = 0.0001;
+export const inputLevelMax = 255;
+export const tonalInputHistogramBins = 256;
+const inputLevelStops = 16;
+const inputLevelReference = 0.01;
+export const midtoneGammaRange = { min: 0.1, max: 9.99 };
+
+export function encodeInputLevel(luminance: number) {
+  return Math.min(
+    inputLevelMax,
+    (Math.log1p(Math.max(0, luminance) / inputLevelReference) / Math.LN2) *
+      (inputLevelMax / inputLevelStops),
+  );
+}
+
+export function decodeInputLevel(level: number) {
+  const bounded = Math.min(inputLevelMax, Math.max(0, level));
+  return (
+    inputLevelReference *
+    Math.expm1((bounded * inputLevelStops * Math.LN2) / inputLevelMax)
+  );
+}
 
 export type NegativeAdjustments = Omit<
   ColorSettings,
@@ -84,6 +106,10 @@ export type NegativeAdjustments = Omit<
       points: readonly [NeutralPoint, NeutralPoint];
     };
     areaAnalysis?: AreaAnalysis;
+    tonalAnalysis?: AnalysisLevels;
+    blackPoint?: number;
+    whitePoint?: number;
+    midtoneGamma?: number;
   };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -368,7 +394,33 @@ export function analysisLevels(frame: CalibratedFrame): AnalysisLevels {
 }
 
 export function adjustmentAnalysis(adjustments: NegativeAdjustments) {
-  return adjustments.neutralAnalysis ?? adjustments.areaAnalysis;
+  return (
+    adjustments.neutralAnalysis ??
+    adjustments.areaAnalysis ??
+    adjustments.tonalAnalysis
+  );
+}
+
+export function effectiveTonalRange(
+  automatic: Pick<AnalysisLevels, 'black' | 'white'>,
+  {
+    blackPoint,
+    whitePoint,
+  }: Pick<NegativeAdjustments, 'blackPoint' | 'whitePoint'>,
+) {
+  const blackIsManual =
+    blackPoint !== undefined && Number.isFinite(blackPoint) && blackPoint >= 0;
+  const whiteIsManual =
+    whitePoint !== undefined &&
+    Number.isFinite(whitePoint) &&
+    whitePoint >= minimumTonalSpan;
+  if (!blackIsManual && !whiteIsManual) return automatic;
+
+  const black = blackIsManual ? blackPoint : automatic.black;
+  const white = whiteIsManual ? whitePoint : automatic.white;
+  if (blackIsManual && !whiteIsManual)
+    return { black, white: Math.max(white, black + minimumTonalSpan) };
+  return { black: Math.min(black, white - minimumTonalSpan), white };
 }
 
 function neutralSample(frame: CalibratedFrame, { x, y }: NeutralPoint) {
@@ -479,8 +531,16 @@ export function renderColorNegative(
   frame: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
   step: number,
+  measureTonalInput = false,
 ) {
-  const { pixels, ...size } = render(frame, adjustments, step, 8, 4);
+  const { pixels, ...size } = render(
+    frame,
+    adjustments,
+    step,
+    8,
+    4,
+    measureTonalInput,
+  );
   return { rgba: pixels as Uint8ClampedArray<ArrayBuffer>, ...size };
 }
 
@@ -509,12 +569,15 @@ function render(
   step: number,
   bitDepth: 8 | 16,
   channels: 3 | 4,
+  measureTonalInput = false,
 ) {
-  const { pivot, black, white } = adjustmentAnalysis(adjustments) ?? {
+  const automatic = adjustmentAnalysis(adjustments) ?? {
     pivot: framePivot,
     black: frameBlack,
     white: frameWhite,
   };
+  const { pivot } = automatic;
+  const { black, white } = effectiveTonalRange(automatic, adjustments);
   const exposure = 2 ** adjustments.exposure;
   const temperature = adjustments.temperature / 100;
   const tint = adjustments.tint / 100;
@@ -527,6 +590,7 @@ function render(
   // Scale all three inversion powers together and preserve the neutral pivot.
   const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
   const range = white - black;
+  const gamma = adjustments.midtoneGamma ?? 1;
   const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
   const display = curves.map((curve, channel) => {
     const ratio = ratios[channel]!;
@@ -592,7 +656,14 @@ function render(
   const [gainRed, gainGreen, gainBlue] = gains;
   if (!red || !green || !blue || !gainRed || !gainGreen || !gainBlue)
     throw Error('Could not prepare color conversion.');
+  const tonalInputHistogram = measureTonalInput
+    ? new Uint32Array(tonalInputHistogramBins)
+    : undefined;
+  // Draft and settled previews use the same source sampling grid.
+  const histogramStride =
+    3 * Math.max(1, Math.ceil(Math.sqrt((width * height) / 100_000) / 3));
   for (let y = 0, j = 0; y < height; y += step) {
+    const histogramRow = tonalInputHistogram && y % histogramStride === 0;
     for (let x = 0; x < width; x += step, j += channels) {
       const pixel = y * width + x;
       const i = pixel * 3;
@@ -606,10 +677,27 @@ function render(
         gainBlue *
         (adjustments.neutralGains?.[1] ?? 1);
       const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const normalized = Math.max(0, (luminance * exposure - black) / range);
+      const inputLight = luminance * exposure;
+      if (
+        histogramRow &&
+        tonalInputHistogram &&
+        x % histogramStride === 0 &&
+        (!alpha || alpha[pixel] === 255)
+      ) {
+        const bin = Math.min(
+          tonalInputHistogram.length - 1,
+          Math.floor(
+            (encodeInputLevel(inputLight) / inputLevelMax) *
+              tonalInputHistogram.length,
+          ),
+        );
+        tonalInputHistogram[bin] = (tonalInputHistogram[bin] ?? 0) + 1;
+      }
+      const normalized = Math.max(0, (inputLight - black) / range);
+      const shaped =
+        gamma === 1 || normalized >= 1 ? normalized : normalized ** (1 / gamma);
       // Map luminance once for all channels, with a continuous highlight shoulder.
-      const light =
-        normalized <= 0.7 ? normalized : 1 - 0.09 / (normalized - 0.4);
+      const light = shaped <= 0.7 ? shaped : 1 - 0.09 / (shaped - 0.4);
       const scale = luminance > 0 ? light / luminance : 0;
       const peak = Math.max(r, g, b) * scale - light;
       const chroma = peak > 1 - light ? (1 - light) / peak : 1;
@@ -647,5 +735,5 @@ function render(
       if (channels === 4) pixels[j + 3] = alpha?.[pixel] ?? 255;
     }
   }
-  return { pixels, width: outWidth, height: outHeight };
+  return { pixels, width: outWidth, height: outHeight, tonalInputHistogram };
 }
