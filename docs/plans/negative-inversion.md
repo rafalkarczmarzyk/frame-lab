@@ -16,8 +16,8 @@ Auto szacuje bazę z 99. percentyla każdego kanału i używa stałych proporcji
 wykładników RGB. Domyślne wartości nowych kontrolek mają odtwarzać ten wynik.
 Plan obejmuje JPEG i PNG w webie i na desktopie oraz CR3 na macOS.
 Kalibracja rolki pozostaje [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
-Analyze crop, regulowany margines analizy, Output Level i Cool/Warm to
-osobne kandydatury do oceny po wdrożeniu tej funkcji.
+[Obszar analizy](analysis-area.md) ma osobny plan. Output Level i Cool/Warm
+pozostają osobnymi kandydaturami do oceny.
 
 [Film Negative w RawTherapee 5.13](https://github.com/RawTherapee/RawTherapee/blob/5.13/rtengine/filmnegativeproc.cc)
 też stosuje potęgę per kanał. Ustala poziom wyjścia względem referencyjnego

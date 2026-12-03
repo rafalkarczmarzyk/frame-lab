@@ -4,6 +4,7 @@ import {
   type CropSettings,
 } from './use-frame-edits';
 import { useNegativePreview } from './use-negative-preview';
+import { analyzeFullArea } from './analyze-full-area';
 import { formatBytes } from '@/lib/format-bytes';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ import {
   fullCrop,
   mapCrop,
   type CropRect,
+  type FrameCrop,
 } from '../../../../core/src/frame-crop';
 import { renderPhotoOverview } from './render-photo-overview';
 import { CropOverlay } from './crop-overlay';
@@ -65,6 +67,9 @@ import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SplitButton } from '@/components/ui/split-button';
 import {
   defaultNegativeAdjustments,
+  defaultAnalysisArea,
+  type FilmBase,
+  type AreaAnalysis,
   inversionRatio,
   type NeutralPoint,
   snapshotColorSettings,
@@ -293,11 +298,17 @@ export function NegativeWorkspace({
     mode: ColorPickerMode;
   } | null>(null);
   const [filmBasePicker, setFilmBasePicker] = useState<string | null>(null);
+  const fullAreaRequest = useRef<AbortController | null>(null);
+  const cancelFullAreaRequest = useCallback(() => {
+    fullAreaRequest.current?.abort();
+    fullAreaRequest.current = null;
+  }, []);
   const filmBaseRequest = useRef(0);
   const cancelFilmBasePicker = useCallback(() => {
     filmBaseRequest.current++;
     setFilmBasePicker(null);
-  }, []);
+    cancelFullAreaRequest();
+  }, [cancelFullAreaRequest]);
   const pickingFilmBase = invert && !!photo && filmBasePicker === documentKey;
   useLayoutEffect(() => {
     return () => {
@@ -399,6 +410,7 @@ export function NegativeWorkspace({
     requestFilmBase,
     requestFullFilmBase,
     requestNeutralCalibration,
+    requestAreaAnalysis,
     detailFile,
     setDetailFile,
   } = useNegativePreview(
@@ -507,6 +519,169 @@ export function NegativeWorkspace({
   >(null);
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
+  const areaScope = useMemo(
+    () => ({ documentKey, invert, loading, source: photo?.sourceFile }),
+    [documentKey, invert, loading, photo?.sourceFile],
+  );
+  const [areaDraft, setAreaDraft] = useState<{
+    scope: typeof areaScope;
+    original: FrameCrop;
+    area?: FrameCrop;
+    edited?: boolean;
+    pending?: boolean;
+  }>();
+  const editingArea =
+    invert && !loading && areaDraft?.scope === areaScope
+      ? areaDraft
+      : undefined;
+  const areaRequest = useRef(0);
+  const invalidateAreaRequest = useCallback(() => {
+    areaRequest.current++;
+    cancelFullAreaRequest();
+  }, [cancelFullAreaRequest]);
+  const cancelArea = useCallback(() => {
+    invalidateAreaRequest();
+    setAreaDraft(undefined);
+  }, [invalidateAreaRequest]);
+  useLayoutEffect(
+    () => invalidateAreaRequest,
+    [areaScope, invalidateAreaRequest],
+  );
+  useEffect(() => {
+    if (!editingArea) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancelArea();
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [editingArea, cancelArea]);
+  const analysisDimensions =
+    previewPositive?.sourceDimensions ?? sourceDimensions;
+  const defaultArea = defaultAnalysisArea(
+    analysisDimensions.width,
+    analysisDimensions.height,
+  );
+  const draftArea = editingArea?.area ?? defaultArea;
+  const previousArea = editingArea?.original ?? defaultArea;
+  const showPreviousArea =
+    !!editingArea?.edited &&
+    (Math.abs(draftArea.angle - previousArea.angle) > 1e-8 ||
+      (['x', 'y', 'width', 'height'] as const).some(
+        (field) =>
+          Math.abs(draftArea.rect[field] - previousArea.rect[field]) > 1e-8,
+      ));
+  const rotateAnalysisArea = (angle: number) => {
+    if (!editingArea || editingArea.pending) return;
+    setAreaDraft({
+      ...editingArea,
+      edited: true,
+      area: {
+        ...draftArea,
+        angle: angle * (orientation.mirrored ? -1 : 1),
+      },
+    });
+  };
+  const analyzeArea = (
+    area: FrameCrop,
+    filmBase: FilmBase | undefined,
+    isCurrent: () => boolean,
+    receive: (result: AreaAnalysis | undefined) => void,
+  ) => {
+    const file = photo?.sourceFile;
+    return requestAreaAnalysis({ analysisArea: area, filmBase }, (result) => {
+      if (!isCurrent()) return;
+      if (result || !file) {
+        receive(result);
+        return;
+      }
+      cancelFullAreaRequest();
+      const controller = new AbortController();
+      fullAreaRequest.current = controller;
+      const finish = (fullResult?: AreaAnalysis) => {
+        if (fullAreaRequest.current !== controller) return;
+        fullAreaRequest.current = null;
+        if (isCurrent()) receive(fullResult);
+      };
+      void analyzeFullArea(file, area, filmBase, controller.signal).then(
+        finish,
+        () => finish(),
+      );
+    });
+  };
+  const saveAnalysisArea = () => {
+    if (!editingArea || editingArea.pending) return;
+    if (editingArea.area === adjustments.areaAnalysis?.area) {
+      cancelArea();
+      return;
+    }
+    const commit = (patch: Partial<NegativeAdjustments>) => {
+      commitEdit();
+      adjust(
+        {
+          ...patch,
+          neutralGains: undefined,
+          neutralAnalysis: undefined,
+        },
+        documentKey,
+        'Change analysis area',
+      );
+      cancelArea();
+    };
+    if (!editingArea.area) {
+      commit({ areaAnalysis: undefined });
+      return;
+    }
+    const requestId = ++areaRequest.current;
+    const accepted = analyzeArea(
+      editingArea.area,
+      adjustments.filmBase,
+      () => areaRequest.current === requestId,
+      (areaAnalysis) => {
+        if (areaAnalysis) commit({ areaAnalysis });
+        else {
+          setAreaDraft(editingArea);
+          showPhotoFeedback(
+            'Select a larger area with usable scan detail.',
+            'error',
+          );
+        }
+      },
+    );
+    if (accepted) setAreaDraft({ ...editingArea, pending: true });
+    else showPhotoFeedback('The scan is busy. Try again.', 'error');
+  };
+  const applyFilmBase = (filmBase?: FilmBase, point?: NeutralPoint) => {
+    const commit = (patch: Partial<NegativeAdjustments>) => {
+      commitEdit();
+      adjust(
+        patch,
+        documentKey,
+        filmBase ? 'Sample film base' : 'Clear film base',
+        undefined,
+        point && { mode: 'film-base', point },
+      );
+    };
+    const area = adjustments.areaAnalysis?.area;
+    if (!area) {
+      commit({ filmBase });
+      return;
+    }
+    const requestId = filmBaseRequest.current;
+    const accepted = analyzeArea(
+      area,
+      filmBase,
+      () => filmBaseRequest.current === requestId,
+      (areaAnalysis) => {
+        if (areaAnalysis) commit({ filmBase, areaAnalysis });
+        else
+          showPhotoFeedback(
+            'Could not update the film base for this analysis area.',
+            'error',
+          );
+      },
+    );
+    if (!accepted) showPhotoFeedback('The scan is busy. Try again.', 'error');
+  };
   const displayCrop = (rect: CropRect) =>
     mapCrop(rect, (point) => orientPoint(point, orientation));
   const sourceCrop = (rect: CropRect) =>
@@ -515,7 +690,10 @@ export function NegativeWorkspace({
     () => mapCrop(crop.rect, (point) => orientPoint(point, orientation)),
     [crop.rect, orientation],
   );
-  const cropped = !editingCrop && (crop.rect !== fullCrop || crop.angle !== 0);
+  const cropped =
+    !editingCrop &&
+    !editingArea &&
+    (crop.rect !== fullCrop || crop.angle !== 0);
   const output = useMemo(
     () => ({
       width: cropped ? selectedRect.width * width : width,
@@ -567,6 +745,11 @@ export function NegativeWorkspace({
   }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
   const displaySize = output;
+  const areaViewKey = `analysis-area:${documentKey}`;
+  const navigationKeys = useMemo(
+    () => (editingArea && viewKeys ? [...viewKeys, areaViewKey] : viewKeys),
+    [viewKeys, areaViewKey, editingArea],
+  );
   const navigation = usePhotoView({
     preservePixelScale: !!rawFile,
     fitMargin,
@@ -574,9 +757,9 @@ export function NegativeWorkspace({
     host,
     photo: displaySize,
     viewport,
-    documentKey,
+    documentKey: editingArea ? areaViewKey : documentKey,
     disabled,
-    liveKeys: viewKeys,
+    liveKeys: navigationKeys,
     orientation,
   });
   const { scale, x, y } = navigation.state.view;
@@ -592,11 +775,20 @@ export function NegativeWorkspace({
         previewSize.height / sourceDimensions.height,
       );
   useEffect(() => {
+    if (editingArea) return;
     const next = invert && needsMorePixels && !loading ? rawFile : undefined;
     if (next === detailFile) return;
     const frame = requestAnimationFrame(() => setDetailFile(next));
     return () => cancelAnimationFrame(frame);
-  }, [invert, needsMorePixels, loading, rawFile, detailFile, setDetailFile]);
+  }, [
+    editingArea,
+    invert,
+    needsMorePixels,
+    loading,
+    rawFile,
+    detailFile,
+    setDetailFile,
+  ]);
   useEffect(() => {
     if (
       !invert &&
@@ -749,7 +941,8 @@ export function NegativeWorkspace({
   ]);
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
-  const historyDisabled = !photo || loading || exporting || !!editingCrop;
+  const historyDisabled =
+    !photo || loading || exporting || !!editingCrop || !!editingArea;
   const historyCommand = useRef({ historyDisabled, restoreHistory });
   useLayoutEffect(() => {
     historyCommand.current = { historyDisabled, restoreHistory };
@@ -948,6 +1141,7 @@ export function NegativeWorkspace({
           onClick={(event) => {
             if (
               editingCrop ||
+              editingArea ||
               (!pickingFilmBase && !activeColorPicker && !neutralPicker)
             )
               return;
@@ -1016,17 +1210,7 @@ export function NegativeWorkspace({
                     );
                     return;
                   }
-                  commitEdit();
-                  adjust(
-                    { filmBase },
-                    documentKey,
-                    'Sample film base',
-                    undefined,
-                    {
-                      mode: 'film-base',
-                      point: source,
-                    },
-                  );
+                  applyFilmBase(filmBase, source);
                 })
               ) {
                 filmBaseRequest.current = requestId;
@@ -1234,6 +1418,41 @@ export function NegativeWorkspace({
                     </Group>
                   </Layer>
                 </Stage>
+                {editingArea && (
+                  <CropOverlay
+                    key={areaViewKey}
+                    label="Analysis area selection"
+                    overscan={0}
+                    rect={displayCrop(draftArea.rect)}
+                    referenceArea={
+                      showPreviousArea
+                        ? {
+                            rect: displayCrop(previousArea.rect),
+                            angle:
+                              previousArea.angle *
+                              (orientation.mirrored ? -1 : 1),
+                          }
+                        : undefined
+                    }
+                    angle={draftArea.angle * (orientation.mirrored ? -1 : 1)}
+                    onRotate={rotateAnalysisArea}
+                    width={width * scale}
+                    height={height * scale}
+                    x={x}
+                    y={y}
+                    onChange={(rect) => {
+                      if (editingArea.pending) return;
+                      setAreaDraft({
+                        ...editingArea,
+                        edited: true,
+                        area: {
+                          ...draftArea,
+                          rect: sourceCrop(rect),
+                        },
+                      });
+                    }}
+                  />
+                )}
                 {editingCrop && (
                   <CropOverlay
                     key={documentKey}
@@ -1419,7 +1638,10 @@ export function NegativeWorkspace({
                           aria-label={description}
                           icon={<Icon aria-hidden="true" />}
                           disabled={
-                            !!editingCrop || !onSetOrientation || loading
+                            !!editingCrop ||
+                            !!editingArea ||
+                            !onSetOrientation ||
+                            loading
                           }
                           onClick={() => orientPhoto(action)}
                         >
@@ -1436,6 +1658,7 @@ export function NegativeWorkspace({
                   icon={<RotateCcw aria-hidden="true" />}
                   disabled={
                     !!editingCrop ||
+                    !!editingArea ||
                     !onSetOrientation ||
                     loading ||
                     (!orientation.quarterTurns && !orientation.mirrored)
@@ -1459,7 +1682,7 @@ export function NegativeWorkspace({
                 aria-label="Crop aspect ratio"
                 options={cropRatios}
                 value={(editingCrop ?? crop).proportion}
-                disabled={disabled}
+                disabled={disabled || !!editingArea}
                 onValueChange={(proportion) =>
                   changeCropRatio({
                     ...(editingCrop ?? crop),
@@ -1479,7 +1702,7 @@ export function NegativeWorkspace({
                     (editingCrop ?? crop).angle *
                     (orientation.mirrored ? -1 : 1)
                   }
-                  disabled={disabled}
+                  disabled={disabled || !!editingArea}
                   onValueChange={(angle) =>
                     setCropDraft({
                       ...(editingCrop ?? crop),
@@ -1524,7 +1747,7 @@ export function NegativeWorkspace({
                     size="sm"
                     variant="outline"
                     icon={<Crop aria-hidden="true" />}
-                    disabled={disabled || pickingFilmBase}
+                    disabled={disabled || !!editingArea || pickingFilmBase}
                     onClick={() => {
                       cancelNeutralPicker();
                       setColorPicker(null);
@@ -1538,7 +1761,7 @@ export function NegativeWorkspace({
                   size="sm"
                   variant="outline"
                   icon={<RotateCcw aria-hidden="true" />}
-                  disabled={disabled}
+                  disabled={disabled || !!editingArea}
                   onClick={() => {
                     if (editingCrop)
                       setCropDraft({ ...defaultCrop, key: documentKey });
@@ -1563,12 +1786,90 @@ export function NegativeWorkspace({
                 value={process}
                 onValueChange={(next) => {
                   if (next === process) return;
+                  cancelArea();
                   setProcess(next);
                   setColorPicker(null);
                   cancelFilmBasePicker();
                   setRollThumbnails(new Map());
                 }}
               />
+              {photo &&
+                invert &&
+                (editingArea ? (
+                  <div className="space-y-2">
+                    <p
+                      aria-hidden={!showPreviousArea}
+                      className={
+                        showPreviousArea
+                          ? 'text-xs text-content-secondary'
+                          : 'invisible text-xs'
+                      }
+                    >
+                      Dashed outline shows the area currently used by Auto.
+                    </p>
+                    <NumberField
+                      label="Analysis area angle"
+                      unit="°"
+                      min={-45}
+                      max={45}
+                      step={0.1}
+                      value={
+                        (editingArea.area ?? defaultArea).angle *
+                        (orientation.mirrored ? -1 : 1)
+                      }
+                      disabled={editingArea.pending}
+                      onValueChange={rotateAnalysisArea}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={editingArea.pending || disabled}
+                        onClick={saveAnalysisArea}
+                      >
+                        {editingArea.pending ? 'Analyzing…' : 'Apply'}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={cancelArea}>
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!editingArea.area || editingArea.pending}
+                        onClick={() =>
+                          setAreaDraft({
+                            ...editingArea,
+                            area: undefined,
+                            edited: true,
+                          })
+                        }
+                      >
+                        Reset to default
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<Crop aria-hidden="true" />}
+                    disabled={
+                      disabled || !!editingCrop || !!editingArea || !positive
+                    }
+                    onClick={() => {
+                      cancelFilmBasePicker();
+                      cancelNeutralPicker();
+                      setColorPicker(null);
+                      const area = adjustments.areaAnalysis?.area;
+                      setAreaDraft({
+                        scope: areaScope,
+                        original: area ?? defaultArea,
+                        area,
+                      });
+                    }}
+                  >
+                    Analysis area
+                  </Button>
+                ))}
               {photo && invert && (
                 <div className="space-y-2 pb-1">
                   <div className="flex flex-wrap gap-2">
@@ -1578,7 +1879,12 @@ export function NegativeWorkspace({
                         tooltip="Sample a clean, unexposed area of the film edge."
                         className={pickerButtonClassName}
                         aria-pressed={pickingFilmBase}
-                        disabled={disabled || !!editingCrop || !positive}
+                        disabled={
+                          disabled ||
+                          !!editingCrop ||
+                          !!editingArea ||
+                          !positive
+                        }
                         onClick={() => {
                           if (pickingFilmBase) {
                             cancelFilmBasePicker();
@@ -1598,15 +1904,13 @@ export function NegativeWorkspace({
                       size="sm"
                       variant="outline"
                       className="gap-1 px-2 text-xs"
-                      disabled={disabled || !adjustments.filmBase}
+                      disabled={
+                        disabled || !!editingArea || !adjustments.filmBase
+                      }
                       onClick={() => {
                         filmBaseRequest.current++;
 
-                        adjust(
-                          { filmBase: undefined },
-                          documentKey,
-                          'Clear film base',
-                        );
+                        applyFilmBase();
                       }}
                     >
                       Clear sample
@@ -1641,7 +1945,12 @@ export function NegativeWorkspace({
                         label="Pick neutral spots"
                         tooltip="Sample two neutral gray areas of different brightness."
                         className={pickerButtonClassName}
-                        disabled={disabled || !positive || !!editingCrop}
+                        disabled={
+                          disabled ||
+                          !positive ||
+                          !!editingCrop ||
+                          !!editingArea
+                        }
                         aria-pressed={!!neutralPicker}
                         onClick={() => {
                           cancelFilmBasePicker();
@@ -1659,7 +1968,11 @@ export function NegativeWorkspace({
                       variant="outline"
                       className="gap-1 px-2 text-xs"
                       aria-label="Clear neutral spots sample"
-                      disabled={disabled || !adjustments.neutralAnalysis}
+                      disabled={
+                        disabled ||
+                        !!editingArea ||
+                        !adjustments.neutralAnalysis
+                      }
                       onClick={() => {
                         invalidateNeutralRequest();
                         if (neutralPicker) setNeutralPicker({});
@@ -1773,7 +2086,7 @@ export function NegativeWorkspace({
                             }
                             className={pickerButtonClassName}
                             aria-pressed={activeColorPicker === mode}
-                            disabled={!positive}
+                            disabled={!positive || !!editingArea}
                             onClick={() => {
                               cancelFilmBasePicker();
                               cancelNeutralPicker();

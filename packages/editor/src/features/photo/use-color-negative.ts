@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
 import { previewRasterSize } from './read-negative-source';
 import type {
+  AreaAnalysis,
   FilmBase,
   NeutralCalibration,
   NegativeAdjustments,
@@ -16,6 +17,7 @@ type Preview = {
   image: ImageBitmap;
   overviewUrl: string;
   adjustments: NegativeAdjustments;
+  sourceDimensions: { width: number; height: number };
   scanHistogram?: PhotoHistogram;
   positiveHistogram?: PhotoHistogram;
 };
@@ -36,6 +38,12 @@ type NeutralRequest = Extract<NegativeWorkerInput, { neutralPoints: unknown }>;
 type SampleNeutral = (
   input: NeutralRequest,
   receive: (result: NeutralCalibration | undefined) => void,
+) => boolean;
+
+type AreaRequest = Extract<NegativeWorkerInput, { analysisArea: unknown }>;
+type AnalyzeArea = (
+  input: AreaRequest,
+  receive: (result: AreaAnalysis | undefined) => void,
 ) => boolean;
 
 export function useColorNegative(
@@ -78,6 +86,11 @@ export function useColorNegative(
     (input, receive) => neutralWorker.current?.(input, receive) ?? false,
     [],
   );
+  const areaWorker = useRef<AnalyzeArea | null>(null);
+  const requestAreaAnalysis = useCallback<AnalyzeArea>(
+    (input, receive) => areaWorker.current?.(input, receive) ?? false,
+    [],
+  );
   const updateWorker = useRef<((next: NegativeAdjustments) => void) | null>(
     null,
   );
@@ -112,6 +125,7 @@ export function useColorNegative(
     const cached =
       retained?.adjustments === latest.current ? retained : undefined;
     let scanHistogram = cached?.scanHistogram;
+    let sourceDimensions = cached?.sourceDimensions;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let desired = { adjustments: latest.current, draft: false };
     let inFlight: typeof desired | undefined;
@@ -182,6 +196,20 @@ export function useColorNegative(
     };
     neutralWorker.current = sampleNeutral;
 
+    let onArea: Parameters<AnalyzeArea>[1] | undefined;
+    let pendingArea: AreaRequest | undefined;
+    const analyzeArea: AnalyzeArea = (input, receive) => {
+      if (failed || onArea) return false;
+      onArea = receive;
+      if (worker && ready) worker.postMessage(input);
+      else {
+        pendingArea = input;
+        start();
+      }
+      return true;
+    };
+    areaWorker.current = analyzeArea;
+
     const fail = (error: string) => {
       failed = true;
       const receive = onSample;
@@ -189,6 +217,8 @@ export function useColorNegative(
       receive?.(undefined);
       onNeutral?.(undefined);
       onNeutral = undefined;
+      onArea?.(undefined);
+      onArea = undefined;
       ready = false;
       if (active) setRendered({ request, result: { error } });
       worker?.terminate();
@@ -207,6 +237,12 @@ export function useColorNegative(
         },
       );
       worker.onmessage = ({ data }: MessageEvent<NegativeWorkerResult>) => {
+        if ('areaAnalysis' in data) {
+          const receive = onArea;
+          onArea = undefined;
+          if (active) receive?.(data.areaAnalysis);
+          return;
+        }
         if ('neutralCalibration' in data) {
           const receive = onNeutral;
           onNeutral = undefined;
@@ -225,6 +261,7 @@ export function useColorNegative(
         }
         if ('ready' in data) {
           if (!active) return;
+          sourceDimensions = data.dimensions;
           if (data.scanHistogram) {
             scanHistogram = data.scanHistogram;
             setMeasured({ request, histogram: scanHistogram });
@@ -240,6 +277,10 @@ export function useColorNegative(
             worker?.postMessage(pendingNeutral);
             pendingNeutral = undefined;
           }
+          if (pendingArea) {
+            worker?.postMessage(pendingArea);
+            pendingArea = undefined;
+          }
           if (desired.adjustments !== cached?.adjustments) pump();
           return;
         }
@@ -249,11 +290,16 @@ export function useColorNegative(
         }
         const completed = inFlight;
         inFlight = undefined;
-        if (completed && (completed.draft || completed === desired)) {
+        if (
+          sourceDimensions &&
+          completed &&
+          (completed.draft || completed === desired)
+        ) {
           const result = {
             image: data.image,
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
+            sourceDimensions,
             scanHistogram,
             positiveHistogram: data.positiveHistogram,
           };
@@ -326,6 +372,8 @@ export function useColorNegative(
       controller.abort();
       onSample = undefined;
       onNeutral = undefined;
+      onArea = undefined;
+      if (areaWorker.current === analyzeArea) areaWorker.current = null;
       if (neutralWorker.current === sampleNeutral) neutralWorker.current = null;
       if (sampleWorker.current === sample) sampleWorker.current = null;
       clearTimeout(timer);
@@ -381,5 +429,11 @@ export function useColorNegative(
       : result && 'image' in result
         ? result.scanHistogram
         : undefined;
-  return { result, requestFilmBase, requestNeutralCalibration, scanHistogram };
+  return {
+    result,
+    requestFilmBase,
+    requestNeutralCalibration,
+    requestAreaAnalysis,
+    scanHistogram,
+  };
 }

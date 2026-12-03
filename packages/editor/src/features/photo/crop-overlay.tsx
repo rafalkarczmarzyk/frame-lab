@@ -1,11 +1,12 @@
 import { useId, useRef, type PointerEvent } from 'react';
-import { cropOverscan, type CropRect } from '../../../../core/src/frame-crop';
+import {
+  cropOverscan,
+  type CropRect,
+  type FrameCrop,
+} from '../../../../core/src/frame-crop';
 
 const rotateCursor =
   'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724%27 height=%2724%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M19 11a7 7 0 1 0-2 6m2-11v5h-5%27 fill=%27none%27 stroke=%27black%27 stroke-width=%274%27/%3E%3Cpath d=%27M19 11a7 7 0 1 0-2 6m2-11v5h-5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27/%3E%3C/svg%3E") 12 12, grab';
-
-const minEdge = -cropOverscan;
-const maxEdge = 1 + cropOverscan;
 
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 type Handle = (typeof handles)[number];
@@ -14,6 +15,9 @@ const clamp = (n: number, min: number, max: number) =>
 
 export function CropOverlay({
   rect,
+  referenceArea,
+  label = 'Crop selection',
+  overscan = cropOverscan,
   ratio,
   angle,
   onRotate,
@@ -24,6 +28,9 @@ export function CropOverlay({
   y,
 }: {
   rect: CropRect;
+  referenceArea?: FrameCrop;
+  label?: string;
+  overscan?: number;
   ratio?: number;
   angle: number;
   onRotate: (angle: number) => void;
@@ -43,6 +50,8 @@ export function CropOverlay({
     rect: CropRect;
   } | null>(null);
   const maskId = useId();
+  const minEdge = -overscan;
+  const maxEdge = 1 + overscan;
   const centerX = (rect.x + rect.width / 2) * width;
   const centerY = (rect.y + rect.height / 2) * height;
   const pointer = (event: PointerEvent<SVGSVGElement>) => {
@@ -62,7 +71,7 @@ export function CropOverlay({
     Math.atan2(point.y - centerY, point.x - centerX);
   return (
     <svg
-      aria-label="Crop selection"
+      aria-label={label}
       className="pointer-events-none absolute z-10 overflow-visible touch-none"
       style={{ left: x, top: y, width, height }}
       onPointerDown={(event) => {
@@ -238,6 +247,19 @@ export function CropOverlay({
         mask={`url(#${maskId})`}
         pointerEvents="none"
       />
+      {referenceArea && (
+        <rect
+          x={referenceArea.rect.x * width}
+          y={referenceArea.rect.y * height}
+          width={referenceArea.rect.width * width}
+          height={referenceArea.rect.height * height}
+          fill="none"
+          stroke="white"
+          strokeDasharray="5 4"
+          transform={`rotate(${referenceArea.angle} ${(referenceArea.rect.x + referenceArea.rect.width / 2) * width} ${(referenceArea.rect.y + referenceArea.rect.height / 2) * height})`}
+          pointerEvents="none"
+        />
+      )}
       <g transform={`rotate(${angle} ${centerX} ${centerY})`}>
         <rect
           data-crop="move"

@@ -9,6 +9,9 @@ color negatives. Photos are processed locally. The interface is English.
 - On macOS, import Canon CR3 files using the system RAW decoder for the preview.
 - Automatically preview a color negative as a positive. Optionally sample the
   unexposed film edge in **Inversion** to calibrate the current frame.
+- Open **Analysis area** in **Inversion** to inspect the part of the scan used
+  for automatic calibration. Move, resize, or rotate the selection and select
+  **Apply** to update the calibration. The export crop is edited separately.
 - Choose **None** in **Inversion** to view and export the roll without
   inversion or color and tone adjustments. Crop and orientation still apply.
 - Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use

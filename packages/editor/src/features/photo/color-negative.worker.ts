@@ -1,5 +1,9 @@
 import {
+  adjustmentAnalysis,
+  analysisLevels,
   calibrateColorNegative,
+  calibrateColorNegativeArea,
+  type AreaAnalysis,
   calibrateNeutralSpots,
   type NeutralCalibration,
   type NeutralPoint,
@@ -8,6 +12,7 @@ import {
   type FilmBase,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
+import type { FrameCrop } from '../../../../core/src/frame-crop';
 import {
   readBitmapPixels,
   readLinearPpm,
@@ -27,11 +32,20 @@ export type NegativeWorkerInput =
       neutralPoints: readonly [NeutralPoint, NeutralPoint];
       calibrationSettings: NegativeAdjustments;
     }
+  | { analysisArea: FrameCrop; filmBase?: FilmBase }
+  | ({ analysisArea: FrameCrop; filmBase?: FilmBase } & (
+      { fullAnalysisFile: File } | { fullAnalysisPpm: ArrayBuffer }
+    ))
   | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
-  | { ready: true; scanHistogram?: PhotoHistogram }
+  | {
+      ready: true;
+      dimensions: { width: number; height: number };
+      scanHistogram?: PhotoHistogram;
+    }
   | { image: ImageBitmap; overview: Blob; positiveHistogram?: PhotoHistogram }
+  | { areaAnalysis: AreaAnalysis | undefined }
   | { neutralCalibration: NeutralCalibration | undefined }
   | { filmBase: FilmBase | undefined }
   | { error: string };
@@ -77,11 +91,36 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       } satisfies NegativeWorkerResult);
       return;
     }
+    if ('analysisArea' in data) {
+      const area = data.analysisArea;
+      const source =
+        'fullAnalysisFile' in data
+          ? await readRaster(data.fullAnalysisFile, true)
+          : 'fullAnalysisPpm' in data
+            ? readLinearPpm(data.fullAnalysisPpm)
+            : frame;
+      const result =
+        source && calibrateColorNegativeArea(source, area, data.filmBase);
+      self.postMessage({
+        areaAnalysis: result && { area, ...analysisLevels(result) },
+      } satisfies NegativeWorkerResult);
+      return;
+    }
     if ('neutralPoints' in data) {
-      const { filmBase, referenceExponent } = data.calibrationSettings;
+      const { filmBase, referenceExponent, areaAnalysis } =
+        data.calibrationSettings;
+      const source = frameWithBase(areaAnalysis?.base ?? filmBase);
+      const calibrated = areaAnalysis
+        ? {
+            ...source,
+            pivot: areaAnalysis.pivot,
+            black: areaAnalysis.black,
+            white: areaAnalysis.white,
+          }
+        : source;
       self.postMessage({
         neutralCalibration: calibrateNeutralSpots(
-          frameWithBase(filmBase),
+          calibrated,
           data.neutralPoints,
           referenceExponent,
         ),
@@ -103,12 +142,13 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         frame = calibrateColorNegative(rgb, width, height, alpha);
       self.postMessage({
         ready: true,
+        dimensions: { width, height },
         scanHistogram,
       } satisfies NegativeWorkerResult);
       return;
     }
     const base =
-      data.adjustments.neutralAnalysis?.base ?? data.adjustments.filmBase;
+      adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
     const { rgba, width, height } = renderColorNegative(
       frameWithBase(base),
       data.adjustments,

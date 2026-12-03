@@ -22,6 +22,7 @@ export function useNegativePreview(
     result: conversion,
     requestFilmBase,
     requestNeutralCalibration,
+    requestAreaAnalysis,
     scanHistogram,
   } = useColorNegative(
     invert || histogramVisible ? photo?.sourceFile : undefined,
@@ -56,9 +57,14 @@ export function useNegativePreview(
   // Show a fresh draft while the full-resolution RAW render catches up.
   const previewHasCurrentBase =
     previewPositive &&
-    previewPositive.adjustments.filmBase === adjustments.filmBase;
+    previewPositive.adjustments.filmBase === adjustments.filmBase &&
+    previewPositive.adjustments.areaAnalysis === adjustments.areaAnalysis &&
+    previewPositive.adjustments.neutralAnalysis === adjustments.neutralAnalysis;
   const fullHasCurrentBase =
-    fullPositive && fullPositive.adjustments.filmBase === adjustments.filmBase;
+    fullPositive &&
+    fullPositive.adjustments.filmBase === adjustments.filmBase &&
+    fullPositive.adjustments.areaAnalysis === adjustments.areaAnalysis &&
+    fullPositive.adjustments.neutralAnalysis === adjustments.neutralAnalysis;
   const positive =
     previewHasCurrentBase && !fullHasCurrentBase
       ? previewPositive
@@ -76,6 +82,7 @@ export function useNegativePreview(
     rawDetailPending,
     requestFilmBase,
     requestNeutralCalibration,
+    requestAreaAnalysis,
     requestFullFilmBase,
     scanHistogram,
     detailFile,

@@ -2,6 +2,7 @@ import { embedRasterXmp } from '../../lib/embed-raster-xmp';
 import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
 import {
+  adjustmentAnalysis,
   calibrateColorNegative,
   renderColorNegative,
   renderColorNegative16,
@@ -210,7 +211,8 @@ async function render(input: Input) {
         source.width,
         source.height,
         source.alpha,
-        input.adjustments.neutralAnalysis?.base ?? input.adjustments.filmBase,
+        adjustmentAnalysis(input.adjustments)?.base ??
+          input.adjustments.filmBase,
       )
     : undefined;
   const geometry = exportGeometry(

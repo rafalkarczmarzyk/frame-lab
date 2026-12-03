@@ -1,4 +1,7 @@
+import type { FrameCrop } from './frame-crop';
+
 const levels = 65_536;
+const defaultAnalysisMargin = 0.05;
 const channelPowers = [1.16, 1.08, 0.93];
 export const inversionRatio = { min: 0.25, max: 4, step: 0.01 };
 const luminanceWeights = [0.2126, 0.7152, 0.0722];
@@ -62,6 +65,14 @@ export function snapshotColorSettings({
 }
 
 export type FilmBase = readonly [red: number, green: number, blue: number];
+export type AnalysisLevels = {
+  base: FilmBase;
+  pivot: number;
+  black: number;
+  white: number;
+};
+export type AreaAnalysis = AnalysisLevels & { area: FrameCrop };
+
 export type NegativeAdjustments = Omit<
   ColorSettings,
   'redRatio' | 'blueRatio'
@@ -69,13 +80,10 @@ export type NegativeAdjustments = Omit<
   Partial<Pick<ColorSettings, 'redRatio' | 'blueRatio'>> & {
     filmBase?: FilmBase;
     neutralGains?: readonly [red: number, blue: number];
-    neutralAnalysis?: {
+    neutralAnalysis?: AnalysisLevels & {
       points: readonly [NeutralPoint, NeutralPoint];
-      base: FilmBase;
-      pivot: number;
-      black: number;
-      white: number;
     };
+    areaAnalysis?: AreaAnalysis;
   };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -160,18 +168,55 @@ export function sampleFilmBase(
   return base;
 }
 
+export function defaultAnalysisArea(width: number, height: number): FrameCrop {
+  const marginX = Math.floor(width * defaultAnalysisMargin);
+  const marginY = Math.floor(height * defaultAnalysisMargin);
+  return {
+    rect: {
+      x: marginX / width,
+      y: marginY / height,
+      width: (width - 2 * marginX) / width,
+      height: (height - 2 * marginY) / height,
+    },
+    angle: 0,
+  };
+}
+
 function scanInteriorSamples(
   rgb: Uint16Array,
   width: number,
   height: number,
   alpha?: Uint8Array,
 ) {
-  const stride = Math.max(1, Math.ceil(Math.sqrt((width * height) / 30_000)));
-  const marginX = Math.floor(width * 0.05);
-  const marginY = Math.floor(height * 0.05);
+  const marginX = Math.floor(width * defaultAnalysisMargin);
+  const marginY = Math.floor(height * defaultAnalysisMargin);
+  return scanSamples(rgb, width, alpha, {
+    left: marginX,
+    top: marginY,
+    right: width - marginX,
+    bottom: height - marginY,
+    stride: Math.max(1, Math.ceil(Math.sqrt((width * height) / 30_000))),
+  });
+}
+
+function scanSamples(
+  rgb: Uint16Array,
+  width: number,
+  alpha: Uint8Array | undefined,
+  bounds: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    stride: number;
+  },
+  contains?: (x: number, y: number) => boolean,
+) {
+  const { left, top, right, bottom, stride } = bounds;
   const sample: number[] = [];
-  for (let y = marginY; y < height - marginY; y += stride) {
-    for (let x = marginX; x < width - marginX; x += stride) {
+  for (let y = top; y < bottom; y += stride) {
+    for (let x = left; x < right; x += stride) {
+      if (contains && !contains(x + 0.5, y + 0.5)) continue;
       const pixel = y * width + x;
       const i = pixel * 3;
       if (
@@ -195,8 +240,81 @@ export function calibrateColorNegative(
   alpha?: Uint8Array,
   base?: FilmBase,
 ) {
-  const sample = scanInteriorSamples(rgb, width, height, alpha);
-  const filmBase = channelPowers.map((_, channel) =>
+  return calibrateSamples(
+    rgb,
+    width,
+    height,
+    alpha,
+    base,
+    scanInteriorSamples(rgb, width, height, alpha),
+  );
+}
+
+/** Analyze a rotated rectangle in source coordinates, without resampling the scan. */
+export function calibrateColorNegativeArea(
+  {
+    rgb,
+    width,
+    height,
+    alpha,
+  }: Pick<CalibratedFrame, 'rgb' | 'width' | 'height'> & { alpha?: Uint8Array },
+  { rect, angle }: FrameCrop,
+  base?: FilmBase,
+) {
+  if (
+    ![rect.x, rect.y, rect.width, rect.height, angle].every(Number.isFinite) ||
+    rect.width <= 0 ||
+    rect.height <= 0
+  )
+    return;
+
+  const halfWidth = (rect.width * width) / 2;
+  const halfHeight = (rect.height * height) / 2;
+  const centerX = rect.x * width + halfWidth;
+  const centerY = rect.y * height + halfHeight;
+  const radians = (angle * Math.PI) / 180;
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+  const radiusX = halfWidth * Math.abs(cosine) + halfHeight * Math.abs(sine);
+  const radiusY = halfWidth * Math.abs(sine) + halfHeight * Math.abs(cosine);
+  const left = Math.max(0, Math.floor(centerX - radiusX));
+  const top = Math.max(0, Math.floor(centerY - radiusY));
+  const right = Math.min(width, Math.ceil(centerX + radiusX));
+  const bottom = Math.min(height, Math.ceil(centerY + radiusY));
+  if (left >= right || top >= bottom) return;
+
+  const stride = Math.max(
+    1,
+    Math.ceil(Math.sqrt(((right - left) * (bottom - top)) / 30_000)),
+  );
+  const sample = scanSamples(
+    rgb,
+    width,
+    alpha,
+    { left, top, right, bottom, stride },
+    (x, y) => {
+      const dx = x - centerX;
+      const dy = y - centerY;
+      return (
+        Math.abs(dx * cosine + dy * sine) <= halfWidth &&
+        Math.abs(-dx * sine + dy * cosine) <= halfHeight
+      );
+    },
+  );
+  // A small group of valid pixels cannot give stable tonal percentiles.
+  if (sample.length < 16) return;
+  return calibrateSamples(rgb, width, height, alpha, base, sample);
+}
+
+function calibrateSamples(
+  rgb: Uint16Array,
+  width: number,
+  height: number,
+  alpha: Uint8Array | undefined,
+  base: FilmBase | undefined,
+  sample: number[],
+) {
+  const channelBase = (channel: number) =>
     Math.max(
       1,
       base?.[channel] ??
@@ -205,8 +323,8 @@ export function calibrateColorNegative(
           0.99,
           65_535,
         ),
-    ),
-  );
+    );
+  const filmBase: FilmBase = [channelBase(0), channelBase(1), channelBase(2)];
   const curves = channelPowers.map((power, channel) =>
     Float32Array.from({ length: levels }, (_, value) =>
       invertChannel(value, filmBase[channel]!, power),
@@ -239,6 +357,19 @@ export type NeutralCalibration = Required<
     'redRatio' | 'blueRatio' | 'neutralGains' | 'neutralAnalysis'
   >
 >;
+
+export function analysisLevels(frame: CalibratedFrame): AnalysisLevels {
+  return {
+    base: frame.filmBase,
+    pivot: frame.pivot,
+    black: frame.black,
+    white: frame.white,
+  };
+}
+
+export function adjustmentAnalysis(adjustments: NegativeAdjustments) {
+  return adjustments.neutralAnalysis ?? adjustments.areaAnalysis;
+}
 
 function neutralSample(frame: CalibratedFrame, { x, y }: NeutralPoint) {
   const { rgb, width, height, alpha } = frame;
@@ -339,10 +470,7 @@ export function calibrateNeutralSpots(
       neutralGains: [red.gain, blue.gain],
       neutralAnalysis: {
         points,
-        base: [frame.filmBase[0]!, frame.filmBase[1]!, frame.filmBase[2]!],
-        pivot: frame.pivot,
-        black: frame.black,
-        white: frame.white,
+        ...analysisLevels(frame),
       },
     };
 }
@@ -382,7 +510,7 @@ function render(
   bitDepth: 8 | 16,
   channels: 3 | 4,
 ) {
-  const { pivot, black, white } = adjustments.neutralAnalysis ?? {
+  const { pivot, black, white } = adjustmentAnalysis(adjustments) ?? {
     pivot: framePivot,
     black: frameBlack,
     white: frameWhite,
