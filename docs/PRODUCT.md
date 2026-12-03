@@ -11,6 +11,11 @@ color negatives. Photos are processed locally. The interface is English.
   unexposed film edge in **Inversion** to calibrate the current frame.
 - Choose **None** in **Inversion** to view and export the roll without
   inversion or color and tone adjustments. Crop and orientation still apply.
+- Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use
+  **Pick neutral spots** to sample two neutral areas of different brightness
+  on the positive. The sampled balance applies to the selected frame.
+  Reopen a picker to see its most recent sample. The film-base picker reveals
+  the film edge while keeping the current zoom and pan.
 - Adjust tone and color per frame, or sample a neutral area on the positive.
 - Use **Color by tone** to adjust temperature and tint separately for shadows
   and highlights.

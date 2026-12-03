@@ -21,6 +21,7 @@ export function useNegativePreview(
   const {
     result: conversion,
     requestFilmBase,
+    requestNeutralCalibration,
     scanHistogram,
   } = useColorNegative(
     invert || histogramVisible ? photo?.sourceFile : undefined,
@@ -74,6 +75,7 @@ export function useNegativePreview(
     positive,
     rawDetailPending,
     requestFilmBase,
+    requestNeutralCalibration,
     requestFullFilmBase,
     scanHistogram,
     detailFile,

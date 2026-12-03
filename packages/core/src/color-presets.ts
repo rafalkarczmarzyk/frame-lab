@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defaultNegativeAdjustments } from './color-negative';
+import { defaultNegativeAdjustments, inversionRatio } from './color-negative';
 import { presetNameLimit } from './presets';
 
 const correction = z.number().min(-100).max(100);
@@ -12,6 +12,16 @@ const colorPresetSchema = z.strictObject({
   name: z.string().trim().min(1).max(presetNameLimit),
   settings: z.strictObject({
     referenceExponent: z.number().min(0.5).max(12),
+    redRatio: z
+      .number()
+      .min(inversionRatio.min)
+      .max(inversionRatio.max)
+      .default(1),
+    blueRatio: z
+      .number()
+      .min(inversionRatio.min)
+      .max(inversionRatio.max)
+      .default(1),
     exposure: z.number().min(-4).max(4),
     contrast: correction,
     highlights: correction,

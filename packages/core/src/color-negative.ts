@@ -1,9 +1,12 @@
 const levels = 65_536;
 const channelPowers = [1.16, 1.08, 0.93];
+export const inversionRatio = { min: 0.25, max: 4, step: 0.01 };
 const luminanceWeights = [0.2126, 0.7152, 0.0722];
 
 export const defaultNegativeAdjustments = {
   referenceExponent: 1,
+  redRatio: 1,
+  blueRatio: 1,
   exposure: 0,
   contrast: 0,
   highlights: 0,
@@ -22,6 +25,8 @@ export type ColorSettings = typeof defaultNegativeAdjustments;
 
 export function snapshotColorSettings({
   referenceExponent,
+  redRatio = 1,
+  blueRatio = 1,
   exposure,
   contrast,
   highlights,
@@ -38,6 +43,8 @@ export function snapshotColorSettings({
 }: NegativeAdjustments): ColorSettings {
   return {
     referenceExponent,
+    redRatio,
+    blueRatio,
     exposure,
     contrast,
     highlights,
@@ -55,9 +62,21 @@ export function snapshotColorSettings({
 }
 
 export type FilmBase = readonly [red: number, green: number, blue: number];
-export type NegativeAdjustments = ColorSettings & {
-  filmBase?: FilmBase;
-};
+export type NegativeAdjustments = Omit<
+  ColorSettings,
+  'redRatio' | 'blueRatio'
+> &
+  Partial<Pick<ColorSettings, 'redRatio' | 'blueRatio'>> & {
+    filmBase?: FilmBase;
+    neutralGains?: readonly [red: number, blue: number];
+    neutralAnalysis?: {
+      points: readonly [NeutralPoint, NeutralPoint];
+      base: FilmBase;
+      pivot: number;
+      black: number;
+      white: number;
+    };
+  };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -78,58 +97,74 @@ export function sampleFilmBase(
   { x, y }: { x: number; y: number },
 ): FilmBase | undefined {
   if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return;
-  const radius = Math.max(
-    2,
-    Math.min(12, Math.round(Math.min(width, height) * 0.003)),
-  );
   const centerX = Math.floor(x * width);
   const centerY = Math.floor(y * height);
-  const left = Math.max(0, centerX - radius);
-  const top = Math.max(0, centerY - radius);
-  const right = Math.min(width, centerX + radius + 1);
-  const bottom = Math.min(height, centerY + radius + 1);
-  const channels: [number[], number[], number[]] = [[], [], []];
-  for (let row = top; row < bottom; row++) {
-    for (let column = left; column < right; column++) {
-      const pixel = row * width + column;
-      const i = pixel * 3;
-      const red = rgb[i] ?? 0;
-      const green = rgb[i + 1] ?? 0;
-      const blue = rgb[i + 2] ?? 0;
-      if (
-        (alpha && alpha[pixel] !== 255) ||
-        Math.min(red, green, blue) < 128 ||
-        Math.max(red, green, blue) >= 65_000
-      )
-        continue;
-      channels[0].push(red);
-      channels[1].push(green);
-      channels[2].push(blue);
+  const center = (centerY * width + centerX) * 3;
+  const isUsable = (i: number) => {
+    const red = rgb[i] ?? 0;
+    const green = rgb[i + 1] ?? 0;
+    const blue = rgb[i + 2] ?? 0;
+    return (
+      (!alpha || alpha[i / 3] === 255) &&
+      Math.min(red, green, blue) >= 128 &&
+      Math.max(red, green, blue) < 65_000
+    );
+  };
+  if (!isUsable(center)) return;
+
+  const samplePatch = (
+    radiusX: number,
+    radiusY: number,
+  ): FilmBase | undefined => {
+    const left = Math.max(0, centerX - radiusX);
+    const top = Math.max(0, centerY - radiusY);
+    const right = Math.min(width, centerX + radiusX + 1);
+    const bottom = Math.min(height, centerY + radiusY + 1);
+    const channels: [number[], number[], number[]] = [[], [], []];
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const i = (row * width + column) * 3;
+        if (!isUsable(i)) continue;
+        channels[0].push(rgb[i]!);
+        channels[1].push(rgb[i + 1]!);
+        channels[2].push(rgb[i + 2]!);
+      }
     }
+    if (channels[0].length < Math.max(3, (right - left) * (bottom - top) * 0.8))
+      return;
+    for (const [index, channel] of channels.entries()) {
+      channel.sort((a, b) => a - b);
+      const low = channel[Math.floor((channel.length - 1) * 0.1)]!;
+      const high = channel[Math.floor((channel.length - 1) * 0.9)]!;
+      const clicked = rgb[center + index]!;
+      if (Math.max(high, clicked) > Math.min(low, clicked) * 1.15) return;
+    }
+    const median = (channel: number[]) =>
+      channel[Math.floor(channel.length / 2)]!;
+    return [median(channels[0]), median(channels[1]), median(channels[2])];
+  };
+
+  // Keep the sample centered on the click, even at full RAW resolution.
+  // A one-pixel-wide film edge can still have three clean pixels along it.
+  const base = samplePatch(1, 1) ?? samplePatch(1, 0) ?? samplePatch(0, 1);
+  if (!base) return;
+
+  // A valid mask transmits at least as much light as almost all of the image.
+  // Allow some variation from scan lighting, dust and specular reflections.
+  const interior = scanInteriorSamples(rgb, width, height, alpha);
+  if (!interior.length) return;
+  for (const [channel, value] of base.entries()) {
+    const aboveBase = interior.filter((i) => rgb[i + channel]! > value * 1.03);
+    if (aboveBase.length > interior.length * 0.2) return;
   }
-  if (channels[0].length < Math.max(3, (right - left) * (bottom - top) * 0.8))
-    return;
-  for (const channel of channels) {
-    channel.sort((a, b) => a - b);
-    const low = channel[Math.floor((channel.length - 1) * 0.1)];
-    const high = channel[Math.floor((channel.length - 1) * 0.9)];
-    if (low === undefined || high === undefined || high > low * 1.15) return;
-  }
-  const median = (channel: number[]) => channel[Math.floor(channel.length / 2)];
-  const red = median(channels[0]);
-  const green = median(channels[1]);
-  const blue = median(channels[2]);
-  if (red === undefined || green === undefined || blue === undefined) return;
-  return [red, green, blue];
+  return base;
 }
 
-/** Estimate the film base and tonal range once for a decoded frame. */
-export function calibrateColorNegative(
+function scanInteriorSamples(
   rgb: Uint16Array,
   width: number,
   height: number,
   alpha?: Uint8Array,
-  base?: FilmBase,
 ) {
   const stride = Math.max(1, Math.ceil(Math.sqrt((width * height) / 30_000)));
   const marginX = Math.floor(width * 0.05);
@@ -149,8 +184,20 @@ export function calibrateColorNegative(
       sample.push(i);
     }
   }
-  const curves = channelPowers.map((power, channel) => {
-    const filmBase = Math.max(
+  return sample;
+}
+
+/** Estimate the film base and tonal range once for a decoded frame. */
+export function calibrateColorNegative(
+  rgb: Uint16Array,
+  width: number,
+  height: number,
+  alpha?: Uint8Array,
+  base?: FilmBase,
+) {
+  const sample = scanInteriorSamples(rgb, width, height, alpha);
+  const filmBase = channelPowers.map((_, channel) =>
+    Math.max(
       1,
       base?.[channel] ??
         percentile(
@@ -158,12 +205,13 @@ export function calibrateColorNegative(
           0.99,
           65_535,
         ),
-    );
-    return Float32Array.from({ length: levels }, (_, value) => {
-      const transmission = Math.max(0.0001, Math.min(1, value / filmBase));
-      return Math.expm1(-Math.log(transmission) * power);
-    });
-  });
+    ),
+  );
+  const curves = channelPowers.map((power, channel) =>
+    Float32Array.from({ length: levels }, (_, value) =>
+      invertChannel(value, filmBase[channel]!, power),
+    ),
+  );
   const luminance = sample.map((i) =>
     curves.reduce(
       (sum, curve, channel) =>
@@ -175,7 +223,128 @@ export function calibrateColorNegative(
   const pivot = Math.max(0.01, percentile([...luminance], 0.5, 1));
   const white = Math.max(0.01, percentile(luminance, 0.992, 1));
   const black = Math.min(white * 0.15, percentile(luminance, 0.02, 0));
-  return { rgb, width, height, alpha, curves, pivot, black, white };
+  return { rgb, width, height, alpha, curves, filmBase, pivot, black, white };
+}
+
+function invertChannel(value: number, base: number, power: number) {
+  const transmission = Math.max(0.0001, Math.min(1, value / base));
+  return Math.expm1(-Math.log(transmission) * power);
+}
+
+type CalibratedFrame = ReturnType<typeof calibrateColorNegative>;
+export type NeutralPoint = { x: number; y: number };
+export type NeutralCalibration = Required<
+  Pick<
+    NegativeAdjustments,
+    'redRatio' | 'blueRatio' | 'neutralGains' | 'neutralAnalysis'
+  >
+>;
+
+function neutralSample(frame: CalibratedFrame, { x, y }: NeutralPoint) {
+  const { rgb, width, height, alpha } = frame;
+  const cx = Math.floor(x * width);
+  const cy = Math.floor(y * height);
+  if (
+    !Number.isFinite(cx + cy) ||
+    cx < 0 ||
+    cy < 0 ||
+    cx >= width ||
+    cy >= height
+  )
+    return;
+  const radius = Math.max(2, Math.round(Math.min(width, height) * 0.004));
+  const channels: number[][] = [[], [], []];
+  let total = 0;
+  for (
+    let row = Math.max(0, cy - radius);
+    row <= Math.min(height - 1, cy + radius);
+    row++
+  ) {
+    for (
+      let col = Math.max(0, cx - radius);
+      col <= Math.min(width - 1, cx + radius);
+      col++
+    ) {
+      total++;
+      const pixel = row * width + col;
+      const i = pixel * 3;
+      if (alpha && alpha[pixel] !== 255) continue;
+      const r = rgb[i]!,
+        g = rgb[i + 1]!,
+        b = rgb[i + 2]!;
+      if (Math.min(r, g, b) <= 7 || Math.max(r, g, b) >= 65528) continue;
+      channels[0]!.push(r);
+      channels[1]!.push(g);
+      channels[2]!.push(b);
+    }
+  }
+  if (channels[0]!.length < Math.max(9, total * 0.9)) return;
+  return channels.map((values) => percentile(values, 0.5, 0));
+}
+
+export function calibrateNeutralSpots(
+  frame: CalibratedFrame,
+  points: readonly [NeutralPoint, NeutralPoint],
+  referenceExponent: number,
+): NeutralCalibration | undefined {
+  const first = neutralSample(frame, points[0]);
+  const second = neutralSample(frame, points[1]);
+  if (!first || !second) return;
+  const response = (sample: number[], channel: number, ratio: number) =>
+    invertChannel(
+      sample[channel]!,
+      frame.filmBase[channel]!,
+      channelPowers[channel]! * referenceExponent * ratio,
+    );
+  const [dark, light] =
+    response(first, 1, 1) <= response(second, 1, 1)
+      ? [first, second]
+      : [second, first];
+  const greenDark = response(dark, 1, 1);
+  const greenLight = response(light, 1, 1);
+  if (greenDark <= 0.005 || greenLight / greenDark < 1.25) return;
+
+  const fit = (channel: number) => {
+    const target = Math.log(greenLight / greenDark);
+    const error = (ratio: number) =>
+      Math.log(
+        response(light, channel, ratio) / response(dark, channel, ratio),
+      ) - target;
+    let { min, max } = inversionRatio;
+    const lowError = error(min);
+    const highError = error(max);
+    if (
+      !Number.isFinite(lowError) ||
+      !Number.isFinite(highError) ||
+      lowError > 0 ||
+      highError < 0
+    )
+      return;
+    for (let i = 0; i < 32; i++) {
+      const middle = (min + max) / 2;
+      if (error(middle) < 0) min = middle;
+      else max = middle;
+    }
+    const ratio = (min + max) / 2;
+    const gain = greenDark / response(dark, channel, ratio);
+    if (!Number.isFinite(gain) || gain < 0.1 || gain > 10) return;
+    return { ratio, gain };
+  };
+  const red = fit(0);
+  const blue = fit(2);
+  if (red && blue)
+    return {
+      redRatio: red.ratio,
+      blueRatio: blue.ratio,
+      neutralGains: [red.gain, blue.gain],
+      neutralAnalysis: {
+        points,
+        base: [frame.filmBase[0]!, frame.filmBase[1]!, frame.filmBase[2]!],
+        pivot: frame.pivot,
+        black: frame.black,
+        white: frame.white,
+      },
+    };
 }
 
 export function renderColorNegative(
@@ -203,15 +372,21 @@ function render(
     height,
     alpha,
     curves,
-    pivot,
-    black,
-    white,
+    filmBase,
+    pivot: framePivot,
+    black: frameBlack,
+    white: frameWhite,
   }: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
   step: number,
   bitDepth: 8 | 16,
   channels: 3 | 4,
 ) {
+  const { pivot, black, white } = adjustments.neutralAnalysis ?? {
+    pivot: framePivot,
+    black: frameBlack,
+    white: frameWhite,
+  };
   const exposure = 2 ** adjustments.exposure;
   const temperature = adjustments.temperature / 100;
   const tint = adjustments.tint / 100;
@@ -224,13 +399,25 @@ function render(
   // Scale all three inversion powers together and preserve the neutral pivot.
   const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
   const range = white - black;
-  const display = curves.map((curve) =>
-    Float32Array.from(curve, (value) =>
-      exponent === 1
-        ? value
-        : Math.expm1(Math.log1p(value) * exponent) * pivotScale,
-    ),
-  );
+  const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
+  const display = curves.map((curve, channel) => {
+    const ratio = ratios[channel]!;
+    if (ratio !== 1)
+      return Float64Array.from(
+        curve,
+        (_, value) =>
+          invertChannel(
+            value,
+            filmBase[channel]!,
+            channelPowers[channel]! * ratio * exponent,
+          ) * pivotScale,
+      );
+    if (exponent === 1) return curve;
+    return Float64Array.from(
+      curve,
+      (value) => Math.expm1(Math.log1p(value) * exponent) * pivotScale,
+    );
+  });
   const tableSize = 4096;
   const tone = Float32Array.from({ length: tableSize }, (_, index) => {
     const light = index / (tableSize - 1);
@@ -281,9 +468,15 @@ function render(
     for (let x = 0; x < width; x += step, j += channels) {
       const pixel = y * width + x;
       const i = pixel * 3;
-      const r = (red[rgb[i] ?? 0] ?? 0) * gainRed;
+      const r =
+        (red[rgb[i] ?? 0] ?? 0) *
+        gainRed *
+        (adjustments.neutralGains?.[0] ?? 1);
       const g = (green[rgb[i + 1] ?? 0] ?? 0) * gainGreen;
-      const b = (blue[rgb[i + 2] ?? 0] ?? 0) * gainBlue;
+      const b =
+        (blue[rgb[i + 2] ?? 0] ?? 0) *
+        gainBlue *
+        (adjustments.neutralGains?.[1] ?? 1);
       const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const normalized = Math.max(0, (luminance * exposure - black) / range);
       // Map luminance once for all channels, with a continuous highlight shoulder.

@@ -1,20 +1,23 @@
 # Odwracanie kolorowych negatywów
 
-Stan: suwak i układ panelu wdrożone · 2026-12-02.
+Stan: funkcja przyjęta do scalenia. Otwarte pomiary i kontrole opisano poniżej. Obecny edytor ma już
+Reference Exponent, próbkę maski filmu oraz korekty Color, Tone i Color by tone.
 Suwak Reference Exponent ma zakres 0,50–5,00. Pole liczbowe
 przyjmuje wartości do 12,00. Krok wynosi 0,05, a wartość domyślna to 1,00.
-Rozszerzony zakres czeka na ocenę na klatkach użytkownika. Sidebar
-prowadzi kolejno przez Inversion, Color i Tone. Otwarte pozostają porównanie zielonego zafarbu
-i kontrastu w Auto, ocena próbkowania dwupunktowego oraz porównanie
-regulacji kotwicy z istniejącymi suwakami.
 
-## Diagnoza i zakres
+## Cel i zakres
 
-FrameLab szacuje bazę jako 99. percentyl każdego kanału we wnętrzu
-klatki. To mogą być wartości z różnych pikseli sceny. Odwrócenie używa
-stałych wykładników RGB, a domyślna krzywa kompresuje jasne wartości
-każdego kanału osobno. Estymacja bazy, proporcje wykładników i krzywa to
-osobne hipotezy do sprawdzenia dla zieleni i małego kontrastu.
+Dodać Red Ratio i Blue Ratio do Inversion oraz akcję Pick neutral spots.
+Obie metody dostrajają inwersję pojedynczej klatki. Color by tone pozostaje
+ręczną korektą cieni i świateł na pozytywie. Dotychczasowa pipeta Color służy
+do balansu z jednego pola, a Pick film base nadal próbkuje nienaświetloną maskę.
+
+Auto szacuje bazę z 99. percentyla każdego kanału i używa stałych proporcji
+wykładników RGB. Domyślne wartości nowych kontrolek mają odtwarzać ten wynik.
+Plan obejmuje JPEG i PNG w webie i na desktopie oraz CR3 na macOS.
+Kalibracja rolki pozostaje [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
+Analyze crop, regulowany margines analizy, Output Level i Cool/Warm to
+osobne kandydatury do oceny po wdrożeniu tej funkcji.
 
 [Film Negative w RawTherapee 5.13](https://github.com/RawTherapee/RawTherapee/blob/5.13/rtengine/filmnegativeproc.cc)
 też stosuje potęgę per kanał. Ustala poziom wyjścia względem referencyjnego
@@ -25,72 +28,84 @@ balansu ustala wygląd jednego poziomu. Klatka ze świadomą dominantą
 oświetlenia służy do sprawdzenia, czy Auto nie gasi koloru sceny.
 [Kontrolki RawTherapee](https://github.com/RawTherapee/RawTherapee/blob/5.13/rtdata/languages/default).
 
-## Etapy do uzgodnienia
+## 1. Prototyp silnika i porównanie obrazów
 
-1. **Porównanie.** Użyć klatek użytkownika, w tym dostępnych par
-   IMG_4040 i IMG_4041 opisanych w [planie procesu](color-negative-process.md).
-   Zgodny kadr, orientacja i profil wyjściowy. Porównać Auto z obecnego
-   FrameLaba, warianty na identycznych liniowych pikselach i pozytyw z
-   RawTherapee. Użyć pliku PP3, jeśli jest dostępny. Porównanie różnych
-   dekoderów i profili traktować osobno. Sprawdzić neutralne obszary w
-   cieniach i półtonach, skórę, clipping oraz detale w światłach. Zanotować
-   czas do pierwszego pozytywu i czas/liczbę ruchów do akceptowalnego efektu.
-2. **Prototyp konwersji.** Osobno sprawdzić kotwicę RGB opartą o mediany,
-   dopasowanie względnych wykładników z dwóch neutralnych pól oraz
-   wspólne mapowanie jasności z łagodną kompresją świateł. Użytkownik
-   wskazał **Reference Exponent** jako szczególnie skuteczny w RawTherapee.
-   Prototyp ma zmieniać wspólny wykładnik odwracania przy zachowaniu
-   proporcji wykładników RGB i poziomu wyjściowego punktu odniesienia
-   przed mapowaniem tonalnym. Wyższa wartość powinna zwiększać kontrast
-   wokół tego punktu. Zakres i wartość domyślną dobrać na klatkach
-   testowych. Porównać wpływ każdej zmiany, także przy Color i Tone na
-   wartościach domyślnych. Sprawdzić, czy zielony zafarb jest stały,
-   czy zmienia się między cieniami a światłami. Przy słabej próbce zachować
-   ostatnie poprawne ustawienia i pokazać komunikat. Kalibracja rolki
-   próbką maski pozostaje [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
-3. **Sidebar i integracja po odbiorze prototypu.** Trzy sąsiadujące
-   sekcje z istniejącego SidebarSection. **Inversion** zawiera tryb Auto,
-   Negative / Positive oraz widoczny suwak **Reference Exponent** z
-   resetem do domyślnej wartości dla klatki. Jeśli prototyp potwierdzi
-   skuteczność dwóch próbek, dodać akcję Pick neutral spots.
-   **Color** zawiera Temperature, Tint, Saturation oraz dotychczasowe
-   Pick neutral dla korekty pozytywu. **Tone** zawiera Exposure, Contrast,
-   Highlights, Shadows, Whites i Blacks. Sekcje nie wymagają przechodzenia
-   przez kreator. Korekty Color i Tone nie uruchamiają ponownej estymacji
-   parametrów odwrócenia. Współrzędne próbek muszą uwzględniać kadr i orientację.
+- Zdefiniować Red Ratio i Blue Ratio jako mnożniki obecnych proporcji
+  wykładników względem zieleni. Wartość 1,00 odtwarza dotychczasowe
+  krzywe. Reference Exponent nadal reguluje wspólny wykładnik. Zakres
+  suwaków i walidacji presetów to 0,25–4,00 z krokiem 0,01 w edytorze.
+  Zakres jest wstępny i wymaga sprawdzenia na referencjach.
+- Próbkować małe pola z liniowego RGB, w przestrzeni używanej przez inwersję.
+  Użyć odpornych statystyk obszaru i odrzucać próbki z niewystarczającą liczbą
+  poprawnych pikseli, clippingiem, zbyt małą separacją tonalną lub wynikiem
+  poza zakresem. Kolejność rozpoznać po przewidywanej jasności pozytywu.
+- Dopasować względną zmianę odpowiedzi R/G i B/G między próbkami na
+  faktycznej krzywej FrameLab. Samo ratio wyrównuje zmianę dominanty wraz
+  z jasnością. Do ustawienia bezwzględnego balansu obu pól potrzebna jest
+  również kotwica RGB. Zweryfikować model z korektą wzmocnień R i B w torze
+  inwersji, z zielenią jako odniesieniem i z zachowaniem rozróżnienia
+  jasności. Zapisać rozwiązane parametry i sprawdzić, czy rzeczywiście
+  ograniczają błąd neutralności po renderze. Zachować maskę filmu jako
+  osobny parametr.
+- Porównać obecne Auto, ręczne ratio i kalibrację dwupunktową na
+  [IMG_4040 i IMG_4041](color-negative-process.md#klatki-odniesienia),
+  o ile lokalne źródła są dostępne, oraz na klatce z wiarygodnymi neutralnymi
+  polami i klatce z zamierzoną dominantą. Porównać ten sam kadr i przestrzeń
+  wyjściową. Zmierzyć różnicę między kanałami na neutralnych polach, obejrzeć
+  skórę, cienie i światła, zanotować czas i liczbę korekt.
+- Odbiór etapu obejmuje obrazy A/B oraz decyzję o zakresie suwaków i sposobie
+  zakotwiczenia balansu przed integracją z edytorem.
 
-### Poziom wyjścia i balans
+## 2. Integracja edytora, historii i eksportu
 
-Użytkownik wskazał **Output Level** i **Cool/Warm** jako przydatne
-przy wyrównywaniu klatek. W prototypie porównać zmianę poziomu
-kotwicy przed mapowaniem tonalnym z **Exposure** oraz zmianę balansu
-kotwicy z **Temperature**. Sprawdzić podgląd przy różnych wartościach
-Reference Exponent, dopasowując jasność półtonów albo balans neutralnego
-pola. Ocenić też światła, cienie i pozostałe kolory.
+- W Inversion użyć istniejącego SidebarSection i Slider z polem liczbowym.
+  Pick neutral spots rozpoczyna dwa kliknięcia na pozytywie. Komunikaty
+  prowadzą przez ciemniejsze i jaśniejsze neutralne pole, z akceptacją
+  odwrotnej kolejności. Pokazać pierwszą próbkę, umożliwić ponowienie drugiej
+  i anulowanie przez Escape. W trybie None akcja jest niedostępna.
+- Przeliczać kliknięcia na współrzędne źródła, uwzględniając zoom, przesunięcie,
+  obrót, odbicie, kadr i prostowanie. Próbki pobrać z tego samego bufora
+  w workerze. Związać żądanie z klatką i stanem kalibracji, odrzucić spóźniony
+  wynik po anulowaniu, zmianie klatki lub zmianie ustawień wpływających na próbkę.
+- Udane próbkowanie zapisuje ratio i kotwicę jednym krokiem undo/redo.
+  Każdy gest suwaka korzysta z istniejącego grupowania historii. Reset
+  Inversion przywraca domyślny wykładnik, ratio i kotwicę. Ponowne próbkowanie
+  zastępuje wcześniejszy wynik. Zmiana maski czyści kotwicę z próbek.
+- Przenosić ratio przez kopiowanie ustawień i presety. Kotwicę wyliczoną
+  z pikseli trzymać w sesji klatki, wraz z historią. Przy zastosowaniu
+  presetu zawierającego ustawienia inwersji usunąć wcześniejszą kotwicę.
+  Starsze presety odczytywać z ratio 1,00. Rozszerzenie schematu jest
+  addytywne. Starszy ścisły parser może odrzucić plik z nowymi polami.
+- Używać tych samych zatwierdzonych ratio i kotwicy w podglądzie roboczym,
+  detalu CR3 oraz w eksporcie klatki i ZIP. Podpiąć aktualizację pod
+  istniejące odświeżanie pozytywu, histogramu i miniatury. Zmierzyć osobno
+  wpływ ponownego wyliczania punktów tonalnych przy zmianie rozdzielczości.
+  Dla skalibrowanej klatki podgląd i eksport używają tej samej bazy,
+  punktu odniesienia, czerni i bieli ustalonych przy próbkowaniu.
 
-Proponowany punkt wyjścia dla interfejsu to jeden widoczny suwak na cel:
-**Exposure** w Tone i **Temperature** w Color. Dodatkowy suwak w
-Inversion ma sens, jeśli próba wykaże, że regulacja kotwicy daje
-praktycznie odmienny rezultat potrzebny przy odwracaniu. Samą kotwicę
-silnik może ustalać w Auto lub przy próbkowaniu.
+## 3. Weryfikacja i odbiór
 
-## Kryteria i wynik
+| AC | Kryterium | Weryfikacja |
+| --- | --- | --- |
+| AC-01 | Domyślne ratio zachowują dzisiejszy Auto. Oba suwaki dają przewidywalną zmianę kanału, a Reference Exponent i Color by tone działają nadal. | Porównanie buforów przy ustawieniach domyślnych i ręczne A/B na klatkach. |
+| AC-02 | Dwie poprawne próbki zmniejszają dominantę na obu polach. Odwrotna kolejność daje ten sam wynik, a błędne pary pozostawiają edycję bez zmian. | Dane kontrolne i ręczny odbiór na neutralnych polach, skórze i scenie z zamierzonym zafarbem. |
+| AC-03 | Kliknięcia trafiają w ten sam obszar źródła po zoomie, kadrowaniu, prostowaniu, obrocie i odbiciu. Escape i zmiana klatki anulują pobieranie. | Scenariusz interakcji na desktopie i w webie. |
+| AC-04 | Dwa kliknięcia tworzą jeden krok undo. Reset, redo, zmiana klatki, kopiowanie i presety stosują ustalone zasady. | Scenariusze historii oraz odczytu i zapisu presetów. |
+| AC-05 | Podgląd, detal CR3 i eksport klatki oraz ZIP zachowują ustaloną kalibrację. None pokazuje i eksportuje skan. | Porównanie tego samego obszaru w aplikacji i wyeksportowanym obrazie. |
+| AC-06 | Nowe kontrolki mieszczą się w istniejącym sidebarze i działają klawiaturą. | Storybook i istniejąca kompozycja wizualna. |
 
-| AC    | Oczekiwane zachowanie                                                                                                                                                    | Weryfikacja                                                                                                                                      | Wynik                                                                         |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| AC-01 | Na zgłoszonych klatkach mniej zieleni w neutralnych partiach i czytelniejsza separacja tonów przy zachowaniu detalu i zamierzonego światła                               | Porównanie A/B i ręczny odbiór użytkownika, zapis czasów i liczby korekt                                                                         | Niewykonane                                                                   |
-| AC-02 | Dwie poprawne próbki o różnej jasności pozwalają skorygować neutralność w dwóch zakresach. Zbyt podobne lub sklipowane próbki nie psują ustawień. Auto działa bez próbek | Test silnika na danych kontrolnych i odbiór na negatywach z marginesem i bez                                                                     | Niewykonane                                                                   |
-| AC-03 | Inversion → Color → Tone jest czytelne i działa po zmianie klatki                                                                                                        | Istniejąca kompozycja Storybooka, sześć scen wizualnych oraz test importu i nawigacji                                                            | Chromium e2e przeszedł. Brak wzorców wizualnych macOS                         |
-| AC-04 | Szybki podgląd, dokładny podgląd i TIFF używają tych samych parametrów kalibracji, także przy eksporcie rolki. Ustawienia są przypisane do klatki                        | Porównanie tego samego kadru, próbki po obrocie i odbiciu, CR3 na macOS oraz JPEG/PNG w Chromium. Testy desktopowe i przeglądarkowe kolejno      | Niewykonane                                                                   |
-| AC-05 | Reference Exponent zmienia kontrast odwrócenia wokół punktu odniesienia i daje się zresetować per klatka                                                                 | Test niezmienności kotwicy przed mapowaniem tonalnym. Ręczne porównanie zieleni, kontrastu i detalu podczas ruchu suwaka na klatkach użytkownika | Test jednostkowy i Chromium e2e przeszły. Użytkownik potwierdził efekt suwaka |
+Kontrola typów, build web, kompilacja desktopu i lint zmienionych plików
+przeszły. Porównanie A/B i ręczna weryfikacja AC-01–AC-06 pozostają otwarte.
+Pary CR3/TIFF z RawTherapee nie były dostępne w sprawdzonych katalogach.
+Testów automatycznych nie uruchamiano. Użytkownik zlecił przejście przez
+wszystkie etapy z commitami po etapach i odbiór na końcu.
 
-## Zgodność i wersja
+Wcześniejszy odbiór Reference Exponent potwierdził zmianę krzywej. Test
+jednostkowy i Chromium e2e przeszły dla tamtej zmiany. Odbiór rozszerzonego
+zakresu numerycznego, zgodności podglądu z TIFF-em CR3 i wzorce wizualne
+macOS pozostawały otwarte.
 
-Wspólny silnik i sidebar dla desktopu i webu. CR3 na desktopie oraz
-JPEG/PNG w istniejących ścieżkach importu. Parametry odwrócenia w modelu
-sesji per klatka, dla braku parametrów domyślnie Auto. Format presetów
-i ustawień aplikacji poza zakresem. Zmiana Auto może zmienić wygląd
-ponownie importowanych skanów. Obecna wersja to 0.0.1-alpha. Prognoza
-0.1.0-alpha dla wydania obejmującego kalibrację dwupunktową. Jeżeli
-zakres ograniczy się do ulepszenia Auto i ułożenia panelu, prognoza
-0.0.2-alpha. Etapy implementacji do odbioru osobno.
+## Wersja i dostarczenie
+
+Baza manifestów to 0.0.1-alpha. Prognoza wydania z kalibracją dwupunktową
+to 0.1.0-alpha po uwzględnieniu pozostałych zmian Unreleased. Zmiany opisano pod Unreleased.

@@ -6,7 +6,11 @@ FrameLab color presets store an `id`, a `name`, and the numeric adjustments
 in `settings`. The [color preset schema](../packages/core/src/color-presets.ts)
 validates the same JSON for imports, browser storage, and desktop files. During
 alpha the format has no version field and can change incompatibly. Incompatible
-files produce an error and are preserved.
+files produce an error and are preserved. Older presets without the Red Ratio
+and Blue Ratio settings load both at 1.00. FrameLab saves the ratios with the
+preset. The sampled balance and analysis belong to the source frame, so they
+are kept in its session history. Older FrameLab versions may reject preset
+files that contain the new ratio fields.
 
 Desktop creates `~/FrameLab/presets` when it first loads the library and stores
 one JSON file per preset. With a custom profile, it uses

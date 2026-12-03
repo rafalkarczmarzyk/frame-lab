@@ -1,5 +1,8 @@
 import {
   calibrateColorNegative,
+  calibrateNeutralSpots,
+  type NeutralCalibration,
+  type NeutralPoint,
   renderColorNegative,
   sampleFilmBase,
   type FilmBase,
@@ -20,11 +23,16 @@ export type NegativeWorkerInput =
   | (({ linearPpm: ArrayBuffer } | { file: File } | { bitmap: ImageBitmap }) & {
       histogramMode?: HistogramMode;
     })
+  | {
+      neutralPoints: readonly [NeutralPoint, NeutralPoint];
+      calibrationSettings: NegativeAdjustments;
+    }
   | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
   | { ready: true; scanHistogram?: PhotoHistogram }
   | { image: ImageBitmap; overview: Blob; positiveHistogram?: PhotoHistogram }
+  | { neutralCalibration: NeutralCalibration | undefined }
   | { filmBase: FilmBase | undefined }
   | { error: string };
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
@@ -40,11 +48,43 @@ function readPreviewBitmap(bitmap: ImageBitmap) {
   }
 }
 
+function frameWithBase(base?: FilmBase) {
+  if (!frame) throw Error('The scan is not ready.');
+  if (!base) return frame;
+  if (
+    !sampledFrame ||
+    !base.every((value, index) => value === sampledFrame?.base[index])
+  ) {
+    sampledFrame = {
+      base,
+      frame: calibrateColorNegative(
+        frame.rgb,
+        frame.width,
+        frame.height,
+        frame.alpha,
+        base,
+      ),
+    };
+  }
+  return sampledFrame.frame;
+}
+
 self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
     if ('filmBasePoint' in data) {
       self.postMessage({
         filmBase: frame && sampleFilmBase(frame, data.filmBasePoint),
+      } satisfies NegativeWorkerResult);
+      return;
+    }
+    if ('neutralPoints' in data) {
+      const { filmBase, referenceExponent } = data.calibrationSettings;
+      self.postMessage({
+        neutralCalibration: calibrateNeutralSpots(
+          frameWithBase(filmBase),
+          data.neutralPoints,
+          referenceExponent,
+        ),
       } satisfies NegativeWorkerResult);
       return;
     }
@@ -67,27 +107,10 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       } satisfies NegativeWorkerResult);
       return;
     }
-    if (!frame) throw Error('The scan is not ready.');
-    const base = data.adjustments.filmBase;
-    if (
-      base &&
-      !base.every((value, index) => value === sampledFrame?.base[index])
-    ) {
-      sampledFrame = {
-        base,
-        frame: calibrateColorNegative(
-          frame.rgb,
-          frame.width,
-          frame.height,
-          frame.alpha,
-          base,
-        ),
-      };
-    } else if (!base) {
-      sampledFrame = undefined;
-    }
+    const base =
+      data.adjustments.neutralAnalysis?.base ?? data.adjustments.filmBase;
     const { rgba, width, height } = renderColorNegative(
-      sampledFrame?.frame ?? frame,
+      frameWithBase(base),
       data.adjustments,
       data.draft ? 3 : 1,
     );

@@ -3,6 +3,7 @@ import { platform } from '@/lib/platform';
 import { previewRasterSize } from './read-negative-source';
 import type {
   FilmBase,
+  NeutralCalibration,
   NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import type {
@@ -29,6 +30,12 @@ function disposePreview(preview: Preview) {
 type SampleFilmBase = (
   point: { x: number; y: number },
   receive: (base: FilmBase | undefined) => void,
+) => boolean;
+
+type NeutralRequest = Extract<NegativeWorkerInput, { neutralPoints: unknown }>;
+type SampleNeutral = (
+  input: NeutralRequest,
+  receive: (result: NeutralCalibration | undefined) => void,
 ) => boolean;
 
 export function useColorNegative(
@@ -66,6 +73,11 @@ export function useColorNegative(
     (point, receive) => sampleWorker.current?.(point, receive) ?? false,
     [],
   );
+  const neutralWorker = useRef<SampleNeutral | null>(null);
+  const requestNeutralCalibration = useCallback<SampleNeutral>(
+    (input, receive) => neutralWorker.current?.(input, receive) ?? false,
+    [],
+  );
   const updateWorker = useRef<((next: NegativeAdjustments) => void) | null>(
     null,
   );
@@ -84,6 +96,7 @@ export function useColorNegative(
     let worker: Worker | undefined;
     const retainedPreviews = cache.current;
     let ready = false;
+    let failed = false;
     let settled: Preview | undefined;
     let started = false;
     const retained =
@@ -155,10 +168,27 @@ export function useColorNegative(
     };
     sampleWorker.current = sample;
 
+    let onNeutral: Parameters<SampleNeutral>[1] | undefined;
+    let pendingNeutral: NeutralRequest | undefined;
+    const sampleNeutral: SampleNeutral = (input, receive) => {
+      if (failed || onNeutral) return false;
+      onNeutral = receive;
+      if (worker && ready) worker.postMessage(input);
+      else {
+        pendingNeutral = input;
+        start();
+      }
+      return true;
+    };
+    neutralWorker.current = sampleNeutral;
+
     const fail = (error: string) => {
+      failed = true;
       const receive = onSample;
       onSample = undefined;
       receive?.(undefined);
+      onNeutral?.(undefined);
+      onNeutral = undefined;
       ready = false;
       if (active) setRendered({ request, result: { error } });
       worker?.terminate();
@@ -177,6 +207,12 @@ export function useColorNegative(
         },
       );
       worker.onmessage = ({ data }: MessageEvent<NegativeWorkerResult>) => {
+        if ('neutralCalibration' in data) {
+          const receive = onNeutral;
+          onNeutral = undefined;
+          if (active) receive?.(data.neutralCalibration);
+          return;
+        }
         if ('filmBase' in data) {
           const receive = onSample;
           onSample = undefined;
@@ -199,6 +235,10 @@ export function useColorNegative(
               filmBasePoint: pendingSample,
             } satisfies NegativeWorkerInput);
             pendingSample = undefined;
+          }
+          if (pendingNeutral) {
+            worker?.postMessage(pendingNeutral);
+            pendingNeutral = undefined;
           }
           if (desired.adjustments !== cached?.adjustments) pump();
           return;
@@ -285,6 +325,8 @@ export function useColorNegative(
       active = false;
       controller.abort();
       onSample = undefined;
+      onNeutral = undefined;
+      if (neutralWorker.current === sampleNeutral) neutralWorker.current = null;
       if (sampleWorker.current === sample) sampleWorker.current = null;
       clearTimeout(timer);
       if (updateWorker.current === update) updateWorker.current = null;
@@ -339,5 +381,5 @@ export function useColorNegative(
       : result && 'image' in result
         ? result.scanHistogram
         : undefined;
-  return { result, requestFilmBase, scanHistogram };
+  return { result, requestFilmBase, requestNeutralCalibration, scanHistogram };
 }

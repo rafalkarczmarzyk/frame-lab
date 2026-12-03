@@ -210,7 +210,7 @@ async function render(input: Input) {
         source.width,
         source.height,
         source.alpha,
-        input.adjustments.filmBase,
+        input.adjustments.neutralAnalysis?.base ?? input.adjustments.filmBase,
       )
     : undefined;
   const geometry = exportGeometry(

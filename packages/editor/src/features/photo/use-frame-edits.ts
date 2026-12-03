@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
+  type NeutralPoint,
 } from '../../../../core/src/color-negative';
 import { fullCrop, type CropRect } from '../../../../core/src/frame-crop';
 import { platform } from '@/lib/platform';
@@ -12,6 +13,7 @@ import {
 import { EditHistorySession } from './edit-history';
 import type { HistoryStatus } from './history-controls';
 import type { AnalogMetadata } from './analog-export-metadata';
+import type { ColorPickerMode } from './pick-color-balance';
 
 export type CropSettings = {
   rect: CropRect;
@@ -36,7 +38,10 @@ const defaultAnalogMetadata: AnalogMetadata = {
   capturedAt: '',
 };
 
+type SingleSampleMode = ColorPickerMode | 'film-base';
+
 type FrameEdits = {
+  samplePoints?: Partial<Record<SingleSampleMode, NeutralPoint>>;
   adjustments?: NegativeAdjustments;
   crop?: CropSettings;
   metadata?: AnalogMetadata;
@@ -161,6 +166,7 @@ export function useFrameEdits(
   return {
     ...exportEdits,
     adjustments,
+    samplePoints: active?.samplePoints,
     crop: active?.crop ?? defaultCrop,
     analogMetadata: active?.metadata ?? defaultAnalogMetadata,
     presetId: active?.presetId,
@@ -197,20 +203,43 @@ export function useFrameEdits(
       key = activeKey,
       label = 'Adjust color',
       presetId?: string,
+      sample?: { mode: SingleSampleMode; point: NeutralPoint },
     ) {
       update(key, label, (frame) => {
         const previous = frame.adjustments ?? defaultNegativeAdjustments;
-        const adjustments = { ...previous, ...patch };
-        if (
-          JSON.stringify(previous) === JSON.stringify(adjustments) &&
-          (presetId === undefined || frame.presetId === presetId)
-        )
-          return frame;
-        return {
+        const clearsCalibration =
+          Object.hasOwn(patch, 'filmBase') ||
+          presetId !== undefined ||
+          label === 'Paste settings';
+        const adjustments = {
+          ...previous,
+          ...(clearsCalibration
+            ? { neutralGains: undefined, neutralAnalysis: undefined }
+            : {}),
+          ...patch,
+        };
+        let samplePoints = frame.samplePoints;
+        if (sample || samplePoints) {
+          samplePoints = { ...samplePoints };
+          if (Object.hasOwn(patch, 'filmBase'))
+            delete samplePoints['film-base'];
+          if (
+            presetId !== undefined ||
+            label === 'Paste settings' ||
+            (sample && sample.mode !== 'film-base')
+          ) {
+            delete samplePoints.neutral;
+            delete samplePoints['skin-tone'];
+          }
+          if (sample) samplePoints[sample.mode] = sample.point;
+        }
+        const next = {
           ...frame,
           adjustments,
+          ...(samplePoints ? { samplePoints } : {}),
           ...(presetId === undefined ? {} : { presetId }),
         };
+        return JSON.stringify(frame) === JSON.stringify(next) ? frame : next;
       });
     },
     updateAnalogMetadata(patch: Partial<AnalogMetadata>) {

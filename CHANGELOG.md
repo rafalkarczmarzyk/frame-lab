@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fine-tune negative inversion with Red Ratio and Blue Ratio, or calibrate both from two neutral areas. Ratio adjustments are included in color presets. Older app versions may reject presets saved with the new controls.
+- Show the latest sample for each picker, display sampling errors over the photo, and keep the current framing when revealing the film edge. Sample narrow film borders and reject film-base readings that would crush the positive's shadows.
+
 - Use the FrameLab wordmark on the film canister and Film Base amber for the default canister label and primary interface accent. Use the same brand mark at all web header widths.
 
 - Undo and redo edits per photo from the toolbar, keyboard shortcuts, or the desktop Edit menu.

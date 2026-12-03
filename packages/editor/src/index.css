@@ -1120,6 +1120,9 @@ fieldset:disabled .glass-switch {
       settings-feedback-overlay-in 160ms ease-out,
       settings-feedback-out 250ms ease-in 1.75s forwards;
   }
+  .photo-settings-feedback[data-tone='error'] {
+    animation-delay: 0s, 4.25s;
+  }
   .settings-feedback-toast {
     color: var(--content-primary);
     text-shadow:

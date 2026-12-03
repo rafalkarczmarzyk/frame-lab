@@ -32,6 +32,7 @@ import { createPortal } from 'react-dom';
 import {
   ChartNoAxesCombined,
   Check,
+  CircleAlert,
   Contrast,
   CornerUpLeft,
   CornerUpRight,
@@ -64,6 +65,8 @@ import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SplitButton } from '@/components/ui/split-button';
 import {
   defaultNegativeAdjustments,
+  inversionRatio,
+  type NeutralPoint,
   snapshotColorSettings,
   type ColorSettings,
   type NegativeAdjustments,
@@ -96,16 +99,29 @@ import { ColorPresetStore } from '../presets/color-preset-store';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
-import { fitScale } from './navigator-geometry';
 import { useColorNegative } from './use-color-negative';
 import { pickColorBalance, type ColorPickerMode } from './pick-color-balance';
 import type { PhotoExportFormat } from './export-photo';
 import { usePhotoExport } from './use-photo-export';
 import type { NegativeRollExportOptions } from './export-negative-roll';
 import { defaultExportQuality } from '@/lib/export-preferences';
+import pipetteCursorSvg from './pipette-cursor.svg?raw';
 
 const fitMargin = 16;
 const pipetteCursor = `url("${new URL('./pipette-cursor.svg', import.meta.url).href}") 8 8, crosshair`;
+const neutralSampleCursors = [
+  'M25 4l2-2v7m-2 0h4',
+  'M24 4l2-2h2l1 1v2l-5 3v1h5',
+].map((digit) => {
+  const svg = pipetteCursorSvg
+    .replace('width="32"', 'width="38"')
+    .replace('viewBox="0 0 32 32"', 'viewBox="0 0 38 32"')
+    .replace(
+      '</svg>',
+      `<g transform="translate(6 0)"><path d="${digit}" stroke="#000" stroke-width="3"/><path d="${digit}" stroke="#fff"/></g></svg>`,
+    );
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 8 8, crosshair`;
+});
 const pickerButtonClassName =
   'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 const emptyDimensions = { width: 1000, height: 1000 };
@@ -241,6 +257,7 @@ export function NegativeWorkspace({
   const {
     frameAdjustments,
     adjustments,
+    samplePoints,
     crops,
     crop,
     setCrop,
@@ -275,14 +292,11 @@ export function NegativeWorkspace({
     documentKey: string;
     mode: ColorPickerMode;
   } | null>(null);
-  const [colorPickerError, setColorPickerError] = useState('');
   const [filmBasePicker, setFilmBasePicker] = useState<string | null>(null);
-  const [filmBaseError, setFilmBaseError] = useState('');
   const filmBaseRequest = useRef(0);
   const cancelFilmBasePicker = useCallback(() => {
     filmBaseRequest.current++;
     setFilmBasePicker(null);
-    setFilmBaseError('');
   }, []);
   const pickingFilmBase = invert && !!photo && filmBasePicker === documentKey;
   useLayoutEffect(() => {
@@ -321,16 +335,30 @@ export function NegativeWorkspace({
   const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
     null,
   );
-  const [settingsFeedback, setSettingsFeedback] = useState('');
+  const [photoFeedback, setPhotoFeedback] = useState<{
+    message: string;
+    tone: 'success' | 'error';
+    revision: number;
+  }>();
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
   useEffect(() => () => clearTimeout(feedbackTimer.current), []);
 
-  const showSettingsFeedback = (message: string) => {
+  const showPhotoFeedback = (
+    message: string,
+    tone: 'success' | 'error' = 'success',
+  ) => {
     clearTimeout(feedbackTimer.current);
-    setSettingsFeedback(message);
-    feedbackTimer.current = setTimeout(() => setSettingsFeedback(''), 1800);
+    setPhotoFeedback((previous) => ({
+      message,
+      tone,
+      revision: (previous?.revision ?? 0) + 1,
+    }));
+    feedbackTimer.current = setTimeout(
+      () => setPhotoFeedback(undefined),
+      tone === 'error' ? 4500 : 1800,
+    );
   };
   const settingsActions = (
     placement: 'sidebar' | 'film',
@@ -347,14 +375,14 @@ export function NegativeWorkspace({
             frameAdjustments.get(id) ?? defaultNegativeAdjustments,
           ),
         );
-        showSettingsFeedback(`Settings copied from ${name}.`);
+        showPhotoFeedback(`Settings copied from ${name}.`);
       }}
       onPaste={() => {
         if (!copiedSettings) return;
         adjust(copiedSettings, id, 'Paste settings');
         if (id !== activePhotoId && invert)
           setPendingRollPreviews((previous) => new Set(previous).add(id));
-        showSettingsFeedback(`Settings pasted to ${name}.`);
+        showPhotoFeedback(`Settings pasted to ${name}.`);
       }}
     />
   );
@@ -370,6 +398,7 @@ export function NegativeWorkspace({
     rawDetailPending,
     requestFilmBase,
     requestFullFilmBase,
+    requestNeutralCalibration,
     detailFile,
     setDetailFile,
   } = useNegativePreview(
@@ -379,6 +408,53 @@ export function NegativeWorkspace({
     adjustments,
     histogramVisible,
   );
+  const { filmBase, referenceExponent } = adjustments;
+  const neutralPickerScope = useMemo(
+    () => ({
+      documentKey,
+      filmBase,
+      referenceExponent,
+      invert,
+      crop,
+      orientation,
+    }),
+    [documentKey, filmBase, referenceExponent, invert, crop, orientation],
+  );
+  type NeutralPicker = {
+    first?: NeutralPoint;
+    second?: NeutralPoint;
+    pending?: boolean;
+  };
+  const [neutralSelection, setNeutralSelection] = useState<{
+    scope: typeof neutralPickerScope;
+    picker: NeutralPicker;
+  }>();
+  const neutralPicker =
+    neutralSelection?.scope === neutralPickerScope
+      ? neutralSelection.picker
+      : undefined;
+  const setNeutralPicker = (picker: NeutralPicker) =>
+    setNeutralSelection({ scope: neutralPickerScope, picker });
+  const neutralRequest = useRef(0);
+  const invalidateNeutralRequest = useCallback(() => {
+    neutralRequest.current++;
+  }, []);
+  const cancelNeutralPicker = useCallback(() => {
+    invalidateNeutralRequest();
+    setNeutralSelection(undefined);
+  }, [invalidateNeutralRequest]);
+  useLayoutEffect(
+    () => invalidateNeutralRequest,
+    [invalidateNeutralRequest, neutralPickerScope],
+  );
+  useEffect(() => {
+    if (!neutralPicker) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancelNeutralPicker();
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [neutralPicker, cancelNeutralPicker]);
   const activeColorPicker =
     colorPicker?.documentKey === documentKey && positive
       ? colorPicker.mode
@@ -490,16 +566,16 @@ export function NegativeWorkspace({
     return () => window.removeEventListener('keydown', cancel);
   }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
+  const displaySize = output;
   const navigation = usePhotoView({
     preservePixelScale: !!rawFile,
     fitMargin,
     panMargin: 0.25,
     host,
-    photo: output,
+    photo: displaySize,
     viewport,
     documentKey,
-    disabled:
-      disabled || pickingFilmBase || (!!activeColorPicker && !editingCrop),
+    disabled,
     liveKeys: viewKeys,
     orientation,
   });
@@ -561,17 +637,10 @@ export function NegativeWorkspace({
       : photo?.image;
   // Keep the decoded scan visible until the developed preview is ready.
   const displayImage = invert ? (positive?.image ?? image) : image;
-  const displayCropTransform = cropped && !pickingFilmBase;
-  const displaySize = pickingFilmBase ? dimensions : output;
-  const displayScale = pickingFilmBase
-    ? fitScale(dimensions, viewport, fitMargin)
-    : scale;
-  const displayX = pickingFilmBase
-    ? (viewport.width - width * displayScale) / 2
-    : x;
-  const displayY = pickingFilmBase
-    ? (viewport.height - height * displayScale) / 2
-    : y;
+  const displayCropTransform = cropped;
+  const displayScale = scale;
+  const displayX = x;
+  const displayY = y;
   const [croppedOverview, setCroppedOverview] = useState('');
   const overviewSource = invert
     ? positive?.image
@@ -778,7 +847,7 @@ export function NegativeWorkspace({
               fit={fit}
               fitMargin={fitMargin}
               scale={scale}
-              photo={output}
+              photo={displaySize}
               viewport={viewport}
               disabled={disabled}
               onZoom={navigation.zoom}
@@ -869,12 +938,19 @@ export function NegativeWorkspace({
           aria-label="Photo viewport"
           style={{
             cursor:
-              activeColorPicker || pickingFilmBase
-                ? pipetteCursor
-                : navigation.cursor,
+              navigation.cursor ??
+              (neutralPicker
+                ? neutralSampleCursors[neutralPicker.first ? 1 : 0]
+                : activeColorPicker || pickingFilmBase
+                  ? pipetteCursor
+                  : undefined),
           }}
           onClick={(event) => {
-            if (editingCrop || (!pickingFilmBase && !activeColorPicker)) return;
+            if (
+              editingCrop ||
+              (!pickingFilmBase && !activeColorPicker && !neutralPicker)
+            )
+              return;
             const rect = event.currentTarget.getBoundingClientRect();
             const localX = event.clientX - rect.left;
             const localY = event.clientY - rect.top;
@@ -885,47 +961,19 @@ export function NegativeWorkspace({
               localY < 0 ||
               localX >= viewport.width ||
               localY >= viewport.height ||
-              u < 0 ||
-              v < 0 ||
-              u >= 1 ||
-              v >= 1
+              (!pickingFilmBase && (u < 0 || v < 0 || u >= 1 || v >= 1))
             ) {
-              if (pickingFilmBase) {
-                setFilmBaseError(
-                  'Click inside the scan on the unexposed film edge.',
+              if (!neutralPicker?.pending)
+                showPhotoFeedback(
+                  pickingFilmBase
+                    ? 'Click inside the scan on the unexposed film edge.'
+                    : 'Click inside the photo to sample a color.',
+                  'error',
                 );
-              } else {
-                setColorPickerError(
-                  'Click inside the photo to sample a color.',
-                );
-              }
               return;
             }
-            if (pickingFilmBase) {
-              const point = unorientPoint({ x: u, y: v }, orientation);
-              const requestId = filmBaseRequest.current + 1;
-              const sample = fullPositive
-                ? requestFullFilmBase
-                : requestFilmBase;
-              if (
-                sample(point, (filmBase) => {
-                  if (filmBaseRequest.current !== requestId) return;
-                  if (!filmBase) {
-                    setFilmBaseError(
-                      'Could not sample that area. Choose a clean, evenly lit film edge away from holes and markings.',
-                    );
-                    return;
-                  }
-                  adjust({ filmBase }, documentKey, 'Sample film base');
-                  setFilmBaseError('');
-                })
-              ) {
-                filmBaseRequest.current = requestId;
-                setFilmBaseError('');
-              }
+            if ((!pickingFilmBase && !positive) || neutralPicker?.pending)
               return;
-            }
-            if (!activeColorPicker || !positive) return;
             const radians = (cropAngle * Math.PI) / 180;
             const dx = (u - 0.5) * output.width;
             const dy = (v - 0.5) * output.height;
@@ -944,10 +992,83 @@ export function NegativeWorkspace({
                 }
               : { x: u, y: v };
             if (point.x < 0 || point.x >= 1 || point.y < 0 || point.y >= 1) {
-              setColorPickerError('Click inside the photo to sample a color.');
+              showPhotoFeedback(
+                pickingFilmBase
+                  ? 'Click inside the scan on the unexposed film edge.'
+                  : 'Click inside the photo to sample a color.',
+                'error',
+              );
               return;
             }
             const source = unorientPoint(point, orientation);
+            if (pickingFilmBase) {
+              const requestId = filmBaseRequest.current + 1;
+              const sample = fullPositive
+                ? requestFullFilmBase
+                : requestFilmBase;
+              if (
+                sample(source, (filmBase) => {
+                  if (filmBaseRequest.current !== requestId) return;
+                  if (!filmBase) {
+                    showPhotoFeedback(
+                      'Choose a clean, evenly lit film edge away from holes and markings.',
+                      'error',
+                    );
+                    return;
+                  }
+                  commitEdit();
+                  adjust(
+                    { filmBase },
+                    documentKey,
+                    'Sample film base',
+                    undefined,
+                    {
+                      mode: 'film-base',
+                      point: source,
+                    },
+                  );
+                })
+              ) {
+                filmBaseRequest.current = requestId;
+              } else {
+                showPhotoFeedback('The scan is busy. Try again.', 'error');
+              }
+              return;
+            }
+            if (!positive) return;
+            if (neutralPicker) {
+              if (!neutralPicker.first) {
+                setNeutralPicker({ first: source });
+                return;
+              }
+              const first = neutralPicker.first;
+              const requestId = ++neutralRequest.current;
+              const accepted = requestNeutralCalibration(
+                {
+                  neutralPoints: [first, source],
+                  calibrationSettings: adjustments,
+                },
+                (calibration) => {
+                  if (neutralRequest.current !== requestId) return;
+                  if (!calibration) {
+                    setNeutralPicker({ first });
+                    showPhotoFeedback(
+                      'Choose neutral areas with more difference in brightness, or start over.',
+                      'error',
+                    );
+                    return;
+                  }
+                  commitEdit();
+                  adjust(calibration, documentKey, 'Sample neutral spots');
+                  setNeutralPicker({});
+                },
+              );
+              if (accepted)
+                setNeutralPicker({ first, second: source, pending: true });
+              else showPhotoFeedback('The scan is busy. Try again.', 'error');
+              return;
+            }
+            if (!activeColorPicker) return;
             const sampled = pickColorBalance(
               positive.image,
               source.x * positive.image.width,
@@ -956,27 +1077,85 @@ export function NegativeWorkspace({
               activeColorPicker,
             );
             if (!sampled) {
-              setColorPickerError(
+              showPhotoFeedback(
                 activeColorPicker === 'skin-tone'
-                  ? 'Could not sample that point. Try an evenly lit area of skin.'
-                  : 'Could not sample that point. Try a neutral gray area with visible detail.',
+                  ? 'Try an evenly lit area of skin.'
+                  : 'Try a neutral gray area with visible detail.',
+                'error',
               );
               return;
             }
-            adjust(sampled, documentKey, 'Sample color');
-            setColorPickerError('');
+            commitEdit();
+            adjust(sampled, documentKey, 'Sample color', undefined, {
+              mode: activeColorPicker,
+              point: source,
+            });
           }}
           className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
         >
-          {settingsFeedback && (
+          {(neutralPicker
+            ? neutralPicker.first
+              ? [neutralPicker.first, neutralPicker.second]
+              : adjustments.neutralAnalysis?.points
+            : [
+                pickingFilmBase
+                  ? samplePoints?.['film-base']
+                  : activeColorPicker
+                    ? samplePoints?.[activeColorPicker]
+                    : undefined,
+              ]
+          )?.map((point, index) => {
+            if (!point) return null;
+            const oriented = orientPoint(point, orientation);
+            let u = oriented.x;
+            let v = oriented.y;
+            if (displayCropTransform) {
+              const radians = (cropAngle * Math.PI) / 180;
+              const dx = u * width - cropCenterX;
+              const dy = v * height - cropCenterY;
+              u =
+                0.5 +
+                (dx * Math.cos(radians) + dy * Math.sin(radians)) /
+                  output.width;
+              v =
+                0.5 +
+                (-dx * Math.sin(radians) + dy * Math.cos(radians)) /
+                  output.height;
+            }
+            if (!pickingFilmBase && (u < 0 || u >= 1 || v < 0 || v >= 1))
+              return null;
+            return (
+              <span
+                key={index}
+                aria-hidden="true"
+                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-black/75 ring-1 ring-black/70"
+                style={{
+                  left: displayX + u * displaySize.width * displayScale,
+                  top: displayY + v * displaySize.height * displayScale,
+                }}
+              >
+                {neutralPicker && (
+                  <span className="absolute -top-2.5 left-2.5 text-xs leading-none font-semibold text-white [text-shadow:0_0_2px_black,0_1px_2px_black]">
+                    {index + 1}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+          {photoFeedback && (
             <div
+              key={photoFeedback.revision}
               className="photo-settings-feedback"
-              role="status"
-              aria-live="polite"
+              data-tone={photoFeedback.tone}
+              role={photoFeedback.tone === 'error' ? 'alert' : 'status'}
             >
               <div className="settings-feedback-toast flex items-center gap-3 text-2xl font-medium">
-                <Check className="size-6 shrink-0" aria-hidden="true" />
-                <span>{settingsFeedback}</span>
+                {photoFeedback.tone === 'error' ? (
+                  <CircleAlert className="size-6 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Check className="size-6 shrink-0" aria-hidden="true" />
+                )}
+                <span>{photoFeedback.message}</span>
               </div>
             </div>
           )}
@@ -1014,8 +1193,12 @@ export function NegativeWorkspace({
                       y={displayY}
                       scaleX={displayScale}
                       scaleY={displayScale}
-                      clipWidth={displaySize.width}
-                      clipHeight={displaySize.height}
+                      clipWidth={
+                        pickingFilmBase ? undefined : displaySize.width
+                      }
+                      clipHeight={
+                        pickingFilmBase ? undefined : displaySize.height
+                      }
                     >
                       {displayCropTransform && (
                         <Rect
@@ -1124,10 +1307,14 @@ export function NegativeWorkspace({
         parse={parseColorPreset}
         isModified={(preset) =>
           !!preset &&
-          Object.keys(preset.settings).some((key) => {
-            const field = key as keyof ColorSettings;
-            return preset.settings[field] !== adjustments[field];
-          })
+          (!!adjustments.neutralGains ||
+            Object.keys(preset.settings).some((key) => {
+              const field = key as keyof ColorSettings;
+              return (
+                preset.settings[field] !==
+                snapshotColorSettings(adjustments)[field]
+              );
+            }))
         }
         disabled={!activePhotoId || loading || exporting}
         onApply={(preset) => {
@@ -1145,25 +1332,22 @@ export function NegativeWorkspace({
           <PhotoNavigator
             panMargin={0.25}
             fitMargin={fitMargin}
-            photo={output}
+            photo={displaySize}
             viewport={viewport}
             view={navigation.state.view}
             preview={
-              cropped
+              displayCropTransform
                 ? croppedOverview
                 : ((invert ? positive?.overviewUrl : thumbnail) ?? '')
             }
-            orientation={cropped ? undefined : orientation}
+            orientation={displayCropTransform ? undefined : orientation}
             mode={fit ? 'fit' : 'manual'}
             status={
               loading
                 ? 'busy'
                 : !photo
                   ? 'empty'
-                  : disabled ||
-                      pickingFilmBase ||
-                      !thumbnail ||
-                      (invert && !positive)
+                  : disabled || !thumbnail || (invert && !positive)
                     ? 'busy'
                     : 'ready'
             }
@@ -1342,6 +1526,7 @@ export function NegativeWorkspace({
                     icon={<Crop aria-hidden="true" />}
                     disabled={disabled || pickingFilmBase}
                     onClick={() => {
+                      cancelNeutralPicker();
                       setColorPicker(null);
                       setCropDraft({ ...crop, key: documentKey });
                     }}
@@ -1390,7 +1575,7 @@ export function NegativeWorkspace({
                     <div className="flex items-center gap-2">
                       <IconButton
                         label="Pick film base"
-                        tooltip={false}
+                        tooltip="Sample a clean, unexposed area of the film edge."
                         className={pickerButtonClassName}
                         aria-pressed={pickingFilmBase}
                         disabled={disabled || !!editingCrop || !positive}
@@ -1400,7 +1585,8 @@ export function NegativeWorkspace({
                             return;
                           }
                           setColorPicker(null);
-                          setFilmBaseError('');
+
+                          cancelNeutralPicker();
                           setFilmBasePicker(documentKey);
                         }}
                       >
@@ -1415,7 +1601,7 @@ export function NegativeWorkspace({
                       disabled={disabled || !adjustments.filmBase}
                       onClick={() => {
                         filmBaseRequest.current++;
-                        setFilmBaseError('');
+
                         adjust(
                           { filmBase: undefined },
                           documentKey,
@@ -1426,19 +1612,6 @@ export function NegativeWorkspace({
                       Clear sample
                     </Button>
                   </div>
-                  {pickingFilmBase && filmBaseError ? (
-                    <p role="alert" className="text-xs text-notice-error">
-                      {filmBaseError}
-                    </p>
-                  ) : (
-                    <p role="status" className="text-xs text-content-secondary">
-                      {adjustments.filmBase ? 'Sampled' : 'Auto'}
-                      {pickingFilmBase &&
-                        (adjustments.filmBase
-                          ? ' · Pick another point or click the empty circle to finish.'
-                          : ' · Click a clean, unexposed area of the film edge.')}
-                    </p>
-                  )}
                 </div>
               )}
               {photo && invert && (
@@ -1460,6 +1633,75 @@ export function NegativeWorkspace({
                   />
                 </div>
               )}
+              {photo && invert && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <IconButton
+                        label="Pick neutral spots"
+                        tooltip="Sample two neutral gray areas of different brightness."
+                        className={pickerButtonClassName}
+                        disabled={disabled || !positive || !!editingCrop}
+                        aria-pressed={!!neutralPicker}
+                        onClick={() => {
+                          cancelFilmBasePicker();
+                          setColorPicker(null);
+                          if (neutralPicker) cancelNeutralPicker();
+                          else setNeutralPicker({});
+                        }}
+                      >
+                        {!neutralPicker && <Pipette aria-hidden="true" />}
+                      </IconButton>
+                      <span className="text-xs">Pick neutral spots</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1 px-2 text-xs"
+                      aria-label="Clear neutral spots sample"
+                      disabled={disabled || !adjustments.neutralAnalysis}
+                      onClick={() => {
+                        invalidateNeutralRequest();
+                        if (neutralPicker) setNeutralPicker({});
+                        adjust(
+                          {
+                            redRatio: 1,
+                            blueRatio: 1,
+                            neutralGains: undefined,
+                            neutralAnalysis: undefined,
+                          },
+                          documentKey,
+                          'Clear neutral spots sample',
+                        );
+                      }}
+                    >
+                      Clear sample
+                    </Button>
+                  </div>
+                  {(
+                    [
+                      ['redRatio', 'Red Ratio'],
+                      ['blueRatio', 'Blue Ratio'],
+                    ] as const
+                  ).map(([field, label]) => {
+                    const value = adjustments[field] ?? 1;
+                    return (
+                      <div key={field}>
+                        <p className="text-xs">{label}</p>
+                        <RangeField
+                          label={label}
+                          interaction={editInteraction(label)}
+                          value={value}
+                          valueText={value.toFixed(2)}
+                          resetValue={1}
+                          {...inversionRatio}
+                          onValueChange={(ratio) => adjust({ [field]: ratio })}
+                        />
+                      </div>
+                    );
+                  })}
+                </>
+              )}
               {fullResult && 'error' in fullResult && positive && (
                 <p role="status" className="text-xs text-content-secondary">
                   Full RAW detail is unavailable.
@@ -1480,12 +1722,19 @@ export function NegativeWorkspace({
                   aria-label="Reset inversion adjustments"
                   disabled={
                     adjustments.referenceExponent ===
-                    defaultNegativeAdjustments.referenceExponent
+                      defaultNegativeAdjustments.referenceExponent &&
+                    (adjustments.redRatio ?? 1) === 1 &&
+                    (adjustments.blueRatio ?? 1) === 1 &&
+                    !adjustments.neutralGains
                   }
                   onClick={() =>
                     adjust({
                       referenceExponent:
                         defaultNegativeAdjustments.referenceExponent,
+                      redRatio: 1,
+                      blueRatio: 1,
+                      neutralGains: undefined,
+                      neutralAnalysis: undefined,
                     })
                   }
                 >
@@ -1517,13 +1766,18 @@ export function NegativeWorkspace({
                         <div key={mode} className="flex items-center gap-2">
                           <IconButton
                             label={label}
-                            tooltip={false}
+                            tooltip={
+                              mode === 'skin-tone'
+                                ? 'Sample an evenly lit area of skin.'
+                                : 'Sample a neutral gray area with visible detail.'
+                            }
                             className={pickerButtonClassName}
                             aria-pressed={activeColorPicker === mode}
                             disabled={!positive}
                             onClick={() => {
                               cancelFilmBasePicker();
-                              setColorPickerError('');
+                              cancelNeutralPicker();
+
                               setColorPicker(
                                 activeColorPicker === mode
                                   ? null
@@ -1539,21 +1793,6 @@ export function NegativeWorkspace({
                         </div>
                       ))}
                     </div>
-                    {activeColorPicker &&
-                      (colorPickerError ? (
-                        <p role="alert" className="text-xs text-notice-error">
-                          {colorPickerError}
-                        </p>
-                      ) : (
-                        <p
-                          role="status"
-                          className="text-xs text-content-secondary"
-                        >
-                          {activeColorPicker === 'skin-tone'
-                            ? 'Click an evenly lit area of skin in the positive.'
-                            : 'Click a neutral gray area in the positive.'}
-                        </p>
-                      ))}
                   </div>
                 )}
                 {controls.map(([field, label]) => {
