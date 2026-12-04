@@ -16,8 +16,7 @@ const stage = await mkdtemp(join(tmpdir(), 'framelab-dist-'));
 const root = process.cwd();
 const useComposer =
   process.platform === 'darwin' && (await configureDesktopTools());
-const libraw =
-  process.platform === 'darwin' ? await desktopLibRawDirectory() : undefined;
+const libraw = await desktopLibRawDirectory();
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 const electron = JSON.parse(
   await readFile('node_modules/electron/package.json', 'utf8'),
@@ -97,7 +96,7 @@ await build({
     artifactName: 'FrameLab-${version}-${os}-${arch}.${ext}',
     mac: {
       target: ['dmg'],
-      extraResources: libraw ? [{ from: libraw, to: 'libraw' }] : [],
+      extraResources: [{ from: libraw, to: 'libraw' }],
       icon: resolve(
         root,
         useComposer

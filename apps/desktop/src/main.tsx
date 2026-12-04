@@ -27,11 +27,15 @@ declare global {
         register(pathname: string): ReturnType<DesktopPhotoEdits['register']>;
       };
       photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
+      rawAvailable(): Promise<boolean>;
       identifyRaw(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
       decodeRawPhoto(bytes: ArrayBuffer): Promise<ArrayBuffer>;
-      decodeRawPhotoLinear(bytes: ArrayBuffer, id: string): Promise<ArrayBuffer>;
+      decodeRawPhotoLinear(
+        bytes: ArrayBuffer,
+        id: string,
+      ): Promise<ArrayBuffer>;
       beginRawLinearFull(
         bytes: ArrayBuffer,
         id: string,
@@ -131,7 +135,7 @@ async function decodeRaw<T>(
 let fullDecodeQueue = Promise.resolve();
 const recentPhotoPaths = new WeakMap<File, string>();
 configurePlatform({
-  ...(desktop.platform === 'darwin'
+  ...((await desktop.rawAvailable())
     ? {
         identifyRaw: desktop.identifyRaw,
         decodeRawPhoto: desktop.decodeRawPhoto,

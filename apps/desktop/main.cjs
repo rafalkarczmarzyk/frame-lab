@@ -35,7 +35,9 @@ const recentPhotosLimit = 10;
 const isPhotoPath = (pathname) =>
   typeof pathname === 'string' &&
   path.isAbsolute(pathname) &&
-  /\.(?:png|jpe?g|crw|cr2|cr3|nef|nrw|arw|srf|sr2|raf|rw2|raw|rwl|orf|ori|pef|ptx|srw|dng|3fr|fff|iiq|x3f|erf|kdc|dcr|mrw|mos|mef|mdc|r3d|bay|cap|eip|gpr|obm|rwz)$/iu.test(pathname);
+  /\.(?:png|jpe?g|crw|cr2|cr3|nef|nrw|arw|srf|sr2|raf|rw2|raw|rwl|orf|ori|pef|ptx|srw|dng|3fr|fff|iiq|x3f|erf|kdc|dcr|mrw|mos|mef|mdc|r3d|bay|cap|eip|gpr|obm|rwz)$/iu.test(
+    pathname,
+  );
 
 function readRecentPhotos() {
   try {
@@ -165,10 +167,15 @@ app.whenReady().then(async () => {
     recentPhotos = next;
     updateApplicationMenu();
   };
-  if (process.platform === 'darwin') {
-    const libraw = app.isPackaged
-      ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
-      : process.env.FRAMELAB_LIBRAW;
+  const rawExecutableSuffix = process.platform === 'win32' ? '.exe' : '';
+  const libraw = app.isPackaged
+    ? path.join(
+        process.resourcesPath,
+        'libraw',
+        'dcraw_emu' + rawExecutableSuffix,
+      )
+    : process.env.FRAMELAB_LIBRAW;
+  if (libraw || process.platform === 'darwin') {
     ipcMain.handle('photo-identify-raw', async (event, bytes) => {
       if (!trusted(event) || !validRawInput(bytes))
         throw Error('Invalid RAW file.');
@@ -180,7 +187,7 @@ app.whenReady().then(async () => {
         const source = path.join(directory, 'source.raw');
         await writeFile(source, Buffer.from(bytes));
         const { stdout } = await runFile(
-          path.join(path.dirname(libraw), 'raw-identify'),
+          path.join(path.dirname(libraw), 'raw-identify' + rawExecutableSuffix),
           ['-v', source],
           { timeout: 10_000, maxBuffer: 128 * 1024 },
         );
@@ -289,6 +296,7 @@ app.whenReady().then(async () => {
             try {
               return await decodeLibRawPreview(libraw, source);
             } catch (error) {
+              if (process.platform !== 'darwin') throw error;
               console.warn(
                 'LibRaw preview failed; falling back to macOS RAW.',
                 error.message,
@@ -361,6 +369,10 @@ app.whenReady().then(async () => {
     return photo;
   };
   ipcMain.handle('photo-edits-register', photoEditRequest(registerPhoto));
+  ipcMain.handle(
+    'raw-available',
+    (event) => trusted(event) && (!!libraw || process.platform === 'darwin'),
+  );
   ipcMain.handle(
     'recent-photo-register',
     photoEditRequest((owner, pathname) => {

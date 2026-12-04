@@ -48,7 +48,8 @@ każdym, bez czekania na odbiór między etapami.
    i pełna zgodność kompilacji dekompresorów pozostają do potwierdzenia.
 2. **Windows i Linux.** Dołączyć natywny LibRaw z tą samą wersją i zakresem
    dekoderów do obu paczek. Użyć interfejsu z etapu macOS. Sprawdzić gotowe
-   paczki na tych samych plikach i przekazać do oceny.
+   paczki na tych samych plikach. Integracja paczek gotowa, typecheck przeszedł.
+   Uruchomienie paczek Windows/Linux i dokładny zakres kompilacji do potwierdzenia.
 3. **Web.** Podłączyć LibRaw w WebAssembly przez ten sam interfejs. Sprawdzić
    zgodność opcjonalnych dekoderów, limity pamięci, anulowanie i eksport dużych
    RAW-ów. Przekazać do oceny porównanie webu i desktopu.

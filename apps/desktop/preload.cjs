@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
       ipcRenderer.invoke('recent-photo-register', pathname),
   },
   platform: process.platform,
+  rawAvailable: () => ipcRenderer.invoke('raw-available'),
   identifyRaw: (bytes) => ipcRenderer.invoke('photo-identify-raw', bytes),
   decodeRawPhoto: (bytes) => ipcRenderer.invoke('photo-decode-raw', bytes),
   decodeRawPhotoLinear: (bytes, id) =>
