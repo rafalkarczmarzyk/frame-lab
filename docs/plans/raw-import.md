@@ -52,7 +52,10 @@ każdym, bez czekania na odbiór między etapami.
    Uruchomienie paczek Windows/Linux i dokładny zakres kompilacji do potwierdzenia.
 3. **Web.** Podłączyć LibRaw w WebAssembly przez ten sam interfejs. Sprawdzić
    zgodność opcjonalnych dekoderów, limity pamięci, anulowanie i eksport dużych
-   RAW-ów. Przekazać do oceny porównanie webu i desktopu.
+   RAW-ów. Build web przechodzi i zawiera workery i plik WASM. Obecny web
+   korzysta z LibRaw 0.22.1, desktop z 0.22.3. Wspólny komplet opcjonalnych
+   dekoderów i obsługa większych RAW-ów pozostają otwarte. Dotychczasowe
+   limity wejścia to 100 MB i 50 MP. Web wymaga nagłówków COOP i COEP.
 4. Po potwierdzeniu działania na czterech platformach przygotować pierwszą
    betę na osobne polecenie. W ramach tego etapu odwzorować aktualny pipeline
    wydań FrameNote, w tym wyzwalacze i automatyczne buildy, sposób utrzymania

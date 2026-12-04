@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Import camera RAW files through LibRaw on macOS, Windows, and Linux and use full-resolution RAW data for export.
+- Import camera RAW files through LibRaw on desktop and in the browser, with full-resolution RAW export. Browser and desktop support depends on the bundled decoder.
 
 - Choose which inversion, tone, and color settings to copy. Pasting applies only the selected settings to the destination photo.
 - Show a disk icon on film roll thumbnails with saved edits, followed by an asterisk when there are unsaved changes.

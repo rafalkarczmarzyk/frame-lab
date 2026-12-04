@@ -8,6 +8,11 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
+const rawWebHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
 export default defineConfig(({ mode }) => ({
   root: fileURLToPath(
     new URL(
@@ -21,7 +26,14 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'desktop' ? 'renderer' : 'dist',
     emptyOutDir: true,
   },
-  server: { host: '0.0.0.0', port: 3000, strictPort: true },
+  server: {
+    host: '0.0.0.0',
+    port: 3000,
+    strictPort: true,
+    ...(mode !== 'desktop' ? { headers: rawWebHeaders } : {}),
+  },
+  preview: { headers: rawWebHeaders },
+  optimizeDeps: { exclude: ['libraw-wasm'] },
   plugins: [react(), tailwindcss(), legalMaterialsPlugin()],
   resolve: {
     alias: {

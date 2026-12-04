@@ -55,6 +55,14 @@ make, pkg-config, and JPEG and Little CMS development libraries for decoder
 and color profile support. FrameLab uses `raw-identify` for RAW dimensions.
 The macOS launcher can fall back to the system decoder for Canon CR3 previews.
 
+Browser RAW decoding uses the worker and WebAssembly assets from `libraw-wasm`.
+Serve the web build over HTTPS (or localhost) with
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` on the app and worker responses.
+Vite supplies these headers for development and preview. Production hosting
+must configure them for browser RAW support. The current web decoder embeds
+LibRaw 0.22.1; desktop uses 0.22.3.
+
 GitHub Actions runs web checks and packages macOS arm64, Windows x64, and
 Linux x64. Package outputs are workflow artifacts with seven-day retention.
 Publication remains a separate release step. See [source distribution](SOURCE_DISTRIBUTION.md)

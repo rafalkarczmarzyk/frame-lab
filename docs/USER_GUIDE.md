@@ -1,6 +1,6 @@
 # Inspecting a photo roll
 
-1. Choose **Add photos** and select JPEG or PNG scans. You can also drop files
+1. Choose **Add photos** and select RAW, JPEG, or PNG scans. You can also drop files
    on the viewport.
 2. Click a thumbnail in the film roll to change frames. Add more files at any
    time after the current import finishes.
@@ -14,8 +14,11 @@
 A thumbnail dims while its updated image is being prepared. The spinner
 disappears when the new image is ready.
 
-On macOS, CR3 opens with a preview and loads full detail when you zoom in.
-FrameLab keeps a copy of the CR3 source for the open session.
+FrameLab decodes camera RAW files locally with LibRaw on desktop and in the
+browser. Supported cameras and RAW variants depend on the decoder build.
+The current file limits are 100 MB, 50 megapixels and 16,384 pixels per edge.
+Canon CR3 can open with its embedded preview and load more detail when you zoom
+in. FrameLab keeps a copy of the RAW source for the open session.
 
 In **Crop**, changing **Angle** rotates the photo beneath the frame and
 its rule-of-thirds grid. Select **Done** to keep the crop you see inside
@@ -52,7 +55,7 @@ save the current positive, or choose **Export all** from the adjacent
 menu to save the roll as a ZIP with one image per frame.
 
 Export renders from the full-resolution source on demand and applies each
-frame's crop, corrections and orientation. For CR3 files, the exported
+frame's crop, corrections and orientation. For RAW files, the exported
 dimensions before cropping follow the RAW decoder's output and can differ
 from the nominal dimensions shown in Finder. Source metadata
 is not copied and the original files remain unchanged.

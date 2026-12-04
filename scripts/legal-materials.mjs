@@ -41,6 +41,14 @@ export function packageNotice(directory) {
       ),
     ];
   }
+  if (!texts.length && manifest.name === 'libraw-wasm' && manifest.version === '1.6.0') {
+    texts = [
+      'The npm manifest declares ISC. The npm archive and upstream source commit omit a standalone license file.',
+      'Upstream source: https://github.com/ybouane/LibRaw-Wasm/tree/32fd36a9883a10c1632bc20073f1ea88cc60487a',
+      'The embedded LibRaw 0.22.1 library is separately licensed under LGPL-2.1 or CDDL-1.0.',
+      'LibRaw source and license notices: https://github.com/LibRaw/LibRaw/tree/0.22.1',
+    ];
+  }
   if (!manifest.license || !texts.length)
     throw Error(
       `Missing license material: ${manifest.name}@${manifest.version}`,
@@ -127,6 +135,7 @@ function developmentPackages() {
   const p = JSON.parse(read(join(repositoryRoot, 'package.json')));
   for (const name of Object.keys(p.dependencies)) visit(name, repositoryRoot);
   visit('zod', join(repositoryRoot, 'packages/core'));
+  visit('libraw-wasm', join(repositoryRoot, 'apps/web'));
   return [...seen];
 }
 
