@@ -16,6 +16,7 @@ const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
 const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const runFile = require('node:util').promisify(execFile);
 const { requestUpdate } = require('./update-check.cjs');
 const { startupWindowGeometry } = require('./window-geometry.cjs');
@@ -29,6 +30,47 @@ const profile = app.commandLine.getSwitchValue('user-data-dir');
 const userData = profile || path.join(app.getPath('appData'), 'FrameLab');
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
+const recentPhotosFile = path.join(userData, 'recent-photos.json');
+const recentPhotosLimit = 10;
+const isPhotoPath = (pathname) =>
+  typeof pathname === 'string' &&
+  path.isAbsolute(pathname) &&
+  /\.(?:png|jpe?g|cr3)$/iu.test(pathname);
+
+function readRecentPhotos() {
+  try {
+    const stored = JSON.parse(fs.readFileSync(recentPhotosFile, 'utf8'));
+    if (Array.isArray(stored))
+      return [...new Set(stored.filter(isPhotoPath))].slice(
+        0,
+        recentPhotosLimit,
+      );
+  } catch (error) {
+    if (error.code !== 'ENOENT')
+      console.warn('Could not read recent photos.', error.code);
+  }
+  return [];
+}
+
+function writeRecentPhotos(photos) {
+  const temporary = recentPhotosFile + '.' + randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(photos), {
+      flag: 'wx',
+      mode: 0o600,
+    });
+    fs.renameSync(temporary, recentPhotosFile);
+  } finally {
+    try {
+      fs.rmSync(temporary, { force: true });
+    } catch (error) {
+      console.warn(
+        'Could not remove temporary recent photos list.',
+        error.code,
+      );
+    }
+  }
+}
 const {
   ColorPresetFiles,
   ConfigFile,
@@ -112,6 +154,18 @@ function validCr3(bytes) {
 }
 app.whenReady().then(async () => {
   await configuration.load();
+  let recentPhotos = readRecentPhotos();
+  const openedFromRecent = new Set();
+  const setRecentPhotos = (next) => {
+    if (
+      next.length === recentPhotos.length &&
+      next.every((photo, index) => photo === recentPhotos[index])
+    )
+      return;
+    writeRecentPhotos(next);
+    recentPhotos = next;
+    updateApplicationMenu();
+  };
   if (process.platform === 'darwin') {
     const libraw = app.isPackaged
       ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
@@ -290,11 +344,50 @@ app.whenReady().then(async () => {
       return handler(event.sender.id, ...args);
     };
   const editStorage = () => configuration.snapshot().config.editStorage;
+  const registerPhoto = async (owner, pathname) => {
+    const photo = await photoEditFiles.register(owner, pathname);
+    const source = path.normalize(pathname);
+    try {
+      setRecentPhotos(
+        [source, ...recentPhotos.filter((recent) => recent !== source)].slice(
+          0,
+          recentPhotosLimit,
+        ),
+      );
+    } catch (error) {
+      console.warn('Could not save recent photos.', error.code);
+    }
+    return photo;
+  };
+  ipcMain.handle('photo-edits-register', photoEditRequest(registerPhoto));
   ipcMain.handle(
-    'photo-edits-register',
-    photoEditRequest((owner, pathname) =>
-      photoEditFiles.register(owner, pathname),
-    ),
+    'recent-photo-register',
+    photoEditRequest((owner, pathname) => {
+      if (!openedFromRecent.has(pathname))
+        throw Error('This recent photo was not selected.');
+      return registerPhoto(owner, pathname);
+    }),
+  );
+  ipcMain.handle(
+    'recent-photo-read',
+    photoEditRequest(async (_owner, pathname) => {
+      if (!openedFromRecent.has(pathname))
+        throw Error('This recent photo was not selected.');
+      try {
+        const info = await fs.promises.stat(pathname);
+        if (!info.isFile() || info.size === 0 || info.size > 100_000_000)
+          throw Error('Invalid photo file.');
+        return {
+          name: path.basename(pathname),
+          lastModified: info.mtimeMs,
+          bytes: await readFile(pathname),
+        };
+      } catch {
+        throw Error(
+          `Could not open ${path.basename(pathname)}. Check that the photo is still available and is at most 100 MB.`,
+        );
+      }
+    }),
   );
   ipcMain.handle(
     'photo-edits-release',
@@ -575,7 +668,12 @@ app.whenReady().then(async () => {
     )
       return;
     const menu = Menu.getApplicationMenu();
-    for (const id of ['save-photo-edits', 'clear-photo-edits']) {
+    for (const id of [
+      'save-photo-edits',
+      'import-photo-edits',
+      'export-photo-edits',
+      'clear-photo-edits',
+    ]) {
       const item = menu?.getMenuItemById(id);
       if (item) item.enabled = state.active;
     }
@@ -669,8 +767,12 @@ app.whenReady().then(async () => {
       command('settings');
     }
   });
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
+  const updateApplicationMenu = () => {
+    const previous = Menu.getApplicationMenu();
+    const recentPhotoNames = recentPhotos.map((pathname) =>
+      path.basename(pathname),
+    );
+    const menu = Menu.buildFromTemplate([
       {
         label: app.getName(),
         submenu: [
@@ -698,6 +800,44 @@ app.whenReady().then(async () => {
             click: () => command('open'),
           },
           {
+            label: 'Open Recent',
+            submenu: [
+              ...recentPhotos.map((pathname, index) => ({
+                label: (recentPhotoNames.indexOf(recentPhotoNames[index]) ===
+                recentPhotoNames.lastIndexOf(recentPhotoNames[index])
+                  ? recentPhotoNames[index]
+                  : `${recentPhotoNames[index]} (${path.dirname(pathname)})`
+                ).replaceAll('&', '&&'),
+                toolTip: pathname,
+                click: () => {
+                  if (
+                    !editCommandsReady ||
+                    closePending ||
+                    window.webContents.isCrashed()
+                  )
+                    return;
+                  openedFromRecent.add(pathname);
+                  window.webContents.send('open-recent-photo', pathname);
+                },
+              })),
+              ...(recentPhotos.length ? [{ type: 'separator' }] : []),
+              {
+                label: 'Clear Recent',
+                enabled: recentPhotos.length > 0,
+                click: () => {
+                  try {
+                    setRecentPhotos([]);
+                  } catch {
+                    dialog.showErrorBox(
+                      'Could not clear recent photos',
+                      'Check that FrameLab can write to its profile folder and try again.',
+                    );
+                  }
+                },
+              },
+            ],
+          },
+          {
             id: 'save-photo-edits',
             label: 'Save edits',
             accelerator: 'CmdOrCtrl+S',
@@ -710,6 +850,18 @@ app.whenReady().then(async () => {
             accelerator: 'CmdOrCtrl+Shift+S',
             enabled: false,
             click: () => command('save-all-edits'),
+          },
+          {
+            id: 'import-photo-edits',
+            label: 'Import edits…',
+            enabled: false,
+            click: () => command('import-edits'),
+          },
+          {
+            id: 'export-photo-edits',
+            label: 'Export edits…',
+            enabled: false,
+            click: () => command('export-edits'),
           },
           {
             label: 'Export…',
@@ -773,8 +925,27 @@ app.whenReady().then(async () => {
           { role: 'front' },
         ],
       },
-    ]),
-  );
+    ]);
+    for (const id of [
+      'save-photo-edits',
+      'save-all-photo-edits',
+      'import-photo-edits',
+      'export-photo-edits',
+      'clear-photo-edits',
+      'edit-undo',
+      'edit-redo',
+      'edit-redo-alternate',
+    ]) {
+      const before = previous?.getMenuItemById(id);
+      const after = menu.getMenuItemById(id);
+      if (before && after) {
+        after.enabled = before.enabled;
+        after.label = before.label;
+      }
+    }
+    Menu.setApplicationMenu(menu);
+  };
+  updateApplicationMenu();
   await window.loadURL(rendererUrl);
 });
 app.on('window-all-closed', () => app.quit());

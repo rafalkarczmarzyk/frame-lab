@@ -17,6 +17,15 @@ declare global {
     frameLabDesktop?: {
       platform: string;
       photoEdits: DesktopPhotoEdits;
+      recentPhotos: {
+        subscribe(callback: (pathname: string) => void): () => void;
+        read(pathname: string): Promise<{
+          name: string;
+          lastModified: number;
+          bytes: Uint8Array<ArrayBuffer>;
+        }>;
+        register(pathname: string): ReturnType<DesktopPhotoEdits['register']>;
+      };
       photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
       identifyCr3(
         bytes: ArrayBuffer,
@@ -120,6 +129,7 @@ async function decodeRaw<T>(
 }
 
 let fullDecodeQueue = Promise.resolve();
+const recentPhotoPaths = new WeakMap<File, string>();
 configurePlatform({
   ...(desktop.platform === 'darwin'
     ? {
@@ -195,7 +205,26 @@ configurePlatform({
   systemFonts: true,
   systemFontsError,
   ...browserPlatform,
-  photoEdits: desktop.photoEdits,
+  photoEdits: {
+    ...desktop.photoEdits,
+    register(file) {
+      const pathname = recentPhotoPaths.get(file);
+      return pathname
+        ? desktop.recentPhotos.register(pathname)
+        : desktop.photoEdits.register(file);
+    },
+  },
+  onRecentPhoto: (open) =>
+    desktop.recentPhotos.subscribe((pathname) => {
+      if (document.querySelector('dialog[open]')) return;
+      open(async () => {
+        const { bytes, name, lastModified } =
+          await desktop.recentPhotos.read(pathname);
+        const file = new File([bytes], name, { lastModified });
+        recentPhotoPaths.set(file, pathname);
+        return file;
+      });
+    }),
   openPhotoEditsFolder: desktop.openPhotoEditsFolder,
   photoEditCommands: desktop.photoEditCommands,
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),

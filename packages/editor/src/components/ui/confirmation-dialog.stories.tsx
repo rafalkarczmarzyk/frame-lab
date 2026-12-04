@@ -77,6 +77,7 @@ export const Playground: Story = {
   },
 };
 export const Saving: Story = { args: { busy: true } };
+export const Destructive: Story = { args: { confirmColor: 'crimson' } };
 export const DiscardChanges: Story = {
   args: {
     title: 'Discard unsaved changes?',

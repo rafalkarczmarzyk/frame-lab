@@ -4,7 +4,12 @@ import type { NegativeRollFrame } from './session-state';
 import { editSnapshotsEqual, type useFrameEdits } from './use-frame-edits';
 
 export type PhotoEditCommand =
-  'save-edits' | 'save-all-edits' | 'clear-edits' | 'request-window-close';
+  | 'save-edits'
+  | 'save-all-edits'
+  | 'import-edits'
+  | 'export-edits'
+  | 'clear-edits'
+  | 'request-window-close';
 
 type Pending =
   | { kind: 'close'; id: string }
@@ -20,6 +25,7 @@ export function usePhotoEditActions({
   disposeRoll,
   reportError,
   reportSaved,
+  requestImport,
   blocked,
 }: {
   frames: readonly NegativeRollFrame[];
@@ -29,6 +35,7 @@ export function usePhotoEditActions({
   disposeRoll(): void;
   reportError(error: string): void;
   reportSaved(): void;
+  requestImport(): void;
   blocked: boolean;
 }) {
   const operation = useRef(false);
@@ -160,7 +167,11 @@ export function usePhotoEditActions({
     }
     if (pending || document.querySelector('dialog[open]')) return;
     if (command === 'clear-edits') void requestClear();
-    else void requestSave(command === 'save-all-edits');
+    else if (command === 'export-edits') void download();
+    else if (command === 'import-edits') {
+      if (active?.editStorage && !blocked && !operation.current)
+        requestImport();
+    } else void requestSave(command === 'save-all-edits');
   });
   const windowShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (

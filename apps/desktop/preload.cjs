@@ -13,6 +13,16 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
     remove: (token, fingerprint, locations) =>
       ipcRenderer.invoke('photo-edits-remove', token, fingerprint, locations),
   },
+  recentPhotos: {
+    subscribe(callback) {
+      const listener = (_event, pathname) => callback(pathname);
+      ipcRenderer.on('open-recent-photo', listener);
+      return () => ipcRenderer.removeListener('open-recent-photo', listener);
+    },
+    read: (pathname) => ipcRenderer.invoke('recent-photo-read', pathname),
+    register: (pathname) =>
+      ipcRenderer.invoke('recent-photo-register', pathname),
+  },
   platform: process.platform,
   identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
   decodeCr3: (bytes) => ipcRenderer.invoke('photo-decode-cr3', bytes),
@@ -45,6 +55,8 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
           [
             'save-edits',
             'save-all-edits',
+            'import-edits',
+            'export-edits',
             'clear-edits',
             'request-window-close',
           ].includes(command)

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Modal } from './modal';
 import { Button } from './button';
 
@@ -7,6 +7,7 @@ export function ConfirmationDialog({
   title,
   description,
   confirmLabel,
+  confirmColor,
   cancelLabel = 'Cancel',
   busy = false,
   alternate,
@@ -17,6 +18,7 @@ export function ConfirmationDialog({
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  confirmColor?: ComponentProps<typeof Button>['color'];
   cancelLabel?: string;
   busy?: boolean;
   alternate?: { label: string; onSelect(): void };
@@ -61,7 +63,7 @@ export function ConfirmationDialog({
               {alternate.label}
             </Button>
           )}
-          <Button disabled={busy} onClick={onConfirm}>
+          <Button color={confirmColor} disabled={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

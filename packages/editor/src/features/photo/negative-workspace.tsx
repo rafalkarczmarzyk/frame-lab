@@ -69,6 +69,7 @@ import { Select } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { RangeField } from '@/components/ui/range-field';
 import { Button } from '@/components/ui/button';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SplitButton } from '@/components/ui/split-button';
@@ -240,6 +241,8 @@ export function NegativeWorkspace({
   orientation = originalOrientation,
   edits,
   editActions,
+  canClearEdits,
+  onClearEdits,
   exportPhotos = [],
   activePhotoId = '',
   batchBusy = false,
@@ -269,6 +272,8 @@ export function NegativeWorkspace({
   orientation?: PhotoOrientation;
   edits: ReturnType<typeof useFrameEdits>;
   editActions?: ReactNode;
+  canClearEdits: boolean;
+  onClearEdits(): void;
   exportPhotos?: readonly {
     id: string;
     file: File;
@@ -289,6 +294,9 @@ export function NegativeWorkspace({
   const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [histogramVisible, setHistogramVisible] = useState(false);
+  const [resetAdjustmentsKey, setResetAdjustmentsKey] = useState<string | null>(
+    null,
+  );
   const histogramId = useId();
   const {
     process,
@@ -1098,6 +1106,23 @@ export function NegativeWorkspace({
 
   return (
     <EditorWorkspace>
+      {photo && invert && resetAdjustmentsKey === documentKey && (
+        <ConfirmationDialog
+          title="Reset color and tone sliders?"
+          description="Restore the default values for this photo’s color, tone, and inversion sliders. Input Levels, crop, orientation, and saved edits are kept. You can undo this reset."
+          confirmLabel="Reset sliders"
+          confirmColor="crimson"
+          onCancel={() => setResetAdjustmentsKey(null)}
+          onConfirm={() => {
+            setResetAdjustmentsKey(null);
+            adjust(
+              defaultNegativeAdjustments,
+              documentKey,
+              'Reset adjustment sliders',
+            );
+          }}
+        />
+      )}
       {historyHost &&
         createPortal(
           <HistoryControls
@@ -2569,20 +2594,32 @@ export function NegativeWorkspace({
               )}
             </fieldset>
           </SidebarSection>
-          {photo && invert && (
-            <div className="mx-3 mb-3 flex justify-end">
+          {photo && (
+            <div className="mx-3 mb-3 grid gap-2">
               <Button
+                className="w-full"
                 size="sm"
-                variant="outline"
+                color="crimson"
                 disabled={
+                  !invert ||
+                  !canClearEdits ||
                   !Object.entries(defaultNegativeAdjustments).some(
                     ([field, value]) =>
                       adjustments[field as keyof NegativeAdjustments] !== value,
                   )
                 }
-                onClick={() => adjust(defaultNegativeAdjustments)}
+                onClick={() => setResetAdjustmentsKey(documentKey)}
               >
-                Reset adjustments
+                Reset color and tone sliders…
+              </Button>
+              <Button
+                className="w-full"
+                size="sm"
+                color="crimson"
+                disabled={!canClearEdits}
+                onClick={onClearEdits}
+              >
+                Clear all edits…
               </Button>
             </div>
           )}

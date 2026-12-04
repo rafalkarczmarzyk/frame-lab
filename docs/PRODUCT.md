@@ -35,6 +35,13 @@ color negatives. Photos are processed locally. The interface is English.
   confirmation, or preset application each creates one step. Desktop
   **Settings → Editing** retains 100 steps per frame by default (1–1000).
 - Save and restore per-photo edits with portable `.framelab` files or browser storage.
+  On desktop, import and export these files from **File**.
+- On desktop, reopen one of the ten most recent photos from **File → Open Recent**.
+  **Clear Recent** removes the history from the app profile.
+- At the bottom of the photo tools, **Reset color and tone sliders** restores
+  the slider defaults, including the inversion ratios. **Clear all edits**
+  clears the active photo’s full edit and removes its saved corrections. Both
+  actions ask for confirmation.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Toggle **Histogram RGB** in the toolbar to see RGB distribution over the

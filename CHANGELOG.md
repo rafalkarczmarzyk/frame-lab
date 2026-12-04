@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reset a photo’s color, tone, and inversion sliders or clear all its edits from separate buttons at the bottom of the photo tools. Both actions require confirmation.
+- Import and export portable photo edits from the desktop File menu.
+
+- Reopen recently opened photos from the desktop File menu and clear the list with Clear Recent.
+
 - Preview straightening by rotating the photo under a level frame while cropping.
 
 - Show a rule-of-thirds grid while cropping and allow 0.01 steps in the Reference Exponent field.

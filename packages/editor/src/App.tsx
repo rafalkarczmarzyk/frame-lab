@@ -33,6 +33,7 @@ import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { useFrameEdits } from '@/features/photo/use-frame-edits';
 import { usePhotoSession } from '@/features/photo/use-photo-session';
+import { usePlatform } from '@/hooks/use-platform';
 
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
 const NegativeWorkspace = lazy(() =>
@@ -42,6 +43,7 @@ const NegativeWorkspace = lazy(() =>
 );
 
 export default function App() {
+  const { isWeb } = usePlatform();
   const [presetToolbarHost, setPresetToolbarHost] =
     useState<HTMLDivElement | null>(null);
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
@@ -102,6 +104,12 @@ export default function App() {
     viewKeys,
     initialEdits,
   );
+  const editPicker = useRef<HTMLInputElement>(null);
+  const editImportTarget = useRef<string | null>(null);
+  const requestEditImport = () => {
+    editImportTarget.current = session.activeId;
+    editPicker.current?.click();
+  };
   const actions = usePhotoEditActions({
     frames: session.items,
     activeId: session.activeId,
@@ -110,10 +118,9 @@ export default function App() {
     disposeRoll,
     reportError: setError,
     reportSaved: () => showPhotoFeedback('File saved'),
+    requestImport: requestEditImport,
     blocked: !!progress || !!batch,
   });
-  const editPicker = useRef<HTMLInputElement>(null);
-  const editImportTarget = useRef<string | null>(null);
   const pendingEditAction = actions.pending;
   const clearEdits = pendingEditAction?.kind === 'clear';
   const importEdits = pendingEditAction?.kind === 'import';
@@ -130,28 +137,60 @@ export default function App() {
   const loading = !!progress;
   const input = useRef<HTMLInputElement>(null);
   const importQueue = useRef<
-    { files: readonly File[]; source: 'picker' | 'drop' }[]
+    (
+      | { files: readonly File[]; source: 'picker' | 'drop' }
+      | { read: () => Promise<File>; source: 'recent' }
+    )[]
   >([]);
   const drainingImports = useRef(false);
-  const addFiles = useCallback(
-    (files: readonly File[], source: 'picker' | 'drop' = 'picker') => {
+  const queueImport = useCallback(
+    (request: (typeof importQueue.current)[number]) => {
       if (batchAbort.current) return;
       void loadWorkspace().catch(() => {});
-      importQueue.current.push({ files, source });
+      importQueue.current.push(request);
       if (drainingImports.current) return;
       drainingImports.current = true;
       void (async () => {
         try {
           while (importQueue.current.length) {
             const next = importQueue.current.shift();
-            if (next) await openFiles(next.files, next.source);
+            if (!next) break;
+            if (next.source !== 'recent') {
+              await openFiles(next.files, next.source);
+              continue;
+            }
+            const queue = importQueue.current;
+            try {
+              const file = await next.read();
+              if (queue === importQueue.current)
+                await openFiles([file], next.source);
+            } catch (error) {
+              if (queue === importQueue.current)
+                setError(
+                  error instanceof Error
+                    ? error.message
+                    : 'Could not open the recent photo.',
+                );
+            }
           }
         } finally {
           drainingImports.current = false;
         }
       })();
     },
-    [openFiles],
+    [openFiles, setError],
+  );
+  const addFiles = useCallback(
+    (files: readonly File[], source: 'picker' | 'drop' = 'picker') =>
+      queueImport({ files, source }),
+    [queueImport],
+  );
+  useEffect(
+    () =>
+      platform().onRecentPhoto?.((read) =>
+        queueImport({ read, source: 'recent' }),
+      ),
+    [queueImport],
   );
   useEffect(
     () => () => {
@@ -322,7 +361,9 @@ export default function App() {
           description={
             pendingEditAction.kind === 'clear' ? (
               <>
-                Reset all edits for {actions.target?.photo.name}.
+                Reset all edits for {actions.target?.photo.name}, including
+                calibration, crop, rotation, and flips. This also removes the
+                saved edits for this photo.
                 {pendingEditAction.locations.length > 0 && (
                   <span className="mt-2 block break-all">
                     Saved edits to remove:{' '}
@@ -352,6 +393,7 @@ export default function App() {
                   ? 'Discard changes'
                   : 'Dispose roll'
           }
+          confirmColor={clearEdits ? 'crimson' : undefined}
           alternate={
             !clearEdits && !importEdits && actions.dirtyTargets.length
               ? {
@@ -494,34 +536,30 @@ export default function App() {
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={edits.orientations.get(session.activeId ?? '')}
             edits={edits}
+            canClearEdits={actions.canEdit}
+            onClearEdits={() => void actions.requestClear()}
             editActions={
-              <ActionMenu
-                label="Photo edit actions"
-                disabled={!actions.canEdit}
-                items={[
-                  {
-                    label: 'Save all edits',
-                    disabled: !actions.hasDirty,
-                    onSelect: () => void actions.requestSave(true),
-                  },
-                  {
-                    label: 'Download edits…',
-                    onSelect: () => void actions.download(),
-                  },
-                  {
-                    label: 'Import edits…',
-                    onSelect: () => {
-                      editImportTarget.current = session.activeId;
-                      editPicker.current?.click();
+              isWeb ? (
+                <ActionMenu
+                  label="Photo edit actions"
+                  disabled={!actions.canEdit}
+                  items={[
+                    {
+                      label: 'Save all edits',
+                      disabled: !actions.hasDirty,
+                      onSelect: () => void actions.requestSave(true),
                     },
-                  },
-                  {
-                    label: 'Clear all edits…',
-                    separatorBefore: true,
-                    onSelect: () => void actions.requestClear(),
-                  },
-                ]}
-              />
+                    {
+                      label: 'Download edits…',
+                      onSelect: () => void actions.download(),
+                    },
+                    {
+                      label: 'Import edits…',
+                      onSelect: requestEditImport,
+                    },
+                  ]}
+                />
+              ) : undefined
             }
             exportPhotos={exportPhotos}
             activePhotoId={session.activeId ?? ''}

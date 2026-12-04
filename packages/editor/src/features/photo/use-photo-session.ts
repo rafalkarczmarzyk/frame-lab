@@ -229,7 +229,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
   );
 
   const openFiles = useCallback(
-    async (files: readonly File[], origin: 'picker' | 'drop') => {
+    async (files: readonly File[], origin: 'picker' | 'drop' | 'recent') => {
       if (!files.length) return;
       if (busy.current) {
         setError(
@@ -301,7 +301,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
               (frame) => frame.sourceIdentity === sourceIdentity,
             );
             if (existing) {
-              if (origin === 'drop') duplicateToSelect ??= existing.id;
+              if (origin !== 'picker') duplicateToSelect ??= existing.id;
               duplicates.push(file.name);
               continue;
             }
