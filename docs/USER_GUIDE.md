@@ -21,7 +21,7 @@ FrameLab keeps a copy of the CR3 source for the open session.
 
 Use the disk icon or **Cmd/Ctrl+S** to save the active photo's edits. Use
 **Cmd/Ctrl+Shift+S** to save all changed photos in the roll. Desktop also
-offers both actions in **File**. A star on a thumbnail marks unsaved
+offers both actions in **File**. An asterisk (`*`) on a thumbnail marks unsaved
 changes. Closing a photo or the roll offers to keep editing, save, or
 discard changes.
 

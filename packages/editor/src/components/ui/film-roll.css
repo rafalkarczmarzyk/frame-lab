@@ -376,7 +376,9 @@
   z-index: 3;
   top: calc(100% * 21 / 129 + 8px);
   left: calc(100% * 8 / 148 + 8px);
-  fill: currentColor;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
   color: var(--accent-color);
   pointer-events: none;
 }

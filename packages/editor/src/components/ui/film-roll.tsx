@@ -15,7 +15,7 @@ import { FilmRollEnd } from '@/components/brand/film-roll-end';
 import { cn } from '@/lib/utils';
 import { orientedImageStyle } from '@/lib/oriented-image-style';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
-import { CircleAlert, LoaderCircle, Star, X } from 'lucide-react';
+import { CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { IconButton } from './icon-button';
 import './film-roll.css';
 
@@ -323,11 +323,9 @@ export function FilmRoll({
                   )}
                 </span>
                 {photo.dirty && (
-                  <Star
-                    size={12}
-                    className="film-roll-dirty"
-                    aria-hidden="true"
-                  />
+                  <span className="film-roll-dirty" aria-hidden="true">
+                    *
+                  </span>
                 )}
                 <FilmRollFrame className="film-roll-overlay" />
               </button>
