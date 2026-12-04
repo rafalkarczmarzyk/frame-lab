@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://framelabapp.netlify.app/">Open FrameLab in your browser</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/USER_GUIDE.md">User guide</a> ·
   <a href="docs/DEVELOPMENT.md">Development</a> ·
@@ -36,6 +37,11 @@ The web and Electron apps share the same editor.
 
 ## Quick start
 
+[Open FrameLab in your browser](https://framelabapp.netlify.app/) and choose
+**Add photos** or drop scans onto the photo viewport to start a roll.
+
+### Run locally
+
 Use Node.js from [`.nvmrc`](.nvmrc) and the pnpm version pinned in
 [`package.json`](package.json). From the repository root, install the
 dependencies and run the web or desktop app.
@@ -46,7 +52,6 @@ pnpm dev       # Web at http://localhost:3000
 pnpm desktop   # Electron with live reload
 ```
 
-Choose **Add photos** or drop scans onto the photo viewport to start a roll.
 For build commands and workspace setup, see [Development](docs/DEVELOPMENT.md).
 
 ## Documentation

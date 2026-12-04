@@ -14,7 +14,7 @@ import {
 } from '../../../../core/src/caption-layout';
 import { createCaption } from '../../../../core/src/document';
 import { builtinIcons } from '../caption/builtin-icons';
-import pngSource from '../../../../../tests/fixtures/logos/rt.png';
+import pngSource from '@/assets/graphics/framelab-composer-icon.png';
 import { LayerList } from './layer-list';
 import { CompactLayerListConcept } from './compact-layer-list-concept';
 
@@ -39,11 +39,11 @@ const examples: CaptionLayout = {
       images: [
         {
           id: 'png',
-          name: 'Signature.png',
+          name: 'FrameLab app icon.png',
           format: 'png',
           source: pngSource,
-          width: 200,
-          height: 100,
+          width: 256,
+          height: 256,
         },
       ],
     },

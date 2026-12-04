@@ -319,13 +319,13 @@ function MixedImageExample() {
         await Promise.all([
           import('@/features/caption/image-assets'),
           import('../../../core/src/inline-image'),
-          import('../../../../tests/fixtures/logos/frame-lab-logo.svg'),
-          import('../../../../tests/fixtures/logos/rt.png'),
+          import('../../../../public/favicon.svg'),
+          import('@/assets/graphics/framelab-composer-icon.png'),
         ]);
       const images = await Promise.all(
         [
           [svgUrl.default, 'FrameLab.svg'],
-          [pngUrl.default, 'rt.png'],
+          [pngUrl.default, 'FrameLab app icon.png'],
         ].map(async ([url, name], index) => {
           const response = await fetch(url!);
           return importImage(

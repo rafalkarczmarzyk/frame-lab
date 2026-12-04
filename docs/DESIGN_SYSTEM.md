@@ -1,4 +1,4 @@
-# FrameNote UI — wdrażanie i rozwijanie
+# FrameLab UI — wdrażanie i rozwijanie
 
 Ten dokument pomaga dodawać funkcje interfejsu bez kopiowania istniejących
 kontrolek i wzorców. Kod komponentu jest źródłem bieżącego zachowania; Storybook

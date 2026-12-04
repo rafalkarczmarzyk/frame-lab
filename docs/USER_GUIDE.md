@@ -1,5 +1,7 @@
 # Inspecting a photo roll
 
+[Open the FrameLab web app](https://framelabapp.netlify.app/) to follow this guide in your browser.
+
 1. Choose **Add photos** and select RAW, JPEG, or PNG scans. You can also drop files
    on the viewport.
 2. Click a thumbnail in the film roll to change frames. Add more files at any

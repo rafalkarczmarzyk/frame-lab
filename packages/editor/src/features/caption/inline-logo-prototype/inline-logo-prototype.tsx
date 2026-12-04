@@ -17,8 +17,8 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { InspectorSection } from '@/components/layout/inspector-section';
 import { CaptionToken } from '../editor/token-extension';
 import { templateDocument } from '../editor/template-document';
-import pngUrl from '../../../../../../tests/fixtures/logos/rt.png';
-import svgUrl from '../../../../../../tests/fixtures/logos/frame-lab-logo.svg';
+import pngUrl from '@/assets/graphics/framelab-composer-icon.png';
+import svgUrl from '../../../../../../public/favicon.svg';
 
 const SelectedImageContext = createContext<number | null>(null);
 
