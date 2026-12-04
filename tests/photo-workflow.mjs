@@ -40,12 +40,10 @@ export async function checkPhotoWorkflow(page, resize) {
   });
   await expect(exportAction).toBeDisabled();
   const roll = page.getByRole('region', { name: 'Photo film roll' });
-  await expect(roll).toBeVisible();
-  await expect(roll.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
-    0,
-  );
+  await expect(roll).toHaveCount(0);
   await choosePhotos(page, landscape);
   await expect(preview(page, landscapeName)).toBeVisible();
+  await expect(roll).toBeVisible();
   await expect(frame(page, landscapeName)).toBeVisible();
 
   await choosePhotos(page, landscape);

@@ -7,7 +7,7 @@
 - Save or discard unsaved changes when closing photos, and clear a photo’s saved edits with confirmation.
 - Choose where to store photo edits and open FrameLab’s photo edits folder directly from desktop Settings.
 - Save edits after cropping, including crops that extend beyond the scan.
-- Show the film roll for empty sessions and single photos.
+- Show the film roll as soon as the first photo opens.
 - Skip photos that are already open when adding files to a roll.
 
 - Use Input Levels to override automatic black and white points and adjust midtone gamma on a single input histogram. The preview and full-resolution export share the same settings.

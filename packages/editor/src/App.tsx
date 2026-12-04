@@ -251,37 +251,35 @@ export default function App() {
   const renderFilmRoll = (
     thumbnails?: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions?: FilmRollProps['renderPhotoActions'],
-  ) => (
-    <FilmRoll
-      className="shrink-0"
-      photos={session.items.map((item) => {
-        const preview = thumbnails?.get(item.id);
-        const thumbnailStatus = preview?.failed
-          ? 'failed'
-          : !preview || preview.loading
-            ? 'loading'
-            : undefined;
-        return {
-          id: item.id,
-          src: preview?.src ?? '',
-          name: item.photo.name,
-          thumbnailStatus,
-          dirty: edits.dirtyIds.has(item.id),
-        };
-      })}
-      renderPhotoActions={session.items.length ? renderPhotoActions : undefined}
-      disabled={
-        !thumbnails ||
-        !session.items.length ||
-        loading ||
-        !!batch ||
-        actions.busy
-      }
-      activePhotoId={session.activeId ?? undefined}
-      onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-      onClosePhoto={(id) => actions.requestClose(id)}
-    />
-  );
+  ) => {
+    if (!session.items.length) return null;
+
+    return (
+      <FilmRoll
+        className="shrink-0"
+        photos={session.items.map((item) => {
+          const preview = thumbnails?.get(item.id);
+          const thumbnailStatus = preview?.failed
+            ? 'failed'
+            : !preview || preview.loading
+              ? 'loading'
+              : undefined;
+          return {
+            id: item.id,
+            src: preview?.src ?? '',
+            name: item.photo.name,
+            thumbnailStatus,
+            dirty: edits.dirtyIds.has(item.id),
+          };
+        })}
+        renderPhotoActions={renderPhotoActions}
+        disabled={!thumbnails || loading || !!batch || actions.busy}
+        activePhotoId={session.activeId ?? undefined}
+        onSelectPhoto={(id) => !batch && void selectPhoto(id)}
+        onClosePhoto={(id) => actions.requestClose(id)}
+      />
+    );
+  };
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-app-base text-content-primary">
