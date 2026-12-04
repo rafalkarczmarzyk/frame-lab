@@ -320,9 +320,15 @@
   min-width: 24px;
   height: 24px;
   padding: 0;
-  background-color: var(--sidebar-base);
-  color: var(--content-primary);
+  background: none;
+  color: var(--color-caption-white);
   cursor: pointer;
+}
+
+.film-roll-cell .film-roll-close:hover:not(:disabled),
+.film-roll-cell .film-roll-close:active:not(:disabled) {
+  background: none;
+  box-shadow: none;
 }
 
 .film-roll-cell :is(.film-roll-photo-actions, .film-roll-close) {

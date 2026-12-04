@@ -345,7 +345,7 @@ export function FilmRoll({
                     onClosePhoto(photo.id);
                   }}
                 >
-                  <X size={14} aria-hidden="true" />
+                  <X size={12} aria-hidden="true" />
                 </IconButton>
               )}
               {renderPhotoActions && (
