@@ -40,6 +40,7 @@ declare global {
         patch: Partial<DesktopConfig>,
         settingsSave?: boolean,
       ): Promise<{ config: DesktopConfig; warning: string }>;
+      openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
       readSystemFonts(): Promise<SystemFontFace[]>;
       readPresets(): Promise<string>;
@@ -195,6 +196,7 @@ configurePlatform({
   systemFontsError,
   ...browserPlatform,
   photoEdits: desktop.photoEdits,
+  openPhotoEditsFolder: desktop.openPhotoEditsFolder,
   photoEditCommands: desktop.photoEditCommands,
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),
   presets: {

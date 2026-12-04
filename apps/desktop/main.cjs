@@ -37,9 +37,8 @@ const {
 const dataDirectory = profile
   ? path.join(userData, 'FrameLab')
   : path.join(app.getPath('home'), 'FrameLab');
-const photoEditFiles = new PhotoEditFiles(
-  path.join(dataDirectory, 'photo-edits'),
-);
+const photoEditDirectory = path.join(dataDirectory, 'photo-edits');
+const photoEditFiles = new PhotoEditFiles(photoEditDirectory);
 const presetFiles = new ColorPresetFiles(dataDirectory);
 const configuration = new ConfigFile(dataDirectory);
 let configurationInitialized = false;
@@ -366,6 +365,12 @@ app.whenReady().then(async () => {
     const result = await configuration.update(patch, replace);
     configurationInitialized = true;
     return result;
+  });
+  ipcMain.handle('photo-edits-open-folder', async (event) => {
+    if (!trusted(event)) throw Error('Untrusted photo edit request.');
+    await fs.promises.mkdir(photoEditDirectory, { recursive: true });
+    const error = await shell.openPath(photoEditDirectory);
+    if (error) throw Error(error);
   });
   ipcMain.handle('configuration-reveal', (event) => {
     if (!trusted(event)) throw Error('Untrusted configuration request.');

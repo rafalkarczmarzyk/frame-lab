@@ -8,6 +8,7 @@ import type { PresetRepository } from '../features/presets/async-preset-store';
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
   photoEdits?: DesktopPhotoEdits;
+  openPhotoEditsFolder?(): Promise<void>;
   photoEditCommands?: {
     subscribe(callback: (command: PhotoEditCommand) => void): () => void;
     respondToClose(allow: boolean): void;

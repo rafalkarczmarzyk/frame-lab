@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
     ipcRenderer.invoke('configuration-read', quality),
   writeConfiguration: (patch, settingsSave) =>
     ipcRenderer.invoke('configuration-write', patch, settingsSave),
+  openPhotoEditsFolder: () => ipcRenderer.invoke('photo-edits-open-folder'),
   revealConfiguration: () => ipcRenderer.invoke('configuration-reveal'),
   readSystemFonts: () => ipcRenderer.invoke('system-fonts-read'),
   readPresets: () => ipcRenderer.invoke('presets-read'),

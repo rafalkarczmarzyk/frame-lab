@@ -5,6 +5,7 @@
 - Mark unsaved photo edits in the film roll and confirm before discarding them. Inversion is set independently per photo.
 - Save and restore photo edits in portable FrameLab files or browser storage. Save from the toolbar, desktop File menu, or keyboard shortcuts.
 - Save or discard unsaved changes when closing photos, and clear a photo’s saved edits with confirmation.
+- Open FrameLab’s photo edits folder directly from desktop Settings.
 
 - Use Input Levels to override automatic black and white points and adjust midtone gamma on a single input histogram. The preview and full-resolution export share the same settings.
 

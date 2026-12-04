@@ -28,8 +28,9 @@ discard changes.
 On desktop, **Settings → Editing → Edit storage** chooses the FrameLab
 folder or a companion file next to the photo, such as
 `scan.CR3.framelab`. FrameLab looks in the preferred location first and
-tries the other when there is no file there. In the browser, saved edits
-are local to the current profile. Use **Download edits…** and
+tries the other when there is no file there. **Open FrameLab folder**
+opens the global edit files in the system file manager. In the browser,
+saved edits are local to the current profile. Use **Download edits…** and
 **Import edits…** in the photo edit actions menu to transfer a
 `.framelab` file with its source photo.
 

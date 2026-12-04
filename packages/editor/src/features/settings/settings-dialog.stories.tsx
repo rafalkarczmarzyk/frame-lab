@@ -23,6 +23,7 @@ function SettingsPreview({
           initial={saved}
           onClose={() => setOpen(false)}
           onReveal={async () => {}}
+          onOpenPhotoEditsFolder={async () => {}}
           onSave={async (values) => {
             if (saveFails) throw Error('Simulated write failure');
             if (savePending) await new Promise<void>(() => {});
