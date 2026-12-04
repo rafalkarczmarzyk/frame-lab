@@ -18,6 +18,7 @@ export function CropOverlay({
   referenceArea,
   label = 'Crop selection',
   overscan = cropOverscan,
+  showThirds = false,
   ratio,
   angle,
   onRotate,
@@ -31,6 +32,7 @@ export function CropOverlay({
   referenceArea?: FrameCrop;
   label?: string;
   overscan?: number;
+  showThirds?: boolean;
   ratio?: number;
   angle: number;
   onRotate: (angle: number) => void;
@@ -52,8 +54,12 @@ export function CropOverlay({
   const maskId = useId();
   const minEdge = -overscan;
   const maxEdge = 1 + overscan;
-  const centerX = (rect.x + rect.width / 2) * width;
-  const centerY = (rect.y + rect.height / 2) * height;
+  const cropX = rect.x * width;
+  const cropY = rect.y * height;
+  const cropWidth = rect.width * width;
+  const cropHeight = rect.height * height;
+  const centerX = cropX + cropWidth / 2;
+  const centerY = cropY + cropHeight / 2;
   const pointer = (event: PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
@@ -231,10 +237,10 @@ export function CropOverlay({
       >
         <rect width={width} height={height} fill="white" />
         <rect
-          x={rect.x * width}
-          y={rect.y * height}
-          width={rect.width * width}
-          height={rect.height * height}
+          x={cropX}
+          y={cropY}
+          width={cropWidth}
+          height={cropHeight}
           fill="black"
           transform={`rotate(${angle} ${centerX} ${centerY})`}
         />
@@ -267,11 +273,40 @@ export function CropOverlay({
           className="cursor-move"
           fill="transparent"
           stroke="white"
-          x={rect.x * width}
-          y={rect.y * height}
-          width={rect.width * width}
-          height={rect.height * height}
+          x={cropX}
+          y={cropY}
+          width={cropWidth}
+          height={cropHeight}
         />
+        {showThirds && (
+          <g
+            aria-hidden="true"
+            pointerEvents="none"
+            stroke="var(--color-caption-white)"
+            strokeWidth={0.75}
+          >
+            {[1 / 3, 2 / 3].map((fraction) => {
+              const vertical = cropX + cropWidth * fraction;
+              const horizontal = cropY + cropHeight * fraction;
+              return (
+                <g key={fraction}>
+                  <line
+                    x1={vertical}
+                    y1={cropY}
+                    x2={vertical}
+                    y2={cropY + cropHeight}
+                  />
+                  <line
+                    x1={cropX}
+                    y1={horizontal}
+                    x2={cropX + cropWidth}
+                    y2={horizontal}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
         {handles.map((handle) => {
           const hx =
             (rect.x +

@@ -16,6 +16,7 @@ export function RangeField({
   min = 0,
   max = 100,
   step = 1,
+  inputStep = step,
   sliderMax,
   resetValue,
   unit,
@@ -33,6 +34,7 @@ export function RangeField({
   min?: number;
   max?: number;
   step?: number;
+  inputStep?: number;
   sliderMax?: number;
   resetValue?: number;
   unit?: string;
@@ -138,7 +140,7 @@ export function RangeField({
       onValueChange={change}
       min={min}
       max={max}
-      step={step}
+      step={inputStep}
       unit={unit}
       disabled={disabled}
     />

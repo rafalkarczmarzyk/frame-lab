@@ -1502,6 +1502,7 @@ export function NegativeWorkspace({
                 {editingCrop && (
                   <CropOverlay
                     key={documentKey}
+                    showThirds
                     rect={displayCrop(editingCrop.rect)}
                     ratio={ratioFor(editingCrop)}
                     angle={editingCrop.angle * (orientation.mirrored ? -1 : 1)}
@@ -1984,6 +1985,7 @@ export function NegativeWorkspace({
                     sliderMax={5}
                     max={12}
                     step={0.05}
+                    inputStep={0.01}
                     onValueChange={(referenceExponent) =>
                       adjust({ referenceExponent })
                     }

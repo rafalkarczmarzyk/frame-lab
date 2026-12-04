@@ -18,7 +18,7 @@ export const ImportedSeries: Story = {
     docs: {
       description: {
         story:
-          'Loads three scans into the photo session. Use Reference Exponent in Inversion to adjust the active frame, then switch frames to see its independent setting. Color and Tone follow Inversion.',
+          'Loads three scans into the photo session. Use Reference Exponent in Inversion to adjust the active frame, then switch frames to see its independent setting. The Reference Exponent numeric field supports 0.01 steps. Open Crop and choose Edit crop to inspect the rule-of-thirds overlay.',
       },
     },
   },
