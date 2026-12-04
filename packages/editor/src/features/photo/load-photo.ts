@@ -5,7 +5,7 @@ import {
   type ImageDimensions,
 } from '../../../../core/src/document';
 import { extractMetadata } from './extract-metadata';
-import { imageType, pngDimensions } from './metadata';
+import { imageType, pngDimensions, pngMayHaveTransparency } from './metadata';
 import { photoFormats, platform } from '@/lib/platform';
 
 export interface LoadedPhoto {
@@ -13,6 +13,7 @@ export interface LoadedPhoto {
   document: PhotoDocument;
   image: HTMLImageElement;
   previewImage?: ImageBitmap;
+  mayHaveTransparency?: boolean;
   embeddedPreview?: boolean;
   rawDimensions?: ImageDimensions;
   dispose: () => void;
@@ -121,6 +122,8 @@ export async function loadPhoto(
       sourceFile,
       image,
       previewImage,
+      mayHaveTransparency:
+        mimeType === 'image/png' && pngMayHaveTransparency(bytesView),
       document: createPhotoDocument({
         name: file.name,
         mimeType,

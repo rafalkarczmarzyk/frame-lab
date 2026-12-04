@@ -338,7 +338,6 @@ export default function App() {
                           id: item.id,
                           src: preview?.src ?? '',
                           name: item.photo.name,
-                          orientation: item.orientation,
                           thumbnailStatus,
                         };
                       })}

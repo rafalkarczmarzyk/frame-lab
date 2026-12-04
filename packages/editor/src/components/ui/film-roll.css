@@ -108,13 +108,11 @@
 
 .film-roll-frame[aria-pressed='true'] .film-roll-photo {
   outline: 2px solid var(--accent-color);
-  outline-offset: -2px;
 }
 @media (hover: hover) {
   .film-roll-frame:hover:not(:disabled):not([aria-pressed='true'])
     .film-roll-photo {
-    outline: 1px solid var(--content-primary);
-    outline-offset: -1px;
+    outline: 1px solid var(--accent-color);
   }
 }
 .film-roll-frame:focus-visible {
@@ -139,7 +137,6 @@
 @media (forced-colors: active) {
   .film-roll-frame[aria-pressed='true'] .film-roll-photo {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
 }
 
@@ -220,7 +217,6 @@
   .film-roll-frame:focus-visible .film-roll-photo,
   .film-roll-handle:focus-visible {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
 }
 

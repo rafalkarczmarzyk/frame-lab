@@ -1,6 +1,6 @@
 # Miniatury i zamykanie klatek w rolce
 
-Stan: implementacja na `codex/film-roll-thumbnails`. Zlecono commity po etapach i kontynuację bez przerw na odbiór. Etap synchronizacji przeszedł TypeScript.
+Stan: implementacja trzech etapów zakończona na `codex/film-roll-thumbnails`. Zlecono commity po etapach i kontynuację bez przerw na odbiór. Weryfikacja scenariuszy w działającej aplikacji pozostaje otwarta.
 
 ## Zakres i zgodność
 
@@ -18,10 +18,8 @@ Stan: implementacja na `codex/film-roll-thumbnails`. Zlecono commity po etapach 
 | AC-02 | Miniatury dochodzą do aktualnej wersji po szybkiej zmianie klatki, wklejeniu ustawień, undo/redo lub zmianie trybu inwersji. Opóźniony wynik nie nadpisuje nowszej wersji. | Sprawdzenie aktywnej i nieaktywnej klatki w obu trybach. |
 | AC-03 | Przy pierwszym ładowaniu spinner jest na środku pola miniatury. Przy aktualizacji pozostaje poprzedni obraz z obniżonym kryciem i spinnerem. Po podmianie obraz odzyskuje pełne krycie. Błąd kończy animację. | Storybook i sprawdzenie przejść między stanami w edytorze. |
 | AC-04 | Przycisk zamknięcia działa myszą i klawiaturą. Zamknięcie nieaktywnej klatki zachowuje bieżący podgląd, a zamknięcie aktywnej przełącza na sąsiednią. | Zamknąć klatkę aktywną i nieaktywną, w tym przy dwóch zdjęciach. |
-| AC-05 | Jasny obrys zaznaczenia jest odseparowany od krawędzi obrazu, a jasne tło canvasu nie prześwituje przy skalowaniu nieprzezroczystego zdjęcia. | Ciemna klatka przy różnych skalach i przesunięciach oraz po obrocie. |
+| AC-05 | Obrys zaznaczenia jest odseparowany od krawędzi obrazu, a jasne tło canvasu nie prześwituje przy skalowaniu nieprzezroczystego zdjęcia. | Ciemna klatka przy różnych skalach i przesunięciach oraz po obrocie. |
 
-## Decyzje i pozostała praca
+## Weryfikacja
 
-- Powiązać wynik renderowania z klatką i wersją jej ustawień. Utrzymać stan aktualizacji aż do gotowości nowego obrazu do wyświetlenia.
-- Rozszerzyć istniejący FilmRoll o stan miniatury i akcję zamknięcia. Użyć wspólnego IconButton i uwzględnić preferencję ograniczenia ruchu.
-- Etapy to synchronizacja miniatur, kontrolki i stany rolki oraz poprawka krawędzi. Weryfikacja automatyczna jest niewykonana i wymaga wyraźnego polecenia.
+TypeScript, ESLint zmienionych plików, kontrola wersji oraz buildy webu, desktopu i Storybooka przeszły. Kontrola tokenów zgłasza te same naruszenia na `master`. Testy automatyczne i kontrola wizualna pozostają niewykonane. Scenariusze powyżej wymagają odbioru w działającej aplikacji.

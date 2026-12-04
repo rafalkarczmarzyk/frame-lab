@@ -7,7 +7,12 @@
 3. Zoom with the toolbar or Navigator. Pan the photo using the Navigator
    overview, the middle mouse button, or Space and drag. Choose **Fit** to
    center the whole frame. Each frame keeps its own view while the session is open.
-4. Use **Photo actions** to close the selected frame or dispose of the roll.
+4. Use the close button in the upper-right corner of a thumbnail to close
+   that frame. Use **Photo actions** to close the selected frame or dispose
+   of the roll.
+
+A thumbnail dims while its updated image is being prepared. The spinner
+disappears when the new image is ready.
 
 On macOS, CR3 opens with a preview and loads full detail when you zoom in.
 FrameLab keeps a copy of the CR3 source for the open session.

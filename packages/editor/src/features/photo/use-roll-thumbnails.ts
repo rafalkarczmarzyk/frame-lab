@@ -3,7 +3,11 @@ import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import { originalOrientation } from '../../../../core/src/photo-orientation';
+import {
+  originalOrientation,
+  type PhotoOrientation,
+} from '../../../../core/src/photo-orientation';
+import type { ImageDimensions } from '../../../../core/src/document';
 import { renderPhotoOverview } from './render-photo-overview';
 import { useColorNegative } from './use-color-negative';
 import { defaultCrop, type CropSettings } from './use-frame-edits';
@@ -17,6 +21,11 @@ type Revision = {
   rasterUrl?: string;
   adjustments?: NegativeAdjustments;
   crop: CropSettings;
+  orientation: PhotoOrientation;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  matte?: string;
+  rasterFailed: boolean;
 };
 
 type SavedThumbnail = { revision: Revision; src: string; failed: boolean };
@@ -26,7 +35,12 @@ function matches(saved: SavedThumbnail | undefined, revision: Revision) {
     saved?.revision.file === revision.file &&
     saved.revision.rasterUrl === revision.rasterUrl &&
     saved.revision.adjustments === revision.adjustments &&
-    saved.revision.crop === revision.crop
+    saved.revision.crop === revision.crop &&
+    saved.revision.orientation === revision.orientation &&
+    saved.revision.sourceWidth === revision.sourceWidth &&
+    saved.revision.sourceHeight === revision.sourceHeight &&
+    saved.revision.matte === revision.matte &&
+    saved.revision.rasterFailed === revision.rasterFailed
   );
 }
 
@@ -41,14 +55,27 @@ function useThumbnailJob(
   const rasterUrl = revision?.rasterUrl;
   const adjustments = revision?.adjustments;
   const crop = revision?.crop;
+  const orientation = revision?.orientation;
+  const sourceWidth = revision?.sourceWidth;
+  const sourceHeight = revision?.sourceHeight;
+  const matte = revision?.matte;
+  const rasterFailed = revision?.rasterFailed ?? false;
 
   useEffect(() => {
-    if (!id || !file || !crop || (!source && !rasterUrl && !failed)) return;
+    if (
+      !id ||
+      !file ||
+      !crop ||
+      !orientation ||
+      (!source && !rasterUrl && !failed && !rasterFailed)
+    )
+      return;
     let cancelled = false;
     const run = async () => {
       let src = '';
       try {
-        if (failed) throw Error('Thumbnail source unavailable');
+        if (failed || (!source && rasterFailed))
+          throw Error('Thumbnail source unavailable');
         let image = source;
         if (!image && rasterUrl) {
           const raster = new Image();
@@ -59,10 +86,13 @@ function useThumbnailJob(
         if (!image || cancelled) return;
         src = renderPhotoOverview(
           image,
-          image,
+          sourceWidth && sourceHeight
+            ? { width: sourceWidth, height: sourceHeight }
+            : image,
           crop,
-          originalOrientation,
+          orientation,
           'image/webp',
+          matte,
         );
         if (src) {
           const thumbnail = new Image();
@@ -75,7 +105,17 @@ function useThumbnailJob(
       if (cancelled) return;
       save((previous) =>
         new Map(previous).set(id, {
-          revision: { file, rasterUrl, adjustments, crop },
+          revision: {
+            file,
+            rasterUrl,
+            adjustments,
+            crop,
+            orientation,
+            sourceWidth,
+            sourceHeight,
+            matte,
+            rasterFailed,
+          },
           src: src || previous.get(id)?.src || '',
           failed: !src,
         }),
@@ -86,12 +126,27 @@ function useThumbnailJob(
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [id, file, rasterUrl, adjustments, crop, source, failed, save]);
+  }, [
+    id,
+    file,
+    rasterUrl,
+    adjustments,
+    crop,
+    orientation,
+    sourceWidth,
+    sourceHeight,
+    matte,
+    rasterFailed,
+    source,
+    failed,
+    save,
+  ]);
 }
 
 export function useRollThumbnails({
   frames,
   activeId,
+  alphaMatte,
   invert,
   frameAdjustments,
   crops,
@@ -99,8 +154,18 @@ export function useRollThumbnails({
   activeReady,
   activeFailed,
 }: {
-  frames: readonly { id: string; file: File; thumbnailUrl?: string }[];
+  frames: readonly {
+    id: string;
+    file: File;
+    thumbnailUrl?: string;
+    thumbnailFailed?: boolean;
+    orientation?: PhotoOrientation;
+    mayHaveTransparency?: boolean;
+    photo?: { dimensions: ImageDimensions };
+    rawDimensions?: ImageDimensions;
+  }[];
   activeId: string;
+  alphaMatte: string;
   invert: boolean;
   frameAdjustments: ReadonlyMap<string, NegativeAdjustments>;
   crops: ReadonlyMap<string, CropSettings>;
@@ -112,19 +177,29 @@ export function useRollThumbnails({
   const revisions = useMemo(
     () =>
       new Map(
-        frames.map(({ id, file, thumbnailUrl }) => [
-          id,
-          {
-            file,
-            rasterUrl: invert ? undefined : thumbnailUrl || undefined,
-            adjustments: invert
-              ? (frameAdjustments.get(id) ?? defaultNegativeAdjustments)
-              : undefined,
-            crop: crops.get(id) ?? defaultCrop,
-          },
-        ]),
+        frames.map((frame) => {
+          const { id, file, thumbnailUrl, thumbnailFailed, orientation } =
+            frame;
+          const dimensions = frame.rawDimensions ?? frame.photo?.dimensions;
+          return [
+            id,
+            {
+              file,
+              rasterUrl: invert ? undefined : thumbnailUrl || undefined,
+              adjustments: invert
+                ? (frameAdjustments.get(id) ?? defaultNegativeAdjustments)
+                : undefined,
+              crop: crops.get(id) ?? defaultCrop,
+              orientation: orientation ?? originalOrientation,
+              sourceWidth: dimensions?.width,
+              sourceHeight: dimensions?.height,
+              matte: frame.mayHaveTransparency ? alphaMatte : undefined,
+              rasterFailed: !invert && !!thumbnailFailed,
+            },
+          ];
+        }),
       ),
-    [frames, invert, frameAdjustments, crops],
+    [frames, invert, frameAdjustments, crops, alphaMatte],
   );
 
   useEffect(() => {
@@ -139,7 +214,10 @@ export function useRollThumbnails({
   }, [revisions]);
 
   const active = revisions.get(activeId);
-  const needsActive = active && !matches(saved.get(activeId), active);
+  const savedActive = saved.get(activeId);
+  const needsActive =
+    active &&
+    (!matches(savedActive, active) || (savedActive?.failed && activeReady));
   useThumbnailJob(
     activeId,
     needsActive ? active : undefined,
@@ -151,7 +229,7 @@ export function useRollThumbnails({
   const next = [...revisions].find(
     ([id, revision]) =>
       id !== activeId &&
-      (revision.adjustments || revision.rasterUrl) &&
+      (revision.adjustments || revision.rasterUrl || revision.rasterFailed) &&
       !matches(saved.get(id), revision),
   );
   const [nextId, nextRevision] = next ?? [];

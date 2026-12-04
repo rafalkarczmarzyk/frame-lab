@@ -304,6 +304,7 @@ export function usePhotoSession() {
               file: loaded.sourceFile,
               photo: loaded.document.photo,
               rawDimensions: loaded.rawDimensions,
+              mayHaveTransparency: loaded.mayHaveTransparency,
               thumbnailUrl: '',
             };
             commit({
@@ -322,14 +323,18 @@ export function usePhotoSession() {
                 loaded = undefined;
               }
             }
-            const result = await photoThumbnail(thumbnailPhoto);
+            const result = await photoThumbnail(thumbnailPhoto).catch(
+              () => undefined,
+            );
             if (!state.current.items.some((frame) => frame.id === id)) continue;
-            const thumbnailUrl = URL.createObjectURL(result);
-            thumbnails.current.add(thumbnailUrl);
+            const thumbnailUrl = result ? URL.createObjectURL(result) : '';
+            if (thumbnailUrl) thumbnails.current.add(thumbnailUrl);
             commit({
               ...state.current,
               items: state.current.items.map((frame) =>
-                frame.id === id ? { ...frame, thumbnailUrl } : frame,
+                frame.id === id
+                  ? { ...frame, thumbnailUrl, thumbnailFailed: !result }
+                  : frame,
               ),
             });
           } catch (cause) {

@@ -255,6 +255,10 @@ export function NegativeWorkspace({
     id: string;
     file: File;
     thumbnailUrl?: string;
+    thumbnailFailed?: boolean;
+    mayHaveTransparency?: boolean;
+    photo?: { dimensions: { width: number; height: number } };
+    rawDimensions?: { width: number; height: number };
     orientation?: PhotoOrientation;
   }[];
   activePhotoId?: string;
@@ -889,6 +893,11 @@ export function NegativeWorkspace({
       : photo?.image;
   // Keep the decoded scan visible until the developed preview is ready.
   const displayImage = invert ? (positive?.image ?? image) : image;
+  // Keep the matte inside the image edge so the two rasterized bounds
+  // cannot reveal a bright fringe when the image falls between device pixels.
+  const matteInset = 1 / (scale * pixelRatio);
+  const showMatte =
+    photo?.mayHaveTransparency && matteInset * 2 < Math.min(width, height);
   const displayCropTransform = cropped;
   const displayScale = scale;
   const displayX = x;
@@ -915,6 +924,7 @@ export function NegativeWorkspace({
   const rollThumbnails = useRollThumbnails({
     frames: exportPhotos,
     activeId: activePhotoId,
+    alphaMatte,
     invert,
     frameAdjustments,
     crops,
@@ -1387,7 +1397,15 @@ export function NegativeWorkspace({
                         offsetX={displayCropTransform ? cropCenterX : 0}
                         offsetY={displayCropTransform ? cropCenterY : 0}
                       >
-                        <Rect width={width} height={height} fill={alphaMatte} />
+                        {showMatte && (
+                          <Rect
+                            x={matteInset}
+                            y={matteInset}
+                            width={width - matteInset * 2}
+                            height={height - matteInset * 2}
+                            fill={alphaMatte}
+                          />
+                        )}
                         <Group
                           x={width / 2}
                           y={height / 2}
