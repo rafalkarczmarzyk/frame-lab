@@ -11,7 +11,8 @@ color negatives. Photos are processed locally. The interface is English.
   unexposed film edge in **Inversion** to calibrate the current frame.
 - Open **Analysis area** in **Inversion** to inspect the part of the scan used
   for automatic calibration. Move, resize, or rotate the selection and select
-  **Apply** to update the calibration. The export crop is edited separately.
+  **Apply** to update the calibration, including any saved neutral spots.
+  The export crop is edited separately.
 - Use **Input Levels** to adjust the black point, midtone gamma, or white point
   on one track. Black and white can return to Auto independently. The histogram
   shows luminance across the full scan on a fixed logarithmic input scale.

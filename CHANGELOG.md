@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Show which horizontal and vertical photo flips are active in Orientation.
+- Recalculate saved neutral spots when applying a new analysis area.
 
 - Mark unsaved photo edits in the film roll and confirm before discarding them. Inversion is set independently per photo.
 - Save and restore photo edits in portable FrameLab files or browser storage. Save from the toolbar, desktop File menu, or keyboard shortcuts, with a confirmation after saving.

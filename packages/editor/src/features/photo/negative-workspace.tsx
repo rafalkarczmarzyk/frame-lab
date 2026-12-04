@@ -564,8 +564,28 @@ export function NegativeWorkspace({
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
   const areaScope = useMemo(
-    () => ({ documentKey, invert, loading, source: photo?.sourceFile }),
-    [documentKey, invert, loading, photo?.sourceFile],
+    () => ({
+      documentKey,
+      invert,
+      loading,
+      source: photo?.sourceFile,
+      filmBase: adjustments.filmBase,
+      referenceExponent: adjustments.referenceExponent,
+      areaAnalysis: adjustments.areaAnalysis,
+      neutralAnalysis: adjustments.neutralAnalysis,
+      tonalAnalysis: adjustments.tonalAnalysis,
+    }),
+    [
+      documentKey,
+      invert,
+      loading,
+      photo?.sourceFile,
+      adjustments.filmBase,
+      adjustments.referenceExponent,
+      adjustments.areaAnalysis,
+      adjustments.neutralAnalysis,
+      adjustments.tonalAnalysis,
+    ],
   );
   const [areaDraft, setAreaDraft] = useState<{
     scope: typeof areaScope;
@@ -664,41 +684,68 @@ export function NegativeWorkspace({
       cancelArea();
       return;
     }
+    const requestId = ++areaRequest.current;
+    const isCurrent = () => areaRequest.current === requestId;
+    const points = adjustments.neutralAnalysis?.points;
     const commit = (patch: Partial<NegativeAdjustments>) => {
       commitEdit();
-      adjust(
-        {
-          ...patch,
-          neutralGains: undefined,
-          neutralAnalysis: undefined,
-        },
-        documentKey,
-        'Change analysis area',
-      );
+      adjust(patch, documentKey, 'Change analysis area');
       cancelArea();
     };
+    const setPending = (accepted: boolean) => {
+      setAreaDraft(accepted ? { ...editingArea, pending: true } : editingArea);
+      if (!accepted) showPhotoFeedback('The scan is busy. Try again.', 'error');
+    };
+    const applyArea = (areaAnalysis: AreaAnalysis | undefined) => {
+      const patch = {
+        areaAnalysis,
+        neutralGains: undefined,
+        neutralAnalysis: undefined,
+      };
+      if (!points) {
+        commit(patch);
+        return;
+      }
+
+      setPending(
+        requestNeutralCalibration(
+          {
+            neutralPoints: points,
+            calibrationSettings: { ...adjustments, ...patch },
+          },
+          (calibration) => {
+            if (!isCurrent()) return;
+            commit({ ...patch, ...calibration });
+            if (!calibration)
+              showPhotoFeedback(
+                'Analysis area updated. Pick neutral spots again to recalibrate.',
+                'error',
+              );
+          },
+        ),
+      );
+    };
     if (!editingArea.area) {
-      commit({ areaAnalysis: undefined });
+      applyArea(undefined);
       return;
     }
-    const requestId = ++areaRequest.current;
-    const accepted = analyzeArea(
-      editingArea.area,
-      adjustments.filmBase,
-      () => areaRequest.current === requestId,
-      (areaAnalysis) => {
-        if (areaAnalysis) commit({ areaAnalysis });
-        else {
-          setAreaDraft(editingArea);
-          showPhotoFeedback(
-            'Select a larger area with usable scan detail.',
-            'error',
-          );
-        }
-      },
+    setPending(
+      analyzeArea(
+        editingArea.area,
+        adjustments.filmBase,
+        isCurrent,
+        (areaAnalysis) => {
+          if (areaAnalysis) applyArea(areaAnalysis);
+          else {
+            setAreaDraft(editingArea);
+            showPhotoFeedback(
+              'Select a larger area with usable scan detail.',
+              'error',
+            );
+          }
+        },
+      ),
     );
-    if (accepted) setAreaDraft({ ...editingArea, pending: true });
-    else showPhotoFeedback('The scan is busy. Try again.', 'error');
   };
   const applyFilmBase = (filmBase?: FilmBase, point?: NeutralPoint) => {
     const commit = (patch: Partial<NegativeAdjustments>) => {
