@@ -1,3 +1,4 @@
+import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
@@ -46,10 +47,10 @@ export async function renderPhotoExport({
 }: PhotoExportRequest): Promise<Blob> {
   signal.throwIfAborted();
   let linearPpm: ArrayBuffer | undefined;
-  if (/\.cr3$/iu.test(file.name)) {
-    const decode = platform().decodeCr3LinearFull;
+  if (isRawSource(file)) {
+    const decode = platform().decodeRawPhotoLinearFull;
     if (!decode)
-      throw Error('Full-resolution CR3 export is available in desktop.');
+      throw Error('Full-resolution RAW decoding is unavailable.');
     const pending = rawExportQueue.then(async () => {
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();

@@ -1,3 +1,4 @@
+import { isRawSource } from './load-photo';
 import { platform } from '@/lib/platform';
 import type {
   AreaAnalysis,
@@ -15,10 +16,10 @@ export async function analyzeFullArea(
   filmBase: FilmBase | undefined,
   signal: AbortSignal,
 ): Promise<AreaAnalysis | undefined> {
-  const decode = platform().decodeCr3LinearFull;
+  const decode = platform().decodeRawPhotoLinearFull;
   let fullAnalysisPpm: ArrayBuffer | undefined;
   signal.throwIfAborted();
-  if (/\.cr3$/iu.test(file.name)) {
+  if (isRawSource(file)) {
     if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');
     const bytes = await file.arrayBuffer();
     signal.throwIfAborted();

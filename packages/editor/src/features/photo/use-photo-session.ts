@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '@/lib/create-id';
-import { loadPhoto, type LoadedPhoto } from './load-photo';
+import { loadPhoto, markRawSource, type LoadedPhoto } from './load-photo';
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
 import { createPhotoEditStorage } from './photo-edit-storage';
 import { photoThumbnail } from './photo-thumbnail';
@@ -21,7 +21,7 @@ async function loadEmbeddedPreview(
   identifyDimensions: boolean,
   knownDimensions?: LoadedPhoto['rawDimensions'],
 ): Promise<LoadedPhoto | undefined> {
-  if (!platform().decodeCr3 || !/\.cr3$/iu.test(file.name)) return;
+  if (!platform().decodeRawPhoto || !/\.cr3$/iu.test(file.name)) return;
   const jpeg = await readCr3Preview(file);
   if (!jpeg) return;
   const loaded = await loadPhoto(jpeg, { preview: false }).catch(
@@ -31,7 +31,7 @@ async function loadEmbeddedPreview(
   let rawDimensions = knownDimensions;
   if (identifyDimensions && !rawDimensions) {
     try {
-      rawDimensions = await platform().identifyCr3?.(await file.arrayBuffer());
+      rawDimensions = await platform().identifyRaw?.(await file.arrayBuffer());
     } catch {
       // The full decoder can still open CR3 files when identification fails.
     }
@@ -40,6 +40,7 @@ async function loadEmbeddedPreview(
       return;
     }
   }
+  markRawSource(file);
   return {
     ...loaded,
     embeddedPreview: true,
@@ -262,7 +263,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
           let unclaimedStorage:
             ReturnType<typeof createPhotoEditStorage> | undefined;
           try {
-            const isRaw = !!platform().decodeCr3 && /\.cr3$/iu.test(file.name);
+            const isRaw = !!platform().decodeRawPhoto && /\.cr3$/iu.test(file.name);
             let source = file;
             if (isRaw) {
               validateFileSize(file.size);

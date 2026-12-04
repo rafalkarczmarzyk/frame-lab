@@ -35,7 +35,7 @@ const recentPhotosLimit = 10;
 const isPhotoPath = (pathname) =>
   typeof pathname === 'string' &&
   path.isAbsolute(pathname) &&
-  /\.(?:png|jpe?g|cr3)$/iu.test(pathname);
+  /\.(?:png|jpe?g|crw|cr2|cr3|nef|nrw|arw|srf|sr2|raf|rw2|raw|rwl|orf|ori|pef|ptx|srw|dng|3fr|fff|iiq|x3f|erf|kdc|dcr|mrw|mos|mef|mdc|r3d|bay|cap|eip|gpr|obm|rwz)$/iu.test(pathname);
 
 function readRecentPhotos() {
   try {
@@ -144,12 +144,11 @@ async function decodeLibRawPreview(executable, source) {
   if (!jpeg.length) throw Error('Could not encode the LibRaw preview.');
   return Uint8Array.from(jpeg).buffer;
 }
-function validCr3(bytes) {
+function validRawInput(bytes) {
   return (
     bytes instanceof ArrayBuffer &&
     bytes.byteLength >= 16 &&
-    bytes.byteLength <= 100_000_000 &&
-    Buffer.from(bytes, 4, 8).toString('ascii') === 'ftypcrx '
+    bytes.byteLength <= 100_000_000
   );
 }
 app.whenReady().then(async () => {
@@ -170,15 +169,15 @@ app.whenReady().then(async () => {
     const libraw = app.isPackaged
       ? path.join(process.resourcesPath, 'libraw', 'dcraw_emu')
       : process.env.FRAMELAB_LIBRAW;
-    ipcMain.handle('photo-identify-cr3', async (event, bytes) => {
-      if (!trusted(event) || !validCr3(bytes))
-        throw Error('Invalid Canon CR3 file.');
+    ipcMain.handle('photo-identify-raw', async (event, bytes) => {
+      if (!trusted(event) || !validRawInput(bytes))
+        throw Error('Invalid RAW file.');
       if (!libraw) return undefined;
       const directory = await mkdtemp(
-        path.join(app.getPath('temp'), 'framelab-cr3-'),
+        path.join(app.getPath('temp'), 'framelab-raw-'),
       );
       try {
-        const source = path.join(directory, 'source.cr3');
+        const source = path.join(directory, 'source.raw');
         await writeFile(source, Buffer.from(bytes));
         const { stdout } = await runFile(
           path.join(path.dirname(libraw), 'raw-identify'),
@@ -203,7 +202,7 @@ app.whenReady().then(async () => {
       }
     });
     ipcMain.handle(
-      'photo-decode-cr3',
+      'photo-decode-raw',
       async (
         event,
         bytes,
@@ -220,18 +219,18 @@ app.whenReady().then(async () => {
             (typeof requestId !== 'string' ||
               !/^[0-9a-f-]{36}$/u.test(requestId) ||
               rawDecodeRequests.has(requestId))) ||
-          !validCr3(bytes)
+          !validRawInput(bytes)
         )
-          throw Error('Invalid Canon CR3 file.');
+          throw Error('Invalid RAW file.');
         const controller = linear ? new AbortController() : undefined;
         if (controller) rawDecodeRequests.set(requestId, controller);
         const signal = controller?.signal;
         let directory;
         try {
           directory = await mkdtemp(
-            path.join(app.getPath('temp'), 'framelab-cr3-'),
+            path.join(app.getPath('temp'), 'framelab-raw-'),
           );
-          const source = path.join(directory, 'source.cr3');
+          const source = path.join(directory, 'source.raw');
           const output = path.join(directory, 'preview.png');
           await writeFile(source, Buffer.from(bytes), { signal });
           signal?.throwIfAborted();
@@ -296,6 +295,8 @@ app.whenReady().then(async () => {
               );
             }
           }
+          if (Buffer.from(bytes, 4, 8).toString('ascii') !== 'ftypcrx ')
+            throw Error('LibRaw could not decode this RAW file.');
           await runFile(
             '/usr/bin/sips',
             ['-s', 'format', 'png', source, '--out', output],
@@ -311,12 +312,12 @@ app.whenReady().then(async () => {
         }
       },
     );
-    ipcMain.handle('photo-cancel-cr3-decode', (event, requestId) => {
+    ipcMain.handle('photo-cancel-raw-decode', (event, requestId) => {
       if (!trusted(event) || typeof requestId !== 'string')
         throw Error('Invalid RAW cancellation request.');
       rawDecodeRequests.get(requestId)?.abort();
     });
-    ipcMain.handle('photo-read-cr3-linear-chunk', (event, id, offset) => {
+    ipcMain.handle('photo-read-raw-linear-chunk', (event, id, offset) => {
       if (
         !trusted(event) ||
         typeof id !== 'string' ||
@@ -331,7 +332,7 @@ app.whenReady().then(async () => {
       const chunk = source.subarray(offset, offset + rawChunkBytes);
       return Uint8Array.from(chunk).buffer;
     });
-    ipcMain.handle('photo-release-cr3-linear', (event, id) => {
+    ipcMain.handle('photo-release-raw-linear', (event, id) => {
       if (!trusted(event) || typeof id !== 'string')
         throw Error('Invalid decoded RAW release request.');
       decodedRawFiles.delete(id);

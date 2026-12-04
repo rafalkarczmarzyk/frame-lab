@@ -27,21 +27,21 @@ declare global {
         register(pathname: string): ReturnType<DesktopPhotoEdits['register']>;
       };
       photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
-      identifyCr3(
+      identifyRaw(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
-      decodeCr3(bytes: ArrayBuffer): Promise<ArrayBuffer>;
-      decodeCr3Linear(bytes: ArrayBuffer, id: string): Promise<ArrayBuffer>;
-      beginCr3LinearFull(
+      decodeRawPhoto(bytes: ArrayBuffer): Promise<ArrayBuffer>;
+      decodeRawPhotoLinear(bytes: ArrayBuffer, id: string): Promise<ArrayBuffer>;
+      beginRawLinearFull(
         bytes: ArrayBuffer,
         id: string,
       ): Promise<{
         id: string;
         byteLength: number;
       }>;
-      cancelCr3Decode(id: string): Promise<void>;
-      readCr3LinearChunk(id: string, offset: number): Promise<ArrayBuffer>;
-      releaseCr3Linear(id: string): Promise<void>;
+      cancelRawDecode(id: string): Promise<void>;
+      readRawLinearChunk(id: string, offset: number): Promise<ArrayBuffer>;
+      releaseRawLinear(id: string): Promise<void>;
       readConfiguration(
         quality: number,
       ): Promise<{ config: DesktopConfig; warning: string }>;
@@ -115,7 +115,7 @@ async function decodeRaw<T>(
   signal?.throwIfAborted();
   const id = crypto.randomUUID();
   const cancel = () => {
-    void rawBridge.cancelCr3Decode(id).catch(() => {});
+    void rawBridge.cancelRawDecode(id).catch(() => {});
   };
   signal?.addEventListener('abort', cancel, { once: true });
   try {
@@ -133,14 +133,14 @@ const recentPhotoPaths = new WeakMap<File, string>();
 configurePlatform({
   ...(desktop.platform === 'darwin'
     ? {
-        identifyCr3: desktop.identifyCr3,
-        decodeCr3: desktop.decodeCr3,
-        decodeCr3Linear: (bytes, signal) =>
-          decodeRaw((id) => desktop.decodeCr3Linear(bytes, id), signal),
-        decodeCr3LinearFull: (bytes, signal) => {
+        identifyRaw: desktop.identifyRaw,
+        decodeRawPhoto: desktop.decodeRawPhoto,
+        decodeRawPhotoLinear: (bytes, signal) =>
+          decodeRaw((id) => desktop.decodeRawPhotoLinear(bytes, id), signal),
+        decodeRawPhotoLinearFull: (bytes, signal) => {
           const pending = fullDecodeQueue.then(async () => {
             const decoded = await decodeRaw(
-              (id) => desktop.beginCr3LinearFull(bytes, id),
+              (id) => desktop.beginRawLinearFull(bytes, id),
               signal,
             );
             try {
@@ -153,7 +153,7 @@ configurePlatform({
                 offset += chunkSize
               ) {
                 signal?.throwIfAborted();
-                const chunk = await desktop.readCr3LinearChunk(
+                const chunk = await desktop.readRawLinearChunk(
                   decoded.id,
                   offset,
                 );
@@ -162,7 +162,7 @@ configurePlatform({
               signal?.throwIfAborted();
               return output.buffer;
             } finally {
-              await desktop.releaseCr3Linear(decoded.id);
+              await desktop.releaseRawLinear(decoded.id);
             }
           });
           fullDecodeQueue = pending.then(

@@ -15,15 +15,15 @@ export interface PlatformServices {
     respondToClose(allow: boolean): void;
     updateMenu(state: { active: boolean; dirty: boolean }): void;
   };
-  identifyCr3?: (
+  identifyRaw?: (
     bytes: ArrayBuffer,
   ) => Promise<{ width: number; height: number } | undefined>;
-  decodeCr3?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
-  decodeCr3Linear?: (
+  decodeRawPhoto?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
+  decodeRawPhotoLinear?: (
     bytes: ArrayBuffer,
     signal?: AbortSignal,
   ) => Promise<ArrayBuffer>;
-  decodeCr3LinearFull?: (
+  decodeRawPhotoLinearFull?: (
     bytes: ArrayBuffer,
     signal?: AbortSignal,
   ) => Promise<ArrayBuffer>;
@@ -83,5 +83,5 @@ export function platform() {
 }
 
 export function photoFormats() {
-  return platform().decodeCr3 ? 'JPG, PNG or CR3' : 'JPG or PNG';
+  return platform().decodeRawPhoto ? 'JPG, PNG or RAW' : 'JPG or PNG';
 }

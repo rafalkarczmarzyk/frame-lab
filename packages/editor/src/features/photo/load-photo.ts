@@ -8,6 +8,16 @@ import { extractMetadata } from './extract-metadata';
 import { imageType, pngDimensions, pngMayHaveTransparency } from './metadata';
 import { photoFormats, platform } from '@/lib/platform';
 
+const rawSources = new WeakSet<File>();
+
+export function markRawSource(file: File): void {
+  rawSources.add(file);
+}
+
+export function isRawSource(file: File): boolean {
+  return rawSources.has(file);
+}
+
 export interface LoadedPhoto {
   sourceFile: File;
   document: PhotoDocument;
@@ -29,16 +39,14 @@ export async function loadPhoto(
   validateFileSize(file.size);
   const bytes = await file.arrayBuffer();
   const extension = file.name.match(/\.([^.]+)$/u)?.[1]?.toLowerCase();
-  const isCr3 = extension === 'cr3';
+  const decodeRawPhoto = platform().decodeRawPhoto;
+  const isRaw = !!decodeRawPhoto && !imageType(new Uint8Array(bytes));
   let displayBytes = bytes;
-  if (isCr3) {
-    const decodeCr3 = platform().decodeCr3;
-    if (!decodeCr3)
-      throw new Error('Canon CR3 import is available in FrameLab for macOS.');
+  if (isRaw) {
     try {
-      displayBytes = await decodeCr3(bytes);
+      displayBytes = await decodeRawPhoto(bytes);
     } catch (error) {
-      throw new Error('macOS could not decode this Canon CR3 photo.', {
+      throw new Error('This RAW file could not be decoded. It may be damaged or use an unsupported camera or compression mode.', {
         cause: error,
       });
     }
@@ -48,7 +56,7 @@ export async function loadPhoto(
   if (!mimeType)
     throw new Error(`Please choose a valid ${photoFormats()} photo.`);
   if (
-    !isCr3 &&
+    !isRaw &&
     ((file.type && file.type !== mimeType) ||
       (extension &&
         !(
@@ -62,12 +70,13 @@ export async function loadPhoto(
   // wrapping the original File alone would still depend on its backing storage.
   const sourceFile = snapshotSource
     ? new File([bytes], file.name, {
-        type: isCr3 ? file.type : mimeType,
+        type: isRaw ? file.type : mimeType,
         lastModified: file.lastModified,
       })
     : file;
+  if (isRaw) markRawSource(sourceFile);
   const url = URL.createObjectURL(
-    isCr3 ? new Blob([displayBytes], { type: mimeType }) : sourceFile,
+    isRaw ? new Blob([displayBytes], { type: mimeType }) : sourceFile,
   );
   try {
     if (mimeType === 'image/png') {
@@ -75,7 +84,7 @@ export async function loadPhoto(
       if (!dimensions) throw new Error('The PNG header is invalid.');
       validateImageSize(dimensions.width, dimensions.height);
     }
-    const metadata = isCr3
+    const metadata = isRaw
       ? await extractMetadata(bytes).catch(() => [])
       : await extractMetadata(bytes);
     const sourceWidth = metadata.find(

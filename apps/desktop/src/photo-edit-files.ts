@@ -55,7 +55,7 @@ export class PhotoEditFiles {
     if (
       typeof pathname !== 'string' ||
       !isAbsolute(pathname) ||
-      !/\.(?:cr3|png|jpe?g)$/iu.test(pathname)
+      !/\.(?:png|jpe?g|crw|cr2|cr3|nef|nrw|arw|srf|sr2|raf|rw2|raw|rwl|orf|ori|pef|ptx|srw|dng|3fr|fff|iiq|x3f|erf|kdc|dcr|mrw|mos|mef|mdc|r3d|bay|cap|eip|gpr|obm|rwz)$/iu.test(pathname)
     )
       throw Error('This photo has no supported filesystem location.');
     const canonicalPath = await realpath(pathname);

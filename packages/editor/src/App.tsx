@@ -492,7 +492,7 @@ export default function App() {
         ref={input}
         type="file"
         multiple
-        accept={`image/jpeg,image/png,.jpg,.jpeg,.png${platform().decodeCr3 ? ',.cr3' : ''}`}
+        accept={platform().decodeRawPhoto ? undefined : 'image/jpeg,image/png,.jpg,.jpeg,.png'}
         aria-label="Choose photos"
         className="hidden"
         onChange={(event) => {

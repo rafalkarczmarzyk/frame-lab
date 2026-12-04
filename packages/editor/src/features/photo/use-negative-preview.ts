@@ -1,3 +1,4 @@
+import { isRawSource } from './load-photo';
 import { useMemo, useState } from 'react';
 import type { NegativeAdjustments } from '../../../../core/src/color-negative';
 import type { LoadedPhoto } from './load-photo';
@@ -15,7 +16,7 @@ export function useNegativePreview(
     [frames],
   );
   const rawFile =
-    photo?.sourceFile && /\.cr3$/iu.test(photo.sourceFile.name)
+    photo?.sourceFile && isRawSource(photo.sourceFile)
       ? photo.sourceFile
       : undefined;
   const {

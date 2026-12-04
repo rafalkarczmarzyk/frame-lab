@@ -1,3 +1,4 @@
+import { isRawSource } from './load-photo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
 import { previewRasterSize } from './read-negative-source';
@@ -331,20 +332,20 @@ export function useColorNegative(
     function start() {
       if (started || !file) return;
       started = true;
-      if (/\.cr3$/iu.test(file.name)) {
+      if (isRawSource(file)) {
         rawWork = rawWork.then(async () => {
           if (!active) return;
           try {
             const decode = fullResolution
-              ? platform().decodeCr3LinearFull
-              : platform().decodeCr3Linear;
+              ? platform().decodeRawPhotoLinearFull
+              : platform().decodeRawPhotoLinear;
             if (!decode) throw Error('Linear RAW decoding is unavailable.');
             const bytes = await file.arrayBuffer();
             controller.signal.throwIfAborted();
             render({ linearPpm: await decode(bytes, controller.signal) });
           } catch {
             if (active)
-              fail('LibRaw could not decode this CR3 for conversion.');
+              fail('LibRaw could not decode this RAW file for conversion.');
           }
         });
       } else {
