@@ -3,7 +3,7 @@ import type { ThumbnailResult } from './photo-thumbnail.worker';
 
 export async function photoThumbnail(
   photo: LoadedPhoto,
-): Promise<{ source: Blob; positive: Blob }> {
+): Promise<Blob> {
   const { width, height } = photo.document.photo.dimensions;
   const scale = Math.min(1, 320 / Math.max(width, height));
   const bitmap = await createImageBitmap(photo.previewImage ?? photo.image, {
@@ -23,7 +23,7 @@ export async function photoThumbnail(
     return await new Promise((resolve, reject) => {
       activeWorker.onmessage = ({ data }: MessageEvent<ThumbnailResult>) => {
         if ('error' in data) reject(Error(data.error));
-        else resolve(data);
+        else resolve(data.source);
       };
       const failed = () => reject(Error('Could not create a photo thumbnail.'));
       activeWorker.onerror = failed;

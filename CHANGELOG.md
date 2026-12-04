@@ -36,7 +36,7 @@
 - Keep imported CR3 sources available for the session and reuse their known RAW dimensions when revisiting frames.
 
 - Save, apply, manage, import, and export color presets. Desktop stores each preset as a JSON file in the FrameLab presets folder.
-- Update the thumbnail when pasting color settings to another frame without selecting it.
+- Keep film roll thumbnails in sync with frame edits and inversion, including edits made before the roll appears.
 
 - Copy and paste color, tone, and reference exponent settings between frames from the film roll or sidebar.
 

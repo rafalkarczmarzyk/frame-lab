@@ -329,7 +329,7 @@ export default function App() {
                       className="shrink-0"
                       photos={session.items.map((item) => ({
                         id: item.id,
-                        src: thumbnails.get(item.id) ?? item.positiveThumbnail,
+                        src: thumbnails.get(item.id)?.src ?? '',
                         name: item.photo.name,
                         orientation: item.orientation,
                       }))}

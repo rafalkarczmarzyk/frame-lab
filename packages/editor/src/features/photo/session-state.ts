@@ -13,7 +13,6 @@ export interface SessionPhoto extends PhotoFrame {
   editor: SessionDocument;
 }
 export interface NegativeRollFrame extends PhotoFrame {
-  positiveThumbnail: string;
   rawDimensions?: ImageDimensions;
 }
 export interface PhotoRollState {

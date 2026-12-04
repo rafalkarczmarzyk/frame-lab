@@ -15,6 +15,7 @@ import type {
 import type { HistogramMode, PhotoHistogram } from './photo-histogram-data';
 
 type Preview = {
+  draft: boolean;
   image: ImageBitmap;
   overviewUrl: string;
   adjustments: NegativeAdjustments;
@@ -303,6 +304,7 @@ export function useColorNegative(
         ) {
           const result = {
             image: data.image,
+            draft: completed.draft,
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
             sourceDimensions,

@@ -114,7 +114,7 @@ import { ColorPresetStore } from '../presets/color-preset-store';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
-import { useColorNegative } from './use-color-negative';
+import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
 import { pickColorBalance, type ColorPickerMode } from './pick-color-balance';
 import type { PhotoExportFormat } from './export-photo';
 import { usePhotoExport } from './use-photo-export';
@@ -236,7 +236,7 @@ export function NegativeWorkspace({
   documentKey: string;
   viewKeys?: readonly string[];
   filmRoll?: (
-    thumbnails: ReadonlyMap<string, string>,
+    thumbnails: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
   ) => ReactNode;
   zoomHost?: HTMLElement | null;
@@ -254,6 +254,7 @@ export function NegativeWorkspace({
   exportPhotos?: readonly {
     id: string;
     file: File;
+    thumbnailUrl?: string;
     orientation?: PhotoOrientation;
   }[];
   activePhotoId?: string;
@@ -350,9 +351,6 @@ export function NegativeWorkspace({
   const [presetPanelHost, setPresetPanelHost] = useState<HTMLDivElement | null>(
     null,
   );
-  const [pendingRollPreviews, setPendingRollPreviews] = useState(
-    () => new Set<string>(),
-  );
   const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
     null,
   );
@@ -401,8 +399,6 @@ export function NegativeWorkspace({
       onPaste={() => {
         if (!copiedSettings) return;
         adjust(copiedSettings, id, 'Paste settings');
-        if (id !== activePhotoId && invert)
-          setPendingRollPreviews((previous) => new Set(previous).add(id));
         showPhotoFeedback(`Settings pasted to ${name}.`);
       }}
     />
@@ -916,93 +912,18 @@ export function NegativeWorkspace({
     return () => cancelAnimationFrame(frame);
   }, [cropped, overviewSource, crop, orientation, sourceDimensions]);
 
-  const [rollThumbnails, setRollThumbnails] = useState(
-    () => new Map<string, string>(),
-  );
-  useEffect(() => {
-    if (!viewKeys) return;
-    const frame = requestAnimationFrame(() => {
-      setRollThumbnails((previous) => {
-        const retained = new Map(
-          [...previous].filter(([key]) => viewKeys.includes(key)),
-        );
-        return retained.size === previous.size ? previous : retained;
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [viewKeys]);
-  const hasFilmRoll = !!filmRoll;
-  useEffect(() => {
-    if (!hasFilmRoll || !activePhotoId || !overviewSource) return;
-    const frame = requestAnimationFrame(() => {
-      // Keep the crop in source coordinates so FilmRoll can apply orientation.
-      const src = renderPhotoOverview(
-        overviewSource,
-        overviewSource,
-        crop,
-        originalOrientation,
-        'image/webp',
-      );
-      if (!src) return;
-      setRollThumbnails((previous) =>
-        previous.get(activePhotoId) === src
-          ? previous
-          : new Map(previous).set(activePhotoId, src),
-      );
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [hasFilmRoll, activePhotoId, overviewSource, crop]);
-  const nextRollPreview = pendingRollPreviews.values().next().value;
-  const rollPreviewFile =
-    invert && nextRollPreview !== activePhotoId
-      ? exportPhotos.find(({ id }) => id === nextRollPreview)?.file
-      : undefined;
-  const rollPreviewAdjustments =
-    (nextRollPreview && frameAdjustments.get(nextRollPreview)) ||
-    defaultNegativeAdjustments;
-  const { result: rollPreview } = useColorNegative(
-    rollPreviewFile,
-    rollPreviewAdjustments,
-  );
-  const rollPreviewCrop =
-    (nextRollPreview && crops.get(nextRollPreview)) || defaultCrop;
-  useEffect(() => {
-    if (!nextRollPreview || (rollPreviewFile && !rollPreview)) return;
-    if (
-      rollPreview &&
-      'image' in rollPreview &&
-      rollPreview.adjustments !== rollPreviewAdjustments
-    )
-      return;
-
-    const frame = requestAnimationFrame(() => {
-      if (rollPreviewFile && rollPreview && 'image' in rollPreview) {
-        const src = renderPhotoOverview(
-          rollPreview.image,
-          rollPreview.image,
-          rollPreviewCrop,
-          originalOrientation,
-          'image/webp',
-        );
-        if (src)
-          setRollThumbnails((previous) =>
-            new Map(previous).set(nextRollPreview, src),
-          );
-      }
-      setPendingRollPreviews((previous) => {
-        const next = new Set(previous);
-        next.delete(nextRollPreview);
-        return next;
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [
-    nextRollPreview,
-    rollPreviewFile,
-    rollPreview,
-    rollPreviewAdjustments,
-    rollPreviewCrop,
-  ]);
+  const rollThumbnails = useRollThumbnails({
+    frames: exportPhotos,
+    activeId: activePhotoId,
+    invert,
+    frameAdjustments,
+    crops,
+    activeSource: invert ? previewPositive?.image : overviewSource,
+    activeReady: invert
+      ? previewPositive?.adjustments === adjustments && !previewPositive.draft
+      : !!overviewSource,
+    activeFailed: !!conversion && 'error' in conversion,
+  });
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const historyDisabled =
@@ -1858,7 +1779,6 @@ export function NegativeWorkspace({
                   setProcess(next);
                   setColorPicker(null);
                   cancelFilmBasePicker();
-                  setRollThumbnails(new Map());
                 }}
               />
               {photo &&

@@ -305,7 +305,6 @@ export function usePhotoSession() {
               photo: loaded.document.photo,
               rawDimensions: loaded.rawDimensions,
               thumbnailUrl: '',
-              positiveThumbnail: '',
             };
             commit({
               ...state.current,
@@ -325,15 +324,13 @@ export function usePhotoSession() {
             }
             const result = await photoThumbnail(thumbnailPhoto);
             if (!state.current.items.some((frame) => frame.id === id)) continue;
-            const thumbnailUrl = URL.createObjectURL(result.source);
-            const positiveThumbnail = URL.createObjectURL(result.positive);
+            const thumbnailUrl = URL.createObjectURL(result);
             thumbnails.current.add(thumbnailUrl);
-            thumbnails.current.add(positiveThumbnail);
             commit({
               ...state.current,
               items: state.current.items.map((frame) =>
                 frame.id === id
-                  ? { ...frame, thumbnailUrl, positiveThumbnail }
+                  ? { ...frame, thumbnailUrl }
                   : frame,
               ),
             });
@@ -410,10 +407,7 @@ export function usePhotoSession() {
     // Imports may append a thumbnail before an effect from the preceding render
     // runs. Use the committed ref so that effect cannot revoke a newer item.
     const retained = new Set(
-      state.current.items.flatMap((item) => [
-        item.thumbnailUrl,
-        item.positiveThumbnail,
-      ]),
+      state.current.items.map((item) => item.thumbnailUrl),
     );
     for (const url of thumbnails.current) {
       if (!retained.has(url)) {
