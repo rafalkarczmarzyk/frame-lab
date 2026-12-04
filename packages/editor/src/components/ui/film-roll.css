@@ -379,6 +379,6 @@
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
-  color: var(--accent-color);
+  color: var(--color-caption-white);
   pointer-events: none;
 }
