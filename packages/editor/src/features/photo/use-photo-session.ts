@@ -229,7 +229,7 @@ export function usePhotoSession() {
   );
 
   const openFiles = useCallback(
-    async (files: readonly File[]) => {
+    async (files: readonly File[], origin: 'picker' | 'drop') => {
       if (!files.length) return;
       if (busy.current) {
         setError(
@@ -248,6 +248,7 @@ export function usePhotoSession() {
       setPreviewLoading(true);
       setProgress({ done: 0, total: files.length });
       let activated = false;
+      let duplicateToSelect: string | undefined;
       const failures: string[] = [];
       try {
         // Give the progress indicator a frame before parsing and decoding.
@@ -295,11 +296,11 @@ export function usePhotoSession() {
             unclaimedStorage = editStorage;
             const sourceIdentity = await editStorage.identity();
             if (generation.current !== token) break;
-            if (
-              state.current.items.some(
-                (frame) => frame.sourceIdentity === sourceIdentity,
-              )
-            ) {
+            const existing = state.current.items.find(
+              (frame) => frame.sourceIdentity === sourceIdentity,
+            );
+            if (existing) {
+              if (origin === 'drop') duplicateToSelect ??= existing.id;
               failures.push(`${file.name} is already open.`);
               continue;
             }
@@ -371,15 +372,17 @@ export function usePhotoSession() {
         if (generation.current === token) {
           busy.current = false;
           setProgress(null);
+          if (!activated && !requested.current) setPreviewLoading(false);
+          if (duplicateToSelect && initialSelection === selection.current)
+            void selectPhoto(duplicateToSelect);
           if (failures.length)
             setError((message) =>
               [message, ...failures].filter(Boolean).join('\n'),
             );
-          if (!activated && !requested.current) setPreviewLoading(false);
         }
       }
     },
-    [commit, showFrame],
+    [commit, selectPhoto, showFrame],
   );
 
   const cancelImport = useCallback(() => {

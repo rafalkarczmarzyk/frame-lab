@@ -108,20 +108,22 @@ export default function App() {
   const activeFrame = session.items.find(({ id }) => id === session.activeId);
   const loading = !!progress;
   const input = useRef<HTMLInputElement>(null);
-  const importQueue = useRef<File[][]>([]);
+  const importQueue = useRef<
+    { files: readonly File[]; source: 'picker' | 'drop' }[]
+  >([]);
   const drainingImports = useRef(false);
   const addFiles = useCallback(
-    (files: readonly File[]) => {
+    (files: readonly File[], source: 'picker' | 'drop' = 'picker') => {
       if (batchAbort.current) return;
       void loadWorkspace().catch(() => {});
-      importQueue.current.push([...files]);
+      importQueue.current.push({ files, source });
       if (drainingImports.current) return;
       drainingImports.current = true;
       void (async () => {
         try {
           while (importQueue.current.length) {
             const next = importQueue.current.shift();
-            if (next) await openFiles(next);
+            if (next) await openFiles(next.files, next.source);
           }
         } finally {
           drainingImports.current = false;
@@ -208,7 +210,7 @@ export default function App() {
         return;
       }
       const files = event.dataTransfer?.files;
-      if (files?.length) addFiles(Array.from(files));
+      if (files?.length) addFiles(Array.from(files), 'drop');
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') reset();
