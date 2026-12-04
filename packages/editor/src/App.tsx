@@ -230,7 +230,7 @@ export default function App() {
             hasPhoto={session.items.length > 0}
             loading={loading || !!batch}
             onOpen={() => input.current?.click()}
-            onClose={closePhoto}
+            onClose={() => closePhoto()}
             photoCount={session.items.length}
             onDisposeRoll={() => setPendingDisposeRoll(true)}
           />
@@ -327,16 +327,26 @@ export default function App() {
                 ? (thumbnails, renderPhotoActions) => (
                     <FilmRoll
                       className="shrink-0"
-                      photos={session.items.map((item) => ({
-                        id: item.id,
-                        src: thumbnails.get(item.id)?.src ?? '',
-                        name: item.photo.name,
-                        orientation: item.orientation,
-                      }))}
+                      photos={session.items.map((item) => {
+                        const preview = thumbnails.get(item.id);
+                        const thumbnailStatus = preview?.failed
+                          ? 'failed'
+                          : preview?.loading
+                            ? 'loading'
+                            : undefined;
+                        return {
+                          id: item.id,
+                          src: preview?.src ?? '',
+                          name: item.photo.name,
+                          orientation: item.orientation,
+                          thumbnailStatus,
+                        };
+                      })}
                       renderPhotoActions={renderPhotoActions}
                       disabled={loading || !!batch}
                       activePhotoId={session.activeId ?? undefined}
                       onSelectPhoto={(id) => !batch && void selectPhoto(id)}
+                      onClosePhoto={(id) => !batch && closePhoto(id)}
                     />
                   )
                 : undefined

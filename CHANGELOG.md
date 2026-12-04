@@ -37,6 +37,7 @@
 
 - Save, apply, manage, import, and export color presets. Desktop stores each preset as a JSON file in the FrameLab presets folder.
 - Keep film roll thumbnails in sync with frame edits and inversion, including edits made before the roll appears.
+- Close individual photos from the film roll and see which thumbnails are loading or updating.
 
 - Copy and paste color, tone, and reference exponent settings between frames from the film roll or sidebar.
 

@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useRef,
   type PointerEvent,
@@ -16,6 +15,8 @@ import { FilmRollEnd } from '@/components/brand/film-roll-end';
 import { cn } from '@/lib/utils';
 import { orientedImageStyle } from '@/lib/oriented-image-style';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
+import { CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { IconButton } from './icon-button';
 import './film-roll.css';
 
 export interface FilmRollPhoto {
@@ -23,12 +24,14 @@ export interface FilmRollPhoto {
   src: string;
   name: string;
   orientation?: PhotoOrientation;
+  thumbnailStatus?: 'loading' | 'failed';
 }
 
 export interface FilmRollProps {
   photos: readonly FilmRollPhoto[];
   activePhotoId?: string;
   onSelectPhoto?: (id: string) => void;
+  onClosePhoto?: (id: string) => void;
   /** Reference height for film artwork; cassetteScale adjusts the shell independently. */
   height?: number;
   /** Scale the cassette independently while preserving film frame size. */
@@ -44,6 +47,7 @@ export function FilmRoll({
   photos,
   activePhotoId,
   onSelectPhoto,
+  onClosePhoto,
   height = 180,
   cassetteScale = 0.9,
   className,
@@ -274,16 +278,25 @@ export function FilmRoll({
             className="film-roll-leader"
           />
           {photos.map((photo, index) => (
-            <Fragment key={photo.id}>
+            <div className="film-roll-cell" key={photo.id}>
               <button
                 type="button"
                 disabled={disabled}
                 className="film-roll-frame"
                 aria-label={`Photo ${index + 1}: ${photo.name}`}
                 aria-pressed={photo.id === activePhotoId}
+                aria-busy={photo.thumbnailStatus === 'loading' || undefined}
+                aria-description={
+                  photo.thumbnailStatus === 'failed'
+                    ? 'Thumbnail unavailable'
+                    : undefined
+                }
                 onClick={() => onSelectPhoto?.(photo.id)}
               >
-                <span className="film-roll-photo">
+                <span
+                  className="film-roll-photo"
+                  data-status={photo.thumbnailStatus}
+                >
                   <img
                     src={photo.src || undefined}
                     alt=""
@@ -291,13 +304,53 @@ export function FilmRoll({
                     decoding="async"
                     style={orientedImageStyle(photo.orientation)}
                   />
+                  {photo.thumbnailStatus && (
+                    <span className="film-roll-thumbnail-status">
+                      {photo.thumbnailStatus === 'loading' ? (
+                        <LoaderCircle
+                          className="animate-spin motion-reduce:animate-none"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <CircleAlert aria-hidden="true" />
+                      )}
+                    </span>
+                  )}
                 </span>
                 <FilmRollFrame className="film-roll-overlay" />
               </button>
+              {onClosePhoto && (
+                <IconButton
+                  className="film-roll-close"
+                  label={`Close photo: ${photo.name}`}
+                  tooltip={false}
+                  disabled={disabled}
+                  onPointerDown={(event) => {
+                    suppressClickRef.current = false;
+                    event.stopPropagation();
+                  }}
+                  onClick={(event) => {
+                    if (event.detail === 0) {
+                      const cell = event.currentTarget.parentElement;
+                      const adjacent =
+                        cell?.nextElementSibling?.classList.contains(
+                          'film-roll-cell',
+                        )
+                          ? cell.nextElementSibling
+                          : cell?.previousElementSibling;
+                      adjacent
+                        ?.querySelector<HTMLElement>('.film-roll-frame')
+                        ?.focus();
+                    }
+                    onClosePhoto(photo.id);
+                  }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </IconButton>
+              )}
               {renderPhotoActions && (
                 <div
                   className="film-roll-photo-actions"
-                  style={{ left: index * frameWidth, width: frameWidth }}
                   onPointerDown={(event) => event.stopPropagation()}
                   role="group"
                   aria-label={`Settings for ${photo.name}`}
@@ -305,7 +358,7 @@ export function FilmRoll({
                   {renderPhotoActions(photo)}
                 </div>
               )}
-            </Fragment>
+            </div>
           ))}
           <button
             type="button"

@@ -329,9 +329,7 @@ export function usePhotoSession() {
             commit({
               ...state.current,
               items: state.current.items.map((frame) =>
-                frame.id === id
-                  ? { ...frame, thumbnailUrl }
-                  : frame,
+                frame.id === id ? { ...frame, thumbnailUrl } : frame,
               ),
             });
           } catch (cause) {
@@ -370,17 +368,27 @@ export function usePhotoSession() {
     setProgress(null);
     setPreviewLoading(false);
   }, []);
-  const closePhoto = useCallback(() => {
-    if (busy.current || !state.current.activeId) return;
-    selection.current++;
-    requested.current = null;
-    const next = removeSessionFrame(state.current, state.current.activeId);
-    commit(next);
-    showPhoto(null);
-    setPreviewLoading(false);
-    setError('');
-    if (next.activeId) void selectPhoto(next.activeId);
-  }, [commit, selectPhoto, showPhoto]);
+  const closePhoto = useCallback(
+    (id = state.current.activeId) => {
+      const previous = state.current;
+      if (busy.current || !id) return;
+      const next = removeSessionFrame(previous, id);
+      if (next === previous) return;
+
+      if (id === previous.activeId || id === requested.current) {
+        selection.current++;
+        requested.current = null;
+        setPreviewLoading(false);
+        setError('');
+      }
+
+      commit(next);
+      if (id !== previous.activeId) return;
+      showPhoto(null);
+      if (next.activeId) void selectPhoto(next.activeId);
+    },
+    [commit, selectPhoto, showPhoto],
+  );
   const disposeRoll = useCallback(() => {
     cancelImport();
     commit({ items: [], activeId: null });

@@ -150,6 +150,43 @@ export const ChangingCount: Story = {
   },
 };
 
+export const ThumbnailUpdates: Story = {
+  render: function ThumbnailUpdates(args) {
+    const [frames, setFrames] = useState(args.photos.slice(0, 3));
+    const [activeId, setActiveId] = useState(args.activePhotoId);
+    const [loading, setLoading] = useState(true);
+
+    return (
+      <div className="min-w-0 space-y-3">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setLoading(!loading)}
+        >
+          {loading ? 'Finish loading' : 'Update thumbnails'}
+        </Button>
+        <FilmRoll
+          {...args}
+          photos={frames.map((photo) => ({
+            ...photo,
+            src: loading && photo.id === 'portrait' ? '' : photo.src,
+            thumbnailStatus: loading ? 'loading' : undefined,
+          }))}
+          activePhotoId={activeId}
+          onSelectPhoto={setActiveId}
+          onClosePhoto={(id) => {
+            const index = frames.findIndex((photo) => photo.id === id);
+            const next = frames.filter((photo) => photo.id !== id);
+            setFrames(next);
+            if (id === activeId)
+              setActiveId(next[Math.min(index, next.length - 1)]?.id);
+          }}
+        />
+      </div>
+    );
+  },
+};
+
 export const PullShortRoll: Story = {
   args: { photos: photos.slice(0, 2) },
   parameters: {
