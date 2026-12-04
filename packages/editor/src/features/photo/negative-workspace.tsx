@@ -584,7 +584,7 @@ export function NegativeWorkspace({
   const cancelArea = useCallback(() => {
     invalidateAreaRequest();
     setAreaDraft(undefined);
-  }, [invalidateAreaRequest]);
+  }, [invalidateAreaRequest, setAreaDraft]);
   useLayoutEffect(
     () => invalidateAreaRequest,
     [areaScope, invalidateAreaRequest],
