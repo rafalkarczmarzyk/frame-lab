@@ -1,5 +1,5 @@
 import {
-  useFrameEdits,
+  type useFrameEdits,
   defaultCrop,
   type CropSettings,
 } from './use-frame-edits';
@@ -140,7 +140,7 @@ const neutralSampleCursors = [
 const pickerButtonClassName =
   'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 const emptyDimensions = { width: 1000, height: 1000 };
-const processes = [
+const processOptions = [
   { value: 'color-negative', label: 'Color Negative' },
   { value: 'none', label: 'None' },
 ];
@@ -224,7 +224,7 @@ export function NegativeWorkspace({
   onRequestPhotoDetail,
   detailLoading,
   orientation = originalOrientation,
-  onSetOrientation,
+  edits,
   exportPhotos = [],
   activePhotoId = '',
   batchBusy = false,
@@ -250,7 +250,7 @@ export function NegativeWorkspace({
   onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
   detailLoading?: LoadedPhoto | null;
   orientation?: PhotoOrientation;
-  onSetOrientation?: (key: string, orientation: PhotoOrientation) => void;
+  edits: ReturnType<typeof useFrameEdits>;
   exportPhotos?: readonly {
     id: string;
     file: File;
@@ -270,11 +270,12 @@ export function NegativeWorkspace({
   const layer = useRef<Konva.Layer>(null);
   const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const [process, setProcess] = useState('color-negative');
   const [histogramVisible, setHistogramVisible] = useState(false);
   const histogramId = useId();
-  const invert = process === 'color-negative';
   const {
+    process,
+    setProcess,
+    processes,
     frameAdjustments,
     adjustments,
     samplePoints,
@@ -293,7 +294,8 @@ export function NegativeWorkspace({
     beginEdit,
     commitEdit,
     cancelEdit,
-  } = useFrameEdits(documentKey, viewKeys, onSetOrientation);
+  } = edits;
+  const invert = process === 'color-negative';
   const editInteraction = (label: string) => ({
     begin: () => beginEdit(label),
     commit: commitEdit,
@@ -926,6 +928,7 @@ export function NegativeWorkspace({
     activeId: activePhotoId,
     alphaMatte,
     invert,
+    processes,
     frameAdjustments,
     crops,
     activeSource: invert ? previewPositive?.image : overviewSource,
@@ -1094,7 +1097,7 @@ export function NegativeWorkspace({
                   onSelect: () =>
                     onExportAll?.({
                       format: exportFormat,
-                      invert,
+                      invertByFrame: processes,
                       quality: jpegQuality,
                       compression: tiffCompression,
                       adjustments: frameAdjustments,
@@ -1647,7 +1650,7 @@ export function NegativeWorkspace({
                           disabled={
                             !!editingCrop ||
                             !!editingArea ||
-                            !onSetOrientation ||
+                            !activePhotoId ||
                             loading
                           }
                           onClick={() => orientPhoto(action)}
@@ -1666,7 +1669,7 @@ export function NegativeWorkspace({
                   disabled={
                     !!editingCrop ||
                     !!editingArea ||
-                    !onSetOrientation ||
+                    !activePhotoId ||
                     loading ||
                     (!orientation.quarterTurns && !orientation.mirrored)
                   }
@@ -1789,12 +1792,13 @@ export function NegativeWorkspace({
             <div className="space-y-2">
               <Select
                 aria-label="Process"
-                options={processes}
+                options={processOptions}
                 value={process}
                 onValueChange={(next) => {
                   if (next === process) return;
                   cancelArea();
-                  setProcess(next);
+                  if (next === 'none' || next === 'color-negative')
+                    setProcess(next);
                   setColorPicker(null);
                   cancelFilmBasePicker();
                 }}

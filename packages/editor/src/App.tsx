@@ -26,6 +26,7 @@ import { platform } from '@/lib/platform';
 import { PresetToolbar } from '@/features/presets/preset-toolbar';
 import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
+import { useFrameEdits } from '@/features/photo/use-frame-edits';
 import { usePhotoSession } from '@/features/photo/use-photo-session';
 
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
@@ -59,11 +60,25 @@ export default function App() {
     previewReady,
     requestPhotoDetail,
     detailLoading,
-    setOrientation,
   } = usePhotoSession();
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
     [session.items],
+  );
+  const edits = useFrameEdits(session.activeId ?? 'empty', viewKeys);
+  const [closeId, setCloseId] = useState<string>();
+  const requestClose = (id = session.activeId) => {
+    if (!id) return;
+    if (edits.dirtyIds.has(id)) setCloseId(id);
+    else closePhoto(id);
+  };
+  const exportPhotos = useMemo(
+    () =>
+      session.items.map((item) => ({
+        ...item,
+        orientation: edits.orientations.get(item.id),
+      })),
+    [session.items, edits.orientations],
   );
   const activeFrame = session.items.find(({ id }) => id === session.activeId);
   const loading = !!progress;
@@ -103,7 +118,7 @@ export default function App() {
   };
   const exportAll = async (options: NegativeRollExportOptions) => {
     if (batchAbort.current || loading || session.items.length < 2) return;
-    const items = session.items;
+    const items = exportPhotos;
     const controller = new AbortController();
     batchAbort.current = controller;
     setError('');
@@ -210,6 +225,20 @@ export default function App() {
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-app-base text-content-primary">
+      {closeId && (
+        <ConfirmationDialog
+          title="Discard unsaved edits?"
+          description={
+            session.items.find(({ id }) => id === closeId)?.photo.name
+          }
+          confirmLabel="Discard changes"
+          onCancel={() => setCloseId(undefined)}
+          onConfirm={() => {
+            closePhoto(closeId);
+            setCloseId(undefined);
+          }}
+        />
+      )}
       {pendingDisposeRoll && (
         <ConfirmationDialog
           title="Dispose roll?"
@@ -230,7 +259,7 @@ export default function App() {
             hasPhoto={session.items.length > 0}
             loading={loading || !!batch}
             onOpen={() => input.current?.click()}
-            onClose={() => closePhoto()}
+            onClose={() => requestClose()}
             photoCount={session.items.length}
             onDisposeRoll={() => setPendingDisposeRoll(true)}
           />
@@ -315,9 +344,9 @@ export default function App() {
             historyHost={historyHost}
             presetToolbarHost={presetToolbarHost}
             thumbnail={activeFrame?.thumbnailUrl}
-            orientation={activeFrame?.orientation}
-            onSetOrientation={setOrientation}
-            exportPhotos={session.items}
+            orientation={edits.orientations.get(session.activeId ?? '')}
+            edits={edits}
+            exportPhotos={exportPhotos}
             activePhotoId={session.activeId ?? ''}
             batchBusy={!!batch}
             onExportAll={exportAll}
@@ -339,13 +368,14 @@ export default function App() {
                           src: preview?.src ?? '',
                           name: item.photo.name,
                           thumbnailStatus,
+                          dirty: edits.dirtyIds.has(item.id),
                         };
                       })}
                       renderPhotoActions={renderPhotoActions}
                       disabled={loading || !!batch}
                       activePhotoId={session.activeId ?? undefined}
                       onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-                      onClosePhoto={(id) => !batch && closePhoto(id)}
+                      onClosePhoto={(id) => !batch && requestClose(id)}
                     />
                   )
                 : undefined

@@ -370,3 +370,13 @@
     transition: opacity 150ms ease;
   }
 }
+
+.film-roll-dirty {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% * 21 / 129 + 8px);
+  left: calc(100% * 8 / 148 + 8px);
+  fill: currentColor;
+  color: var(--accent-color);
+  pointer-events: none;
+}

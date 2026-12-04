@@ -15,7 +15,7 @@ import { FilmRollEnd } from '@/components/brand/film-roll-end';
 import { cn } from '@/lib/utils';
 import { orientedImageStyle } from '@/lib/oriented-image-style';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
-import { CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { CircleAlert, LoaderCircle, Star, X } from 'lucide-react';
 import { IconButton } from './icon-button';
 import './film-roll.css';
 
@@ -24,6 +24,7 @@ export interface FilmRollPhoto {
   src: string;
   name: string;
   orientation?: PhotoOrientation;
+  dirty?: boolean;
   thumbnailStatus?: 'loading' | 'failed';
 }
 
@@ -287,9 +288,13 @@ export function FilmRoll({
                 aria-pressed={photo.id === activePhotoId}
                 aria-busy={photo.thumbnailStatus === 'loading' || undefined}
                 aria-description={
-                  photo.thumbnailStatus === 'failed'
-                    ? 'Thumbnail unavailable'
-                    : undefined
+                  [
+                    photo.dirty && 'Unsaved changes',
+                    photo.thumbnailStatus === 'failed' &&
+                      'Thumbnail unavailable',
+                  ]
+                    .filter(Boolean)
+                    .join('. ') || undefined
                 }
                 onClick={() => onSelectPhoto?.(photo.id)}
               >
@@ -317,6 +322,13 @@ export function FilmRoll({
                     </span>
                   )}
                 </span>
+                {photo.dirty && (
+                  <Star
+                    size={12}
+                    className="film-roll-dirty"
+                    aria-hidden="true"
+                  />
+                )}
                 <FilmRollFrame className="film-roll-overlay" />
               </button>
               {onClosePhoto && (

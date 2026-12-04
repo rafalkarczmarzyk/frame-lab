@@ -148,6 +148,7 @@ export function useRollThumbnails({
   activeId,
   alphaMatte,
   invert,
+  processes,
   frameAdjustments,
   crops,
   activeSource,
@@ -167,6 +168,7 @@ export function useRollThumbnails({
   activeId: string;
   alphaMatte: string;
   invert: boolean;
+  processes: ReadonlyMap<string, string>;
   frameAdjustments: ReadonlyMap<string, NegativeAdjustments>;
   crops: ReadonlyMap<string, CropSettings>;
   activeSource?: ThumbnailSource;
@@ -180,13 +182,14 @@ export function useRollThumbnails({
         frames.map((frame) => {
           const { id, file, thumbnailUrl, thumbnailFailed, orientation } =
             frame;
+          const invertFrame = processes.get(id) !== 'none';
           const dimensions = frame.rawDimensions ?? frame.photo?.dimensions;
           return [
             id,
             {
               file,
-              rasterUrl: invert ? undefined : thumbnailUrl || undefined,
-              adjustments: invert
+              rasterUrl: invertFrame ? undefined : thumbnailUrl || undefined,
+              adjustments: invertFrame
                 ? (frameAdjustments.get(id) ?? defaultNegativeAdjustments)
                 : undefined,
               crop: crops.get(id) ?? defaultCrop,
@@ -194,12 +197,12 @@ export function useRollThumbnails({
               sourceWidth: dimensions?.width,
               sourceHeight: dimensions?.height,
               matte: frame.mayHaveTransparency ? alphaMatte : undefined,
-              rasterFailed: !invert && !!thumbnailFailed,
+              rasterFailed: !invertFrame && !!thumbnailFailed,
             },
           ];
         }),
       ),
-    [frames, invert, frameAdjustments, crops, alphaMatte],
+    [frames, processes, frameAdjustments, crops, alphaMatte],
   );
 
   useEffect(() => {
@@ -234,7 +237,7 @@ export function useRollThumbnails({
   );
   const [nextId, nextRevision] = next ?? [];
   const { result } = useColorNegative(
-    invert ? nextRevision?.file : undefined,
+    nextRevision?.adjustments ? nextRevision.file : undefined,
     nextRevision?.adjustments ?? defaultNegativeAdjustments,
   );
   const backgroundSource =

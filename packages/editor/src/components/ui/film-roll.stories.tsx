@@ -170,6 +170,7 @@ export const ThumbnailUpdates: Story = {
           photos={frames.map((photo) => ({
             ...photo,
             src: loading && photo.id === 'portrait' ? '' : photo.src,
+            dirty: photo.id === 'wildlife',
             thumbnailStatus: loading ? 'loading' : undefined,
           }))}
           activePhotoId={activeId}
