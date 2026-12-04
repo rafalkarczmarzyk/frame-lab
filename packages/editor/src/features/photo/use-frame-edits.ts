@@ -24,7 +24,7 @@ export type CropSettings = {
 
 export const defaultCrop: CropSettings = {
   rect: fullCrop,
-  proportion: 'free',
+  proportion: 'original',
   swapped: false,
   angle: 0,
 };

@@ -6,7 +6,7 @@
 - Save and restore photo edits in portable FrameLab files or browser storage. Save from the toolbar, desktop File menu, or keyboard shortcuts.
 - Save or discard unsaved changes when closing photos, and clear a photo’s saved edits with confirmation.
 - Choose where to store photo edits and open FrameLab’s photo edits folder directly from desktop Settings.
-- Save edits after cropping, including crops that extend beyond the scan.
+- Save edits after cropping, including crops that extend beyond the scan. Crop defaults to the photo’s original aspect ratio.
 - Show the film roll as soon as the first photo opens.
 - Skip photos that are already open when adding files to a roll. Dropping an open photo on the viewport selects its existing frame.
 
