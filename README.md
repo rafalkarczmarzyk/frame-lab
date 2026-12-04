@@ -1,35 +1,64 @@
-# FrameLab
+<p align="center">
+  <img src="docs/assets/framelab-macos-icon.png" alt="FrameLab macOS app icon" width="160" height="160" />
+</p>
 
-<img src="public/favicon.svg" alt="FrameLab film frame icon" width="72" height="72" />
+<h1 align="center">FrameLab</h1>
+<h2 align="center">Develop your color negatives.</h2>
+
+<p align="center">
+  Turn scans into positives, fine-tune each frame, and export the whole roll.<br />
+  Photos stay on your device in the browser or desktop app.
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/rafalkarczmarzyk/frame-lab?style=plastic&amp;label=version&amp;color=14CC60" alt="FrameLab version" /></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/USER_GUIDE.md">User guide</a> ·
+  <a href="docs/DEVELOPMENT.md">Development</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+---
 
 FrameLab is a local workspace for digitally developing color film negatives.
-The first iteration imports JPEG and PNG scans and lets you inspect individual
-frames in a film roll. The macOS desktop app also opens Canon CR3 files with
-the system RAW decoder. The web app and Electron desktop app share the same editor.
+The web and Electron apps share the same editor.
+
+## Features
+
+- Import JPEG and PNG scans individually or in batches. The macOS desktop app also opens Canon CR3 files.
+- Automatically invert color negatives and refine the conversion by sampling the film base or neutral spots.
+- Adjust color and tone, crop, rotate, and flip frames. Inspect details with the Navigator and RGB histogram.
+- Switch between frames in a film roll and save per-photo edits in portable `.framelab` files.
+- Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full roll as a ZIP.
 
 ## Quick start
 
 Use Node.js from [`.nvmrc`](.nvmrc) and the pnpm version pinned in
-[`package.json`](package.json).
+[`package.json`](package.json). From the repository root, install the
+dependencies and run the web or desktop app.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev              # Web at http://localhost:3000
-pnpm desktop          # Electron with live reload
-pnpm build            # Production web build
-pnpm desktop:compile  # Desktop renderer and adapter
+pnpm dev       # Web at http://localhost:3000
+pnpm desktop   # Electron with live reload
 ```
 
-Choose **Add photos** to open one or more files at once, or drop files over the
-photo viewport. Repeat to extend the roll. Click a thumbnail to switch frames.
-Use the toolbar or Navigator to zoom. Pan with the middle mouse button, Space
-and drag, or the Navigator overview. **Fit** recenters the frame and adapts to
-window size. **Export** saves the current frame as TIFF, PNG, or JPEG, or the
-entire roll as one ZIP archive.
+Choose **Add photos** or drop scans onto the photo viewport to start a roll.
+For build commands and workspace setup, see [Development](docs/DEVELOPMENT.md).
 
-The planned workflow starts with Canon EOS R6 Mark II CR3 scans, converts the
-entire color-negative roll, allows frame-by-frame correction, then exports a
-frame or the full roll as 16-bit TIFF or 8-bit PNG/JPEG.
+## Documentation
 
-See [development](docs/DEVELOPMENT.md), [design system](docs/DESIGN_SYSTEM.md),
-[upstream provenance](docs/UPSTREAM.md), and [licensing](LICENSING.md).
+- [User guide](docs/USER_GUIDE.md)
+- [Desktop installation and packaging](docs/DESKTOP.md)
+- [Development](docs/DEVELOPMENT.md) · [Design system](docs/DESIGN_SYSTEM.md)
+- [Product context](docs/PRODUCT.md) · [Deferred ideas](docs/NICE_TO_HAVE.md)
+- [Upstream provenance](docs/UPSTREAM.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+FrameLab’s source code is licensed under **GPL-3.0-or-later**.
+Copyright © 2026 Rafał Karczmarzyk. See [LICENSE](LICENSE) and
+[licensing and asset exceptions](LICENSING.md).
