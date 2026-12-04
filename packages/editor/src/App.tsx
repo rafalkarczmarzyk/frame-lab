@@ -12,13 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Check,
-  Download,
-  LoaderCircle,
-  Save,
-  TriangleAlert,
-} from 'lucide-react';
+import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import { AppHeader } from '@/components/layout/app-header';
 import {
   AppNotification,
@@ -30,6 +24,7 @@ import { ActionMenu } from '@/components/ui/action-menu';
 import { IconButton } from '@/components/ui/icon-button';
 import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
 import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
+import type { PhotoFeedback } from '@/features/photo/negative-workspace';
 import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
 import { platform } from '@/lib/platform';
@@ -54,6 +49,25 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [batch, setBatch] = useState<string>();
   const batchAbort = useRef<AbortController | null>(null);
+  const [photoFeedback, setPhotoFeedback] = useState<PhotoFeedback>();
+  const showPhotoFeedback = useCallback(
+    (message: string, tone: PhotoFeedback['tone'] = 'success') => {
+      setPhotoFeedback((previous) => ({
+        message,
+        tone,
+        revision: (previous?.revision ?? 0) + 1,
+      }));
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!photoFeedback) return;
+    const timeout = window.setTimeout(
+      () => setPhotoFeedback(undefined),
+      photoFeedback.tone === 'error' ? 4500 : 1800,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [photoFeedback]);
   const {
     session,
     photo,
@@ -69,7 +83,7 @@ export default function App() {
     previewReady,
     requestPhotoDetail,
     detailLoading,
-  } = usePhotoSession();
+  } = usePhotoSession(showPhotoFeedback);
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
     [session.items],
@@ -88,23 +102,14 @@ export default function App() {
     viewKeys,
     initialEdits,
   );
-  const [saveNotice, setSaveNotice] = useState<number | null>(null);
-  useEffect(() => {
-    if (saveNotice === null) return;
-    const timeout = window.setTimeout(() => setSaveNotice(null), 3000);
-    return () => window.clearTimeout(timeout);
-  }, [saveNotice]);
   const actions = usePhotoEditActions({
     frames: session.items,
     activeId: session.activeId,
     edits,
     closePhoto,
     disposeRoll,
-    reportError: (message) => {
-      if (message) setSaveNotice(null);
-      setError(message);
-    },
-    reportSaved: () => setSaveNotice((previous) => (previous ?? 0) + 1),
+    reportError: setError,
+    reportSaved: () => showPhotoFeedback('File saved'),
     blocked: !!progress || !!batch,
   });
   const editPicker = useRef<HTMLInputElement>(null);
@@ -458,16 +463,6 @@ export default function App() {
         aria-busy={previewLoading}
       >
         <AppNotificationStack>
-          {saveNotice !== null && (
-            <AppNotification
-              key={saveNotice}
-              icon={<Check aria-hidden="true" />}
-              dismissLabel="Dismiss save confirmation"
-              onDismiss={() => setSaveNotice(null)}
-            >
-              File saved
-            </AppNotification>
-          )}
           {error && (
             <AppNotification
               role="alert"
@@ -534,6 +529,8 @@ export default function App() {
             onExportAll={exportAll}
             onExportError={setError}
             filmRoll={renderFilmRoll}
+            photoFeedback={photoFeedback}
+            showPhotoFeedback={showPhotoFeedback}
           />
         </Suspense>
       </main>

@@ -56,7 +56,7 @@ async function loadEmbeddedPreview(
   };
 }
 
-export function usePhotoSession() {
+export function usePhotoSession(reportNotice: (message: string) => void) {
   const [session, setSession] = useState<{
     items: NegativeRollFrame[];
     activeId: string | null;
@@ -249,6 +249,7 @@ export function usePhotoSession() {
       setProgress({ done: 0, total: files.length });
       let activated = false;
       let duplicateToSelect: string | undefined;
+      const duplicates: string[] = [];
       const failures: string[] = [];
       try {
         // Give the progress indicator a frame before parsing and decoding.
@@ -301,7 +302,7 @@ export function usePhotoSession() {
             );
             if (existing) {
               if (origin === 'drop') duplicateToSelect ??= existing.id;
-              failures.push(`${file.name} is already open.`);
+              duplicates.push(file.name);
               continue;
             }
 
@@ -375,6 +376,12 @@ export function usePhotoSession() {
           if (!activated && !requested.current) setPreviewLoading(false);
           if (duplicateToSelect && initialSelection === selection.current)
             void selectPhoto(duplicateToSelect);
+          if (duplicates.length)
+            reportNotice(
+              duplicates.length === 1
+                ? `${duplicates[0]} is already open.`
+                : `${duplicates.length} photos are already open.`,
+            );
           if (failures.length)
             setError((message) =>
               [message, ...failures].filter(Boolean).join('\n'),
@@ -382,7 +389,7 @@ export function usePhotoSession() {
         }
       }
     },
-    [commit, selectPhoto, showFrame],
+    [commit, reportNotice, selectPhoto, showFrame],
   );
 
   const cancelImport = useCallback(() => {

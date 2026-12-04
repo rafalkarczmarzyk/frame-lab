@@ -207,12 +207,20 @@ const adjustmentSections = [
   },
 ] as const;
 
+export interface PhotoFeedback {
+  message: string;
+  tone: 'success' | 'error';
+  revision: number;
+}
+
 export function NegativeWorkspace({
   photo,
   thumbnail,
   documentKey,
   viewKeys,
   filmRoll,
+  photoFeedback,
+  showPhotoFeedback,
   zoomHost,
   historyHost,
   presetToolbarHost,
@@ -236,6 +244,8 @@ export function NegativeWorkspace({
   thumbnail?: string;
   documentKey: string;
   viewKeys?: readonly string[];
+  photoFeedback?: PhotoFeedback;
+  showPhotoFeedback(message: string, tone?: PhotoFeedback['tone']): void;
   filmRoll?: (
     thumbnails: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
@@ -362,31 +372,6 @@ export function NegativeWorkspace({
   const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
     null,
   );
-  const [photoFeedback, setPhotoFeedback] = useState<{
-    message: string;
-    tone: 'success' | 'error';
-    revision: number;
-  }>();
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
-
-  const showPhotoFeedback = (
-    message: string,
-    tone: 'success' | 'error' = 'success',
-  ) => {
-    clearTimeout(feedbackTimer.current);
-    setPhotoFeedback((previous) => ({
-      message,
-      tone,
-      revision: (previous?.revision ?? 0) + 1,
-    }));
-    feedbackTimer.current = setTimeout(
-      () => setPhotoFeedback(undefined),
-      tone === 'error' ? 4500 : 1800,
-    );
-  };
   const settingsActions = (
     placement: 'sidebar' | 'film',
     id: string,
