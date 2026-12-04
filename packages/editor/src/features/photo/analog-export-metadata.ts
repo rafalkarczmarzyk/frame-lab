@@ -18,6 +18,8 @@ function xmlText(value: string) {
   return value
     .trim()
     .replace(
+      // XML 1.0 permits tab, newline and carriage return.
+      // eslint-disable-next-line no-control-regex
       /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,
       '',
     )

@@ -193,6 +193,8 @@ app.whenReady().then(async () => {
           ['-v', source],
           { timeout: 10_000, maxBuffer: 128 * 1024 },
         );
+        // LibRaw separates the label from the dimensions with spaces or tabs.
+        // eslint-disable-next-line no-control-regex
         const match = /^Output size:[ 	]+(\d+) x (\d+)[ 	]*$/mu.exec(stdout);
         if (!match) return undefined;
         const width = Number(match[1]);

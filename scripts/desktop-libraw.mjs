@@ -1,3 +1,7 @@
+import { Buffer } from 'node:buffer';
+import console from 'node:console';
+import process from 'node:process';
+/* global fetch, AbortSignal */
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import {
@@ -11,7 +15,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 
 const version = '0.22.3';

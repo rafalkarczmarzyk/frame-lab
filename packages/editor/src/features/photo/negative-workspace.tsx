@@ -141,7 +141,7 @@ const neutralSampleCursors = [
     .replace('viewBox="0 0 32 32"', 'viewBox="0 0 38 32"')
     .replace(
       '</svg>',
-      `<g transform="translate(6 0)"><path d="${digit}" stroke="#000" stroke-width="3"/><path d="${digit}" stroke="#fff"/></g></svg>`,
+      `<g transform="translate(6 0)"><path d="${digit}" stroke="black" stroke-width="3"/><path d="${digit}" stroke="white"/></g></svg>`,
     );
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 8 8, crosshair`;
 });
@@ -1402,7 +1402,7 @@ export function NegativeWorkspace({
               <span
                 key={index}
                 aria-hidden="true"
-                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-black/75 ring-1 ring-black/70"
+                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-sample-marker-base ring-1 ring-sample-marker-ring"
                 style={{
                   left: displayX + u * displaySize.width * displayScale,
                   top: displayY + v * displaySize.height * displayScale,

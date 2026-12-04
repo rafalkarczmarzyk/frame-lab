@@ -205,7 +205,7 @@ export function TonalInputHistogram({ bins }: { bins?: Uint32Array }) {
         {bins && (
           <path
             d={`M0 ${height}${edges}L${count} ${height}Z`}
-            className="fill-content-secondary/70"
+            className="fill-input-histogram-fill"
           />
         )}
       </svg>

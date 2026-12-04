@@ -113,10 +113,10 @@ export function RangeSlider({
               className={cn(
                 'pointer-events-auto relative block h-7 w-5 cursor-ew-resize rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-input-focus-ring data-[disabled]:pointer-events-none',
                 endpoint === lower
-                  ? 'text-neutral-950'
+                  ? 'text-level-light-label'
                   : endpoint === upper
                     ? 'text-white'
-                    : 'text-neutral-400',
+                    : 'text-level-marker-muted',
               )}
             >
               <MarginHandleMarker

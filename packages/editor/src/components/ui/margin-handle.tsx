@@ -88,7 +88,7 @@ export function MarginHandleMarker({
         <path
           d="M8 0.5 15.5 8.5V22a1.5 1.5 0 0 1-1.5 1.5H2A1.5 1.5 0 0 1 0.5 22V8.5Z"
           fill="currentColor"
-          className={outlined ? 'stroke-neutral-500' : undefined}
+          className={outlined ? 'stroke-guide-outline' : undefined}
           strokeWidth={outlined ? 0.6 : undefined}
         />
         {label && (
@@ -116,7 +116,7 @@ export function MarginHandleMarker({
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute flex size-4 items-center justify-center rounded-sm bg-current',
-            outlined && 'ring-1 ring-inset ring-neutral-500',
+            outlined && 'ring-1 ring-inset ring-guide-outline',
             direction === 'up'
               ? 'top-[6px] left-1/2 -translate-x-1/2'
               : direction === 'down'
@@ -153,7 +153,7 @@ export function MarginHandleMarker({
         <path
           d={horizontal ? 'M0 0H10L5 6Z' : 'M0 0V10L6 5Z'}
           fill="currentColor"
-          className={outlined ? 'stroke-neutral-500' : undefined}
+          className={outlined ? 'stroke-guide-outline' : undefined}
           strokeWidth={outlined ? 0.6 : undefined}
         />
       </svg>

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
+import { Buffer } from 'node:buffer';
+import { fileURLToPath, URL } from 'node:url';
 
 const fixture = (name) =>
   fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));

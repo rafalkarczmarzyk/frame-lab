@@ -31,6 +31,8 @@
   --color-light-accent-hover: #704733;
   --color-light-track: #b1a69b;
   --color-slate: #9cafb7;
+  --color-guide-outline: #737373;
+  --color-level-light-label: #0a0a0a;
   /* Caption presets, independent of UI roles. */
   --color-caption-charcoal: #292b30;
   --color-caption-graphite: #45474c;
@@ -186,6 +188,13 @@
   );
   --tone-text-muted: color-mix(in srgb, var(--surface-text) 50%, transparent);
   --tone-edge: color-mix(in srgb, var(--surface-text) 16%, transparent);
+  --sample-marker-base: color-mix(in srgb, black 75%, transparent);
+  --sample-marker-ring: color-mix(in srgb, black 70%, transparent);
+  --input-histogram-fill: color-mix(
+    in srgb,
+    var(--content-secondary) 70%,
+    transparent
+  );
   --tone-overlay: color-mix(in srgb, var(--surface-text) 5%, transparent);
   --tone-shadow: color-mix(in srgb, var(--surface-base) 40%, transparent);
   --tone-shadow-light: color-mix(
@@ -437,6 +446,10 @@
 }
 
 @theme inline {
+  --color-sample-marker-base: var(--sample-marker-base);
+  --color-sample-marker-ring: var(--sample-marker-ring);
+  --color-input-histogram-fill: var(--input-histogram-fill);
+  --color-level-marker-muted: var(--color-caption-gray);
   --color-section-photo: var(--section-photo);
   --color-section-caption: var(--section-caption);
   --color-section-typography: var(--section-typography);
