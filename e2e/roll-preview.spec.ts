@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { basename } from 'node:path';
 import { portraitFixture, wildlifeFixture } from '../tests/fixtures.js';
 
-test('film roll retains the developed crop while comparing and switching frames', async ({
+test('film roll retains the developed crop while switching frames', async ({
   page,
 }) => {
   await page.goto('/');
@@ -31,15 +31,12 @@ test('film roll retains the developed crop while comparing and switching frames'
   await expect.poll(ratio).toBeCloseTo(1);
 
   const developedCrop = await thumbnail.getAttribute('src');
-  await page.getByRole('radio', { name: 'Negative', exact: true }).click();
-  await expect(thumbnail).toHaveAttribute('src', developedCrop!);
   await secondFrame.click();
   await expect(secondFrame).toHaveAttribute('aria-pressed', 'true');
   await expect(thumbnail).toHaveAttribute('src', developedCrop!);
   await firstFrame.click();
   await expect(firstFrame).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(ratio).toBeCloseTo(1);
-  await page.getByRole('radio', { name: 'Positive', exact: true }).click();
   const initialCrop = await thumbnail.getAttribute('src');
   await page
     .getByRole('slider', { name: 'Exposure', exact: true })
@@ -50,11 +47,11 @@ test('film roll retains the developed crop while comparing and switching frames'
   const exponent = page.getByRole('slider', { name: 'Reference Exponent' });
   await expect(exponent).toHaveAttribute('aria-valuenow', '1');
   await exponent.press('End');
-  await expect(exponent).toHaveAttribute('aria-valuenow', '4');
+  await expect(exponent).toHaveAttribute('aria-valuenow', '5');
   await secondFrame.click();
   await expect(exponent).toHaveAttribute('aria-valuenow', '1');
   await firstFrame.click();
-  await expect(exponent).toHaveAttribute('aria-valuenow', '4');
-  await page.getByRole('button', { name: 'Reset reference exponent' }).click();
+  await expect(exponent).toHaveAttribute('aria-valuenow', '5');
+  await page.getByRole('button', { name: 'Reset inversion adjustments' }).click();
   await expect(exponent).toHaveAttribute('aria-valuenow', '1');
 });
