@@ -225,6 +225,7 @@ export function NegativeWorkspace({
   detailLoading,
   orientation = originalOrientation,
   edits,
+  editActions,
   exportPhotos = [],
   activePhotoId = '',
   batchBusy = false,
@@ -251,6 +252,7 @@ export function NegativeWorkspace({
   detailLoading?: LoadedPhoto | null;
   orientation?: PhotoOrientation;
   edits: ReturnType<typeof useFrameEdits>;
+  editActions?: ReactNode;
   exportPhotos?: readonly {
     id: string;
     file: File;
@@ -2481,11 +2483,16 @@ export function NegativeWorkspace({
         </div>
         {photo && activePhotoId && (
           <ToolSidebarFooter aria-label="Photo settings actions">
-            {settingsActions(
-              'sidebar',
-              activePhotoId,
-              photo.document.photo.name,
-            )}
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                {settingsActions(
+                  'sidebar',
+                  activePhotoId,
+                  photo.document.photo.name,
+                )}
+              </div>
+              {editActions}
+            </div>
           </ToolSidebarFooter>
         )}
       </ToolSidebar>

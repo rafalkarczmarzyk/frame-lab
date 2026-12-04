@@ -319,8 +319,8 @@ app.whenReady().then(async () => {
   );
   ipcMain.handle(
     'photo-edits-remove',
-    photoEditRequest((owner, token, fingerprint) =>
-      photoEditFiles.remove(owner, token, fingerprint),
+    photoEditRequest((owner, token, fingerprint, locations) =>
+      photoEditFiles.remove(owner, token, fingerprint, locations),
     ),
   );
   ipcMain.handle('configuration-read', async (event, quality) => {
@@ -547,6 +547,36 @@ app.whenReady().then(async () => {
   window.once('ready-to-show', () => window.show());
   let geometryTimer;
   let closing = false;
+  let editCommandsReady = false;
+  let closePending = false;
+  const closeWindow = () => {
+    closePending = false;
+    closing = true;
+    void saveGeometry().finally(() => window.close());
+  };
+  ipcMain.on('photo-edit-commands-ready', (event, ready) => {
+    if (trusted(event) && typeof ready === 'boolean') editCommandsReady = ready;
+  });
+  ipcMain.on('photo-edit-close-response', (event, allow) => {
+    if (!trusted(event) || !closePending || typeof allow !== 'boolean') return;
+    closePending = false;
+    if (allow) closeWindow();
+  });
+  ipcMain.on('photo-edit-menu-state', (event, state) => {
+    if (
+      !trusted(event) ||
+      typeof state?.active !== 'boolean' ||
+      typeof state?.dirty !== 'boolean'
+    )
+      return;
+    const menu = Menu.getApplicationMenu();
+    for (const id of ['save-photo-edits', 'clear-photo-edits']) {
+      const item = menu?.getMenuItemById(id);
+      if (item) item.enabled = state.active;
+    }
+    const saveAll = menu?.getMenuItemById('save-all-photo-edits');
+    if (saveAll) saveAll.enabled = state.dirty;
+  });
   const saveGeometry = () => {
     if (
       !configurationInitialized ||
@@ -579,8 +609,13 @@ app.whenReady().then(async () => {
     clearTimeout(geometryTimer);
     if (closing) return;
     event.preventDefault();
-    closing = true;
-    void saveGeometry().finally(() => window.close());
+    if (!editCommandsReady || window.webContents.isCrashed()) {
+      closeWindow();
+      return;
+    }
+    if (closePending) return;
+    closePending = true;
+    command('request-window-close');
   });
   const openProjectLink = (url) => {
     if (
@@ -658,6 +693,20 @@ app.whenReady().then(async () => {
             click: () => command('open'),
           },
           {
+            id: 'save-photo-edits',
+            label: 'Save edits',
+            accelerator: 'CmdOrCtrl+S',
+            enabled: false,
+            click: () => command('save-edits'),
+          },
+          {
+            id: 'save-all-photo-edits',
+            label: 'Save all edits',
+            accelerator: 'CmdOrCtrl+Shift+S',
+            enabled: false,
+            click: () => command('save-all-edits'),
+          },
+          {
             label: 'Export…',
             accelerator: 'CmdOrCtrl+Shift+E',
             click: () => command('export'),
@@ -695,6 +744,13 @@ app.whenReady().then(async () => {
                   click: () => command('redo'),
                 },
               ]),
+          { type: 'separator' },
+          {
+            id: 'clear-photo-edits',
+            label: 'Clear all edits…',
+            enabled: false,
+            click: () => command('clear-edits'),
+          },
           { type: 'separator' },
           { role: 'cut' },
           { role: 'copy' },

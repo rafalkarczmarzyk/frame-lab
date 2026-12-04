@@ -64,10 +64,13 @@ export const emptyFrame: FrameEdits = {
 };
 
 export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
-  const { presetId: _presetId, samplePoints, ...edits } = frame;
+  const { samplePoints } = frame;
   return {
-    ...emptyFrame,
-    ...edits,
+    process: frame.process ?? 'color-negative',
+    adjustments: frame.adjustments ?? defaultNegativeAdjustments,
+    crop: frame.crop ?? defaultCrop,
+    orientation: frame.orientation ?? originalOrientation,
+    metadata: frame.metadata ?? defaultAnalogMetadata,
     ...(samplePoints && Object.keys(samplePoints).length
       ? { samplePoints }
       : {}),
@@ -82,6 +85,10 @@ function editKey(value: FrameEdits) {
         )
       : entry,
   );
+}
+
+export function editSnapshotsEqual(a: FrameEdits, b: FrameEdits) {
+  return editKey(a) === editKey(b);
 }
 
 export function useFrameEdits(
@@ -99,7 +106,6 @@ export function useFrameEdits(
   const [frames, setFrames] = useState(() => new Map<string, FrameEdits>());
   const current = useRef(frames);
   const [saved, setSaved] = useState(() => new Map<string, FrameEdits>());
-  const [imports, setImports] = useState(() => new Map<string, FrameEdits>());
   const [, refreshHistory] = useState(0);
 
   useEffect(() => {
@@ -119,22 +125,20 @@ export function useFrameEdits(
       history.remove(id);
       next.delete(id);
     }
-    setSaved((previous) =>
-      [...previous.keys()].some((id) => !retained.has(id))
-        ? new Map([...previous].filter(([id]) => retained.has(id)))
-        : previous,
-    );
-    setImports((previous) =>
-      [...previous.keys()].some((id) => !retained.has(id))
-        ? new Map([...previous].filter(([id]) => retained.has(id)))
-        : previous,
-    );
     if (pending.current && !retained.has(pending.current))
       pending.current = undefined;
     if (next.size !== current.current.size) {
       current.current = next;
       setFrames(next);
     }
+    const cleanup = requestAnimationFrame(() =>
+      setSaved((previous) =>
+        [...previous.keys()].some((id) => !retained.has(id))
+          ? new Map([...previous].filter(([id]) => retained.has(id)))
+          : previous,
+      ),
+    );
+    return () => cancelAnimationFrame(cleanup);
   }, [history, liveKeys]);
 
   useEffect(() => {
@@ -152,17 +156,11 @@ export function useFrameEdits(
     if (!history.has(key)) {
       history.reset(
         key,
-        current.current.get(key) ??
-          imports.get(key) ??
-          initialFrames?.get(key) ??
-          emptyFrame,
+        current.current.get(key) ?? initialFrames?.get(key) ?? emptyFrame,
       );
       publish(
         key,
-        current.current.get(key) ??
-          imports.get(key) ??
-          initialFrames?.get(key) ??
-          emptyFrame,
+        current.current.get(key) ?? initialFrames?.get(key) ?? emptyFrame,
       );
     }
   }
@@ -187,10 +185,7 @@ export function useFrameEdits(
   ) {
     if (liveKeys && !liveKeys.includes(key)) return;
     const previous =
-      current.current.get(key) ??
-      imports.get(key) ??
-      initialFrames?.get(key) ??
-      emptyFrame;
+      current.current.get(key) ?? initialFrames?.get(key) ?? emptyFrame;
     const next = change(previous);
     if (JSON.stringify(previous) === JSON.stringify(next)) return;
     ensure(key);
@@ -205,11 +200,7 @@ export function useFrameEdits(
     const processes = new Map<string, NonNullable<FrameEdits['process']>>();
     const orientations = new Map<string, PhotoOrientation>();
     const metadataByFrame = new Map<string, AnalogMetadata>();
-    for (const [id, frame] of new Map([
-      ...(initialFrames ?? []),
-      ...imports,
-      ...frames,
-    ])) {
+    for (const [id, frame] of new Map([...(initialFrames ?? []), ...frames])) {
       if (frame.adjustments) frameAdjustments.set(id, frame.adjustments);
       if (frame.crop) crops.set(id, frame.crop);
       if (frame.process) processes.set(id, frame.process);
@@ -223,29 +214,18 @@ export function useFrameEdits(
       processes,
       orientations,
     };
-  }, [frames, imports, initialFrames]);
-  const active =
-    frames.get(activeKey) ??
-    imports.get(activeKey) ??
-    initialFrames?.get(activeKey);
+  }, [frames, initialFrames]);
+  const active = frames.get(activeKey) ?? initialFrames?.get(activeKey);
   const dirtyIds = useMemo(
     () =>
       new Set(
         (liveKeys ?? []).filter(
           (id) =>
-            editKey(
-              editSnapshot(
-                frames.get(id) ?? imports.get(id) ?? initialFrames?.get(id),
-              ),
-            ) !==
-            editKey(
-              editSnapshot(
-                saved.get(id) ?? imports.get(id) ?? initialFrames?.get(id),
-              ),
-            ),
+            editKey(editSnapshot(frames.get(id) ?? initialFrames?.get(id))) !==
+            editKey(editSnapshot(saved.get(id) ?? initialFrames?.get(id))),
         ),
       ),
-    [frames, imports, initialFrames, liveKeys, saved],
+    [frames, initialFrames, liveKeys, saved],
   );
   const adjustments: NegativeAdjustments =
     active?.adjustments ?? defaultNegativeAdjustments;
@@ -254,19 +234,14 @@ export function useFrameEdits(
     ...exportEdits,
     dirtyIds,
     snapshot(id: string) {
-      return editSnapshot(
-        current.current.get(id) ?? imports.get(id) ?? initialFrames?.get(id),
-      );
+      return editSnapshot(current.current.get(id) ?? initialFrames?.get(id));
     },
     markSaved(id: string, snapshot: FrameEdits) {
       setSaved((previous) => new Map(previous).set(id, snapshot));
     },
-    restoreSaved(id: string, snapshot: FrameEdits) {
+    applyImported(id: string, snapshot: FrameEdits) {
       finish();
-      history.reset(id, snapshot);
-      setImports((previous) => new Map(previous).set(id, snapshot));
-      publish(id, snapshot);
-      setSaved((previous) => new Map(previous).set(id, snapshot));
+      update(id, 'Import edits', () => snapshot);
     },
     clear(id: string) {
       finish();
@@ -370,11 +345,8 @@ export function useFrameEdits(
     },
     orient(orientation: PhotoOrientation, label: string) {
       const previous =
-        (
-          current.current.get(activeKey) ??
-          imports.get(activeKey) ??
-          initialFrames?.get(activeKey)
-        )?.orientation ?? originalOrientation;
+        (current.current.get(activeKey) ?? initialFrames?.get(activeKey))
+          ?.orientation ?? originalOrientation;
       if (
         previous.mirrored === orientation.mirrored &&
         previous.quarterTurns === orientation.quarterTurns

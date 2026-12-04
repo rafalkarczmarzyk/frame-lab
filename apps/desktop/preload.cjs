@@ -10,8 +10,8 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
     write: (token, source) =>
       ipcRenderer.invoke('photo-edits-write', token, source),
     locations: (token) => ipcRenderer.invoke('photo-edits-locations', token),
-    remove: (token, fingerprint) =>
-      ipcRenderer.invoke('photo-edits-remove', token, fingerprint),
+    remove: (token, fingerprint, locations) =>
+      ipcRenderer.invoke('photo-edits-remove', token, fingerprint, locations),
   },
   platform: process.platform,
   identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
@@ -37,6 +37,30 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
   checkUpdates: () => ipcRenderer.invoke('updates-check'),
   openRelease: (url) => ipcRenderer.invoke('updates-open-release', url),
   updateHistoryMenu: (state) => ipcRenderer.send('history-menu-state', state),
+  photoEditCommands: {
+    subscribe(callback) {
+      const listener = (_event, command) => {
+        if (
+          [
+            'save-edits',
+            'save-all-edits',
+            'clear-edits',
+            'request-window-close',
+          ].includes(command)
+        )
+          callback(command);
+      };
+      ipcRenderer.on('menu-command', listener);
+      ipcRenderer.send('photo-edit-commands-ready', true);
+      return () => {
+        ipcRenderer.removeListener('menu-command', listener);
+        ipcRenderer.send('photo-edit-commands-ready', false);
+      };
+    },
+    respondToClose: (allow) =>
+      ipcRenderer.send('photo-edit-close-response', allow),
+    updateMenu: (state) => ipcRenderer.send('photo-edit-menu-state', state),
+  },
   onCommand: (callback) => {
     const listener = (_event, command) => {
       if (

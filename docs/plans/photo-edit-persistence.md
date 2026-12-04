@@ -1,6 +1,6 @@
 # Zapis edycji zdjęć
 
-Stan: implementacja w etapach na `codex/photo-edit-persistence`. Etapy 1 i 2 obejmują stan klatki, format, miejsce zapisu i odczyt przy imporcie. Do podłączenia pozostają akcje zapisu, zamykania i resetu.
+Stan: implementacja etapów 1–3 na `codex/photo-edit-persistence`. Scenariusze działania pozostają do odbioru.
 
 ## Zakres i proponowane decyzje
 
@@ -39,4 +39,4 @@ Stan: implementacja w etapach na `codex/photo-edit-persistence`. Etapy 1 i 2 obe
 2. Dodać tryb inwersji per klatka, walidowany format, zapis desktopowy i przeglądarkowy, przenoszenie plików oraz odtwarzanie ustawień przy imporcie. Po zapisie ustawić bazę porównania na zapisaną migawkę.
 3. Podłączyć ikonę zapisu, desktopowe menu **File** i **Edit**, skróty, zapis zbiorczy i reset edycji aktywnej klatki. Dodać **Save and close**, domykanie sesji i okna desktopowego oraz obsługę częściowo udanego zapisu. Sprawdzić wszystkie ścieżki zamknięcia, również istniejącą akcję **Dispose roll**.
 
-Weryfikacja scenariuszy jest niewykonana. Testy automatyczne wymagają osobnego polecenia.
+TypeScript, ESLint zmienionych plików TS/TSX, sprawdzenie składni main/preload, kontrola wersji oraz buildy webu, desktopu i Storybooka przeszły. Scenariusze AC-01–AC-09 w działającej aplikacji i testy automatyczne pozostają niewykonane.

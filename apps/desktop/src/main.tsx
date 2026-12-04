@@ -7,6 +7,7 @@ import type { SystemFontFace } from '../../../packages/core/src/system-fonts';
 import {
   browserPlatform,
   configurePlatform,
+  type PlatformServices,
 } from '../../../packages/editor/src/lib/platform';
 import { mountEditor } from '../../../packages/editor/src/mount';
 import { getDesktopPlatform } from './platform.mts';
@@ -16,6 +17,7 @@ declare global {
     frameLabDesktop?: {
       platform: string;
       photoEdits: DesktopPhotoEdits;
+      photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
       identifyCr3(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
@@ -193,6 +195,7 @@ configurePlatform({
   systemFontsError,
   ...browserPlatform,
   photoEdits: desktop.photoEdits,
+  photoEditCommands: desktop.photoEditCommands,
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),
   presets: {
     read: () => desktop.readPresets(),

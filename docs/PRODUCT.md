@@ -15,7 +15,7 @@ color negatives. Photos are processed locally. The interface is English.
 - Use **Input Levels** to adjust the black point, midtone gamma, or white point
   on one track. Black and white can return to Auto independently. The histogram
   shows luminance across the full scan on a fixed logarithmic input scale.
-- Choose **None** in **Inversion** to view and export the roll without
+- Choose **None** in **Inversion** to view and export a frame without
   inversion or color and tone adjustments. Crop and orientation still apply.
 - Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use
   **Pick neutral spots** to sample two neutral areas of different brightness
@@ -32,6 +32,7 @@ color negatives. Photos are processed locally. The interface is English.
   History is per frame and lasts for the session. A slider gesture, crop
   confirmation, or preset application each creates one step. Desktop
   **Settings → Editing** retains 100 steps per frame by default (1–1000).
+- Save and restore per-photo edits with portable `.framelab` files or browser storage.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Toggle **Histogram RGB** in the toolbar to see RGB distribution over the

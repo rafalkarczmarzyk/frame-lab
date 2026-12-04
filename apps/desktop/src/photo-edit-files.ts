@@ -18,10 +18,18 @@ async function read(path: string) {
     const file = await open(path, 'r');
     try {
       const buffer = Buffer.alloc(photoEditByteLimit + 1);
-      const { bytesRead } = await file.read(buffer);
-      if (bytesRead > photoEditByteLimit)
-        throw Error('Edit file is too large.');
-      return buffer.toString('utf8', 0, bytesRead);
+      let size = 0;
+      while (size < buffer.length) {
+        const { bytesRead } = await file.read(
+          buffer,
+          size,
+          buffer.length - size,
+        );
+        if (!bytesRead) break;
+        size += bytesRead;
+      }
+      if (size > photoEditByteLimit) throw Error('Edit file is too large.');
+      return buffer.toString('utf8', 0, size);
     } finally {
       await file.close();
     }
@@ -29,6 +37,7 @@ async function read(path: string) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw Error(
       `${basename(path)}: ${error instanceof Error ? error.message : 'Could not read edit file.'}`,
+      { cause: error },
     );
   }
 }
@@ -145,14 +154,34 @@ export class PhotoEditFiles {
     return locations;
   }
 
-  async remove(owner: number, token: string, fingerprint: string) {
+  async remove(
+    owner: number,
+    token: string,
+    fingerprint: string,
+    confirmed: unknown,
+  ) {
     const pathname = this.source(owner, token);
+    if (
+      !Array.isArray(confirmed) ||
+      confirmed.some((path) => typeof path !== 'string')
+    )
+      throw Error('Invalid edit locations.');
     await this.verify(pathname, fingerprint);
     const files = [];
     for (const path of Object.values(this.paths(pathname))) {
       const existing = await read(path);
       if (existing === undefined) continue;
-      if (parsePhotoEditFile(existing).source.fingerprint !== fingerprint)
+      if (!confirmed.includes(path))
+        throw Error(
+          'The saved edit locations have changed. Reopen the confirmation to continue.',
+        );
+      let savedFingerprint: string | undefined;
+      try {
+        savedFingerprint = parsePhotoEditFile(existing).source.fingerprint;
+      } catch {
+        // The confirmation explicitly included this unreadable edit file.
+      }
+      if (savedFingerprint && savedFingerprint !== fingerprint)
         throw Error(`${path}: The saved edits belong to a different photo.`);
       files.push(path);
     }

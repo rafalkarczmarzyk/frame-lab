@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Download, TriangleAlert } from 'lucide-react';
+import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import { AppHeader } from '@/components/layout/app-header';
 import {
   AppNotification,
@@ -20,6 +20,9 @@ import {
 } from '@/components/ui/app-notification';
 import { Button } from '@/components/ui/button';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { ActionMenu } from '@/components/ui/action-menu';
+import { IconButton } from '@/components/ui/icon-button';
+import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
 import { FilmRoll } from '@/components/ui/film-roll';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
 import { platform } from '@/lib/platform';
@@ -42,7 +45,6 @@ export default function App() {
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [pendingDisposeRoll, setPendingDisposeRoll] = useState(false);
   const [batch, setBatch] = useState<string>();
   const batchAbort = useRef<AbortController | null>(null);
   const {
@@ -79,12 +81,21 @@ export default function App() {
     viewKeys,
     initialEdits,
   );
-  const [closeId, setCloseId] = useState<string>();
-  const requestClose = (id = session.activeId) => {
-    if (!id) return;
-    if (edits.dirtyIds.has(id)) setCloseId(id);
-    else closePhoto(id);
-  };
+  const actions = usePhotoEditActions({
+    frames: session.items,
+    activeId: session.activeId,
+    edits,
+    closePhoto,
+    disposeRoll,
+    reportError: setError,
+    blocked: !!progress || !!batch,
+  });
+  const editPicker = useRef<HTMLInputElement>(null);
+  const editImportTarget = useRef<string | null>(null);
+  const pendingEditAction = actions.pending;
+  const clearEdits = pendingEditAction?.kind === 'clear';
+  const importEdits = pendingEditAction?.kind === 'import';
+  const dismissOne = pendingEditAction?.kind === 'close';
   const exportPhotos = useMemo(
     () =>
       session.items.map((item) => ({
@@ -238,44 +249,107 @@ export default function App() {
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-app-base text-content-primary">
-      {closeId && (
+      {pendingEditAction && (
         <ConfirmationDialog
-          title="Discard unsaved edits?"
-          description={
-            session.items.find(({ id }) => id === closeId)?.photo.name
+          title={
+            clearEdits
+              ? 'Clear all edits?'
+              : importEdits
+                ? 'Replace unsaved edits?'
+                : dismissOne
+                  ? 'Close photo?'
+                  : pendingEditAction.kind === 'window'
+                    ? 'Close FrameLab?'
+                    : 'Dispose roll?'
           }
-          confirmLabel="Discard changes"
-          onCancel={() => setCloseId(undefined)}
-          onConfirm={() => {
-            closePhoto(closeId);
-            setCloseId(undefined);
-          }}
+          description={
+            pendingEditAction.kind === 'clear' ? (
+              <>
+                Reset all edits for {actions.target?.photo.name}.
+                {pendingEditAction.locations.length > 0 && (
+                  <span className="mt-2 block break-all">
+                    Saved edits to remove:{' '}
+                    {pendingEditAction.locations.join(', ')}
+                  </span>
+                )}
+              </>
+            ) : importEdits ? (
+              <>
+                Replace the unsaved edits for {actions.target?.photo.name} with
+                the imported edits?
+              </>
+            ) : dismissOne ? (
+              <>{actions.target?.photo.name} has unsaved changes.</>
+            ) : actions.dirtyTargets.length ? (
+              <>{actions.dirtyTargets.length} photos have unsaved changes.</>
+            ) : (
+              <>Close all {session.items.length} photos in this session?</>
+            )
+          }
+          confirmLabel={
+            clearEdits
+              ? 'Clear all edits'
+              : importEdits
+                ? 'Replace edits'
+                : actions.dirtyTargets.length
+                  ? 'Discard changes'
+                  : 'Dispose roll'
+          }
+          alternate={
+            !clearEdits && !importEdits && actions.dirtyTargets.length
+              ? {
+                  label: 'Save and close',
+                  onSelect: () => void actions.saveAndClose(),
+                }
+              : undefined
+          }
+          busy={actions.busy}
+          error={actions.dialogError}
+          onCancel={actions.cancel}
+          onConfirm={() => void actions.confirm()}
         />
       )}
-      {pendingDisposeRoll && (
-        <ConfirmationDialog
-          title="Dispose roll?"
-          description={`Close all ${session.items.length} photos in this session?`}
-          confirmLabel="Dispose roll"
-          onCancel={() => setPendingDisposeRoll(false)}
-          onConfirm={() => {
-            disposeRoll();
-            setPendingDisposeRoll(false);
-          }}
-        />
-      )}
+      <input
+        ref={editPicker}
+        type="file"
+        accept=".framelab"
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) actions.importFile(file, editImportTarget.current);
+          event.currentTarget.value = '';
+        }}
+      />
       <AppHeader
         zoomAction={<div ref={setZoomHost} />}
         historyAction={<div ref={setHistoryHost} />}
         photoAction={
-          <PhotoActions
-            hasPhoto={session.items.length > 0}
-            loading={loading || !!batch}
-            onOpen={() => input.current?.click()}
-            onClose={() => requestClose()}
-            photoCount={session.items.length}
-            onDisposeRoll={() => setPendingDisposeRoll(true)}
-          />
+          <>
+            <PhotoActions
+              hasPhoto={session.items.length > 0}
+              loading={loading || !!batch || actions.busy}
+              onOpen={() => input.current?.click()}
+              onClose={() => actions.requestClose()}
+              onSaveEdits={() => void actions.requestSave()}
+              photoCount={session.items.length}
+              onDisposeRoll={actions.requestRoll}
+            />
+            <IconButton
+              label="Save edits"
+              disabled={!actions.canEdit}
+              aria-busy={actions.busy || undefined}
+              onClick={() => void actions.requestSave()}
+            >
+              {actions.busy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Save aria-hidden="true" className="size-4" />
+              )}
+            </IconButton>
+          </>
         }
         presetAction={
           <div
@@ -359,6 +433,35 @@ export default function App() {
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={edits.orientations.get(session.activeId ?? '')}
             edits={edits}
+            editActions={
+              <ActionMenu
+                label="Photo edit actions"
+                disabled={!actions.canEdit}
+                items={[
+                  {
+                    label: 'Save all edits',
+                    disabled: !actions.hasDirty,
+                    onSelect: () => void actions.requestSave(true),
+                  },
+                  {
+                    label: 'Download edits…',
+                    onSelect: () => void actions.download(),
+                  },
+                  {
+                    label: 'Import edits…',
+                    onSelect: () => {
+                      editImportTarget.current = session.activeId;
+                      editPicker.current?.click();
+                    },
+                  },
+                  {
+                    label: 'Clear all edits…',
+                    separatorBefore: true,
+                    onSelect: () => void actions.requestClear(),
+                  },
+                ]}
+              />
+            }
             exportPhotos={exportPhotos}
             activePhotoId={session.activeId ?? ''}
             batchBusy={!!batch}
@@ -385,10 +488,10 @@ export default function App() {
                         };
                       })}
                       renderPhotoActions={renderPhotoActions}
-                      disabled={loading || !!batch}
+                      disabled={loading || !!batch || actions.busy}
                       activePhotoId={session.activeId ?? undefined}
                       onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-                      onClosePhoto={(id) => !batch && requestClose(id)}
+                      onClosePhoto={(id) => actions.requestClose(id)}
                     />
                   )
                 : undefined

@@ -12,7 +12,11 @@ export interface DesktopPhotoEdits {
   read(token: string): Promise<{ name: string; source: string } | undefined>;
   write(token: string, document: string): Promise<void>;
   locations(token: string): Promise<string[]>;
-  remove(token: string, fingerprint: string): Promise<void>;
+  remove(
+    token: string,
+    fingerprint: string,
+    locations: string[],
+  ): Promise<void>;
 }
 
 export interface PhotoEditStorage {
@@ -21,7 +25,7 @@ export interface PhotoEditStorage {
   download(edits: FrameEdits): Promise<void>;
   parse(file: File): Promise<FrameEdits>;
   locations(): Promise<string[]>;
-  remove(): Promise<void>;
+  remove(locations: string[]): Promise<void>;
   release(): void;
 }
 
@@ -89,6 +93,7 @@ export function createPhotoEditStorage(
     } catch (error) {
       throw Error(
         `${stored.name}: ${error instanceof Error ? error.message : 'Could not read edits.'}`,
+        { cause: error },
       );
     }
   };
@@ -138,10 +143,11 @@ export function createPhotoEditStorage(
         ? ['Browser storage']
         : [];
     },
-    async remove() {
+    async remove(locations) {
       const key = await fingerprint();
-      if (service) await service.remove(await token(), key);
-      else await browserEdits('readwrite', (store) => store.delete(key));
+      if (service) await service.remove(await token(), key, locations);
+      else if (locations.length)
+        await browserEdits('readwrite', (store) => store.delete(key));
     },
     release() {
       if (service && registered)

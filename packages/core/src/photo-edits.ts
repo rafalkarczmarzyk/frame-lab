@@ -75,7 +75,8 @@ export const photoEditByteLimit = 1024 * 1024;
 
 export function parsePhotoEditFile(source: string): PhotoEditFile {
   try {
-    if (source.length > photoEditByteLimit) throw Error();
+    if (new TextEncoder().encode(source).byteLength > photoEditByteLimit)
+      throw Error();
     return editFileSchema.parse(JSON.parse(source));
   } catch {
     throw Error('This FrameLab edit file is invalid or incompatible.');
