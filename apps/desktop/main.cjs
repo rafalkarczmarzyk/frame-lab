@@ -29,10 +29,17 @@ const profile = app.commandLine.getSwitchValue('user-data-dir');
 const userData = profile || path.join(app.getPath('appData'), 'FrameLab');
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
-const { ColorPresetFiles, ConfigFile } = require('./preset-files.cjs');
+const {
+  ColorPresetFiles,
+  ConfigFile,
+  PhotoEditFiles,
+} = require('./preset-files.cjs');
 const dataDirectory = profile
   ? path.join(userData, 'FrameLab')
   : path.join(app.getPath('home'), 'FrameLab');
+const photoEditFiles = new PhotoEditFiles(
+  path.join(dataDirectory, 'photo-edits'),
+);
 const presetFiles = new ColorPresetFiles(dataDirectory);
 const configuration = new ConfigFile(dataDirectory);
 let configurationInitialized = false;
@@ -277,6 +284,45 @@ app.whenReady().then(async () => {
       decodedRawFiles.delete(id);
     });
   }
+  const photoEditRequest =
+    (handler) =>
+    (event, ...args) => {
+      if (!trusted(event)) throw Error('Untrusted photo edit request.');
+      return handler(event.sender.id, ...args);
+    };
+  const editStorage = () => configuration.snapshot().config.editStorage;
+  ipcMain.handle(
+    'photo-edits-register',
+    photoEditRequest((owner, pathname) =>
+      photoEditFiles.register(owner, pathname),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-release',
+    photoEditRequest((owner, token) => photoEditFiles.release(owner, token)),
+  );
+  ipcMain.handle(
+    'photo-edits-read',
+    photoEditRequest((owner, token) =>
+      photoEditFiles.read(owner, token, editStorage()),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-write',
+    photoEditRequest((owner, token, document) =>
+      photoEditFiles.write(owner, token, document, editStorage()),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-locations',
+    photoEditRequest((owner, token) => photoEditFiles.locations(owner, token)),
+  );
+  ipcMain.handle(
+    'photo-edits-remove',
+    photoEditRequest((owner, token, fingerprint) =>
+      photoEditFiles.remove(owner, token, fingerprint),
+    ),
+  );
   ipcMain.handle('configuration-read', async (event, quality) => {
     if (!trusted(event)) throw Error('Untrusted configuration request.');
     const result = await configuration.initialize(quality);
@@ -294,6 +340,7 @@ app.whenReady().then(async () => {
             'exportQuality',
             'removeMetadata',
             'historyLimit',
+            'editStorage',
             'rememberWindow',
             'checkUpdatesAtStartup',
           ].includes(key),

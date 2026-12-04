@@ -1,3 +1,4 @@
+import type { DesktopPhotoEdits } from '../../../packages/editor/src/features/photo/photo-edit-storage';
 import { appVersion } from '../../../packages/editor/src/lib/build-info';
 import { createStartupAbout } from '../../../packages/editor/src/lib/startup-about';
 import type { DesktopConfig } from '../../../packages/core/src/desktop-config';
@@ -14,6 +15,7 @@ declare global {
   interface Window {
     frameLabDesktop?: {
       platform: string;
+      photoEdits: DesktopPhotoEdits;
       identifyCr3(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
@@ -86,6 +88,7 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
     exportQuality: 95,
     removeMetadata: true,
     historyLimit: 100,
+    editStorage: 'global' as const,
     rememberWindow: false,
     checkUpdatesAtStartup: true,
   },
@@ -189,6 +192,7 @@ configurePlatform({
   systemFonts: true,
   systemFontsError,
   ...browserPlatform,
+  photoEdits: desktop.photoEdits,
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),
   presets: {
     read: () => desktop.readPresets(),

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '@/lib/create-id';
 import { loadPhoto, type LoadedPhoto } from './load-photo';
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
+import { createPhotoEditStorage } from './photo-edit-storage';
 import { photoThumbnail } from './photo-thumbnail';
 import { readCr3Preview } from './cr3-preview';
 import { validateFileSize } from './limits';
@@ -84,6 +85,10 @@ export function usePhotoSession() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState('');
   const commit = useCallback((next: typeof session) => {
+    const ids = new Set(next.items.map(({ id }) => id));
+    for (const item of state.current.items) {
+      if (!ids.has(item.id)) item.editStorage?.release();
+    }
     state.current = next;
     setSession(next);
   }, []);
@@ -284,9 +289,24 @@ export function usePhotoSession() {
             }
             if (!loaded) break;
             if (generation.current !== token) break;
+            const editStorage = createPhotoEditStorage(file, loaded.sourceFile);
+            const savedEdits = await editStorage
+              .read()
+              .catch((error: unknown) => {
+                failures.push(
+                  `${file.name}: ${error instanceof Error ? error.message : 'Could not read saved edits.'}`,
+                );
+                return undefined;
+              });
+            if (generation.current !== token) {
+              editStorage.release();
+              break;
+            }
             const id = createId();
             const item = {
               id,
+              editStorage,
+              savedEdits,
               file: loaded.sourceFile,
               photo: loaded.document.photo,
               rawDimensions: loaded.rawDimensions,

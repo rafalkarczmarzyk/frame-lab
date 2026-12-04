@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Mark unsaved photo edits in the film roll and confirm before discarding them. Inversion is set independently per photo.
+- Store photo edits in portable FrameLab files or browser storage, and restore them when reopening photos.
 
 - Use Input Levels to override automatic black and white points and adjust midtone gamma on a single input histogram. The preview and full-resolution export share the same settings.
 

@@ -65,7 +65,20 @@ export default function App() {
     () => session.items.map(({ id }) => id),
     [session.items],
   );
-  const edits = useFrameEdits(session.activeId ?? 'empty', viewKeys);
+  const initialEdits = useMemo(
+    () =>
+      new Map(
+        session.items.flatMap(({ id, savedEdits }) =>
+          savedEdits ? [[id, savedEdits] as const] : [],
+        ),
+      ),
+    [session.items],
+  );
+  const edits = useFrameEdits(
+    session.activeId ?? 'empty',
+    viewKeys,
+    initialEdits,
+  );
   const [closeId, setCloseId] = useState<string>();
   const requestClose = (id = session.activeId) => {
     if (!id) return;

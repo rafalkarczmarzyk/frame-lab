@@ -1,0 +1,154 @@
+import {
+  parsePhotoEditFile,
+  photoEditByteLimit,
+  photoEditExtension,
+} from '../../../../core/src/photo-edits';
+import type { FrameEdits } from './use-frame-edits';
+import { platform } from '@/lib/platform';
+
+export interface DesktopPhotoEdits {
+  register(file: File): Promise<string>;
+  release(token: string): void;
+  read(token: string): Promise<{ name: string; source: string } | undefined>;
+  write(token: string, document: string): Promise<void>;
+  locations(token: string): Promise<string[]>;
+  remove(token: string, fingerprint: string): Promise<void>;
+}
+
+export interface PhotoEditStorage {
+  read(): Promise<FrameEdits | undefined>;
+  write(edits: FrameEdits): Promise<void>;
+  download(edits: FrameEdits): Promise<void>;
+  parse(file: File): Promise<FrameEdits>;
+  locations(): Promise<string[]>;
+  remove(): Promise<void>;
+  release(): void;
+}
+
+type StoredFile = { name: string; source: string };
+
+async function browserEdits<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const opening = indexedDB.open('framelab-photo-edits', 1);
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    opening.onupgradeneeded = () => opening.result.createObjectStore('edits');
+    opening.onsuccess = () => resolve(opening.result);
+    opening.onerror = () => reject(opening.error);
+  });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction('edits', mode);
+      const request = operation(transaction.objectStore('edits'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () =>
+        reject(
+          transaction.error ?? Error('Photo edit storage was interrupted.'),
+        );
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function createPhotoEditStorage(
+  original: File,
+  source: File,
+): PhotoEditStorage {
+  const service = platform().photoEdits;
+  const filename = original.name + photoEditExtension;
+  let registered: Promise<string> | undefined;
+  let hashed: Promise<string> | undefined;
+  const token = () => (registered ??= service!.register(original));
+  const fingerprint = () =>
+    (hashed ??= source
+      .arrayBuffer()
+      .then((bytes) => crypto.subtle.digest('SHA-256', bytes))
+      .then((hash) =>
+        Array.from(new Uint8Array(hash), (byte) =>
+          byte.toString(16).padStart(2, '0'),
+        ).join(''),
+      ));
+  const serialize = async (edits: FrameEdits) =>
+    JSON.stringify(
+      {
+        version: 1,
+        source: { name: original.name, fingerprint: await fingerprint() },
+        edits,
+      },
+      null,
+      2,
+    ) + '\n';
+  const validate = async (stored: StoredFile) => {
+    try {
+      const file = parsePhotoEditFile(stored.source);
+      if (file.source.fingerprint !== (await fingerprint()))
+        throw Error('The saved edits belong to a different photo.');
+      return file.edits;
+    } catch (error) {
+      throw Error(
+        `${stored.name}: ${error instanceof Error ? error.message : 'Could not read edits.'}`,
+      );
+    }
+  };
+
+  return {
+    async read() {
+      let stored: StoredFile | undefined;
+      if (service) {
+        stored = await service.read(await token());
+      } else {
+        const key = await fingerprint();
+        stored = await browserEdits<StoredFile | undefined>(
+          'readonly',
+          (store) => store.get(key),
+        );
+      }
+      return stored ? validate(stored) : undefined;
+    },
+    async write(edits) {
+      const source = await serialize(edits);
+      parsePhotoEditFile(source);
+      if (service) await service.write(await token(), source);
+      else {
+        const key = await fingerprint();
+        await browserEdits('readwrite', (store) =>
+          store.put({ name: filename, source }, key),
+        );
+      }
+    },
+    async download(edits) {
+      const source = await serialize(edits);
+      parsePhotoEditFile(source);
+      await platform().saveFile(
+        new Blob([source], { type: 'application/json' }),
+        filename,
+      );
+    },
+    async parse(file) {
+      if (file.size > photoEditByteLimit)
+        throw Error(`${file.name}: Edit file is too large.`);
+      return validate({ name: file.name, source: await file.text() });
+    },
+    async locations() {
+      if (service) return service.locations(await token());
+      const key = await fingerprint();
+      return (await browserEdits('readonly', (store) => store.getKey(key)))
+        ? ['Browser storage']
+        : [];
+    },
+    async remove() {
+      const key = await fingerprint();
+      if (service) await service.remove(await token(), key);
+      else await browserEdits('readwrite', (store) => store.delete(key));
+    },
+    release() {
+      if (service && registered)
+        void registered.then(
+          (value) => service.release(value),
+          () => {},
+        );
+    },
+  };
+}

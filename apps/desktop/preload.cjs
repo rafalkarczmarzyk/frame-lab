@@ -1,5 +1,18 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('frameLabDesktop', {
+  photoEdits: {
+    register: (file) =>
+      ipcRenderer.invoke('photo-edits-register', webUtils.getPathForFile(file)),
+    release: (token) => {
+      void ipcRenderer.invoke('photo-edits-release', token).catch(() => {});
+    },
+    read: (token) => ipcRenderer.invoke('photo-edits-read', token),
+    write: (token, source) =>
+      ipcRenderer.invoke('photo-edits-write', token, source),
+    locations: (token) => ipcRenderer.invoke('photo-edits-locations', token),
+    remove: (token, fingerprint) =>
+      ipcRenderer.invoke('photo-edits-remove', token, fingerprint),
+  },
   platform: process.platform,
   identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
   decodeCr3: (bytes) => ipcRenderer.invoke('photo-decode-cr3', bytes),

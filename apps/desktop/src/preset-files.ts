@@ -201,3 +201,5 @@ export class ColorPresetFiles extends PresetFiles {
     super(privateDirectory, parseColorPreset);
   }
 }
+
+export { PhotoEditFiles } from './photo-edit-files';

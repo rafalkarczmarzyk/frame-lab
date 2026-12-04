@@ -4,11 +4,16 @@ import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Switch } from '@/components/ui/switch';
+import { Select } from '@/components/ui/select';
 import { NumberField } from '@/components/ui/number-field';
 import { InlineNotice } from '@/components/ui/inline-notice';
 
 import type { SettingsValues } from '../../../../core/src/desktop-config';
-const defaults = { history: 100, window: false };
+const defaults = {
+  history: 100,
+  window: false,
+  editStorage: 'global' as const,
+};
 function Help({ label, children }: { label: string; children: string }) {
   return (
     <IconButton
@@ -35,6 +40,7 @@ export function SettingsDialog({
 }) {
   const [draft, setDraft] = useState(() => ({
     history: initial.historyLimit,
+    editStorage: initial.editStorage,
     window: initial.rememberWindow,
   }));
   const [busy, setBusy] = useState(false);
@@ -60,6 +66,7 @@ export function SettingsDialog({
           try {
             await onSave({
               historyLimit: draft.history,
+              editStorage: draft.editStorage,
               rememberWindow: draft.window,
               checkUpdatesAtStartup: false,
             });
@@ -115,6 +122,21 @@ export function SettingsDialog({
                 onValueChange={(history) => {
                   if (Number.isInteger(history))
                     setDraft({ ...draft, history });
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-accordion-base p-4">
+              <span className="text-sm font-semibold">Edit storage</span>
+              <Select
+                aria-label="Edit storage"
+                value={draft.editStorage}
+                options={[
+                  { value: 'adjacent', label: 'Next to the photo' },
+                  { value: 'global', label: 'FrameLab folder' },
+                ]}
+                onValueChange={(editStorage) => {
+                  if (editStorage === 'adjacent' || editStorage === 'global')
+                    setDraft({ ...draft, editStorage });
                 }}
               />
             </div>
