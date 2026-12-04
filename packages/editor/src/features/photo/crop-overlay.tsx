@@ -19,6 +19,8 @@ export function CropOverlay({
   label = 'Crop selection',
   overscan = cropOverscan,
   showThirds = false,
+  fixedFrame = false,
+  maskBounds,
   ratio,
   angle,
   onRotate,
@@ -33,6 +35,8 @@ export function CropOverlay({
   label?: string;
   overscan?: number;
   showThirds?: boolean;
+  fixedFrame?: boolean;
+  maskBounds?: CropRect;
   ratio?: number;
   angle: number;
   onRotate: (angle: number) => void;
@@ -60,6 +64,10 @@ export function CropOverlay({
   const cropHeight = rect.height * height;
   const centerX = cropX + cropWidth / 2;
   const centerY = cropY + cropHeight / 2;
+  const frameTransform = fixedFrame
+    ? undefined
+    : `rotate(${angle} ${centerX} ${centerY})`;
+  const shadeBounds = maskBounds ?? { x: 0, y: 0, width, height };
   const pointer = (event: PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
@@ -110,7 +118,11 @@ export function CropOverlay({
           const step =
             (((delta + 540) % 360) - 180) * (event.shiftKey ? 0.1 : 1);
           rotation.previous = current;
-          rotation.angle = clamp(rotation.angle + step, -45, 45);
+          rotation.angle = clamp(
+            rotation.angle + (fixedFrame ? -step : step),
+            -45,
+            45,
+          );
           onRotate(rotation.angle);
           return;
         }
@@ -227,27 +239,19 @@ export function CropOverlay({
         pointerEvents="all"
         style={{ cursor: rotateCursor }}
       />
-      <mask
-        id={maskId}
-        maskUnits="userSpaceOnUse"
-        x={0}
-        y={0}
-        width={width}
-        height={height}
-      >
-        <rect width={width} height={height} fill="white" />
+      <mask id={maskId} maskUnits="userSpaceOnUse" {...shadeBounds}>
+        <rect {...shadeBounds} fill="white" />
         <rect
           x={cropX}
           y={cropY}
           width={cropWidth}
           height={cropHeight}
           fill="black"
-          transform={`rotate(${angle} ${centerX} ${centerY})`}
+          transform={frameTransform}
         />
       </mask>
       <rect
-        width={width}
-        height={height}
+        {...shadeBounds}
         fill="black"
         fillOpacity={0.55}
         mask={`url(#${maskId})`}
@@ -266,7 +270,7 @@ export function CropOverlay({
           pointerEvents="none"
         />
       )}
-      <g transform={`rotate(${angle} ${centerX} ${centerY})`}>
+      <g transform={frameTransform}>
         <rect
           data-crop="move"
           pointerEvents="all"

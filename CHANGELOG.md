@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview straightening by rotating the photo under a level frame while cropping.
+
 - Show a rule-of-thirds grid while cropping and allow 0.01 steps in the Reference Exponent field.
 
 - Show which horizontal and vertical photo flips are active in Orientation.

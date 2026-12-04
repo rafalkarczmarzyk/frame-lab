@@ -17,6 +17,11 @@ disappears when the new image is ready.
 On macOS, CR3 opens with a preview and loads full detail when you zoom in.
 FrameLab keeps a copy of the CR3 source for the open session.
 
+In **Crop**, changing **Angle** rotates the photo beneath the frame and
+its rule-of-thirds grid. Select **Done** to keep the crop you see inside
+the frame. In **Analysis area**, the outline rotates over the stationary
+photo.
+
 ## Saving photo edits
 
 Use the disk icon or **Cmd/Ctrl+S** to save the active photo's edits. Use

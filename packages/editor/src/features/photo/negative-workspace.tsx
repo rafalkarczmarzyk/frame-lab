@@ -21,6 +21,11 @@ import {
   type FrameCrop,
 } from '../../../../core/src/frame-crop';
 import { renderPhotoOverview } from './render-photo-overview';
+import {
+  cropFromPreview,
+  previewCrop,
+  type CropPreviewAnchor,
+} from './crop-preview';
 import { CropOverlay } from './crop-overlay';
 import {
   useCallback,
@@ -559,7 +564,7 @@ export function NegativeWorkspace({
   const { width, height } = dimensions;
   const viewport = size;
   const [cropDraft, setCropDraft] = useState<
-    (CropSettings & { key: string }) | null
+    (CropSettings & { key: string; previewAnchor?: CropPreviewAnchor }) | null
   >(null);
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
@@ -806,6 +811,27 @@ export function NegativeWorkspace({
   const cropCenterX = (selectedRect.x + selectedRect.width / 2) * width;
   const cropCenterY = (selectedRect.y + selectedRect.height / 2) * height;
   const cropAngle = crop.angle * (orientation.mirrored ? -1 : 1);
+  const draftAngle =
+    (editingCrop?.angle ?? 0) * (orientation.mirrored ? -1 : 1);
+  const draftPreview = editingCrop
+    ? previewCrop(
+        displayCrop(editingCrop.rect),
+        -draftAngle,
+        dimensions,
+        editingCrop.previewAnchor,
+      )
+    : undefined;
+  const rotateCropDraft = (angle: number) => {
+    setCropDraft({
+      ...(editingCrop ?? crop),
+      key: documentKey,
+      angle: angle * (orientation.mirrored ? -1 : 1),
+      previewAnchor: draftPreview && {
+        source: draftPreview.sourceCenter,
+        view: draftPreview.viewCenter,
+      },
+    });
+  };
   const ratioFor = (settings: CropSettings) => {
     if (settings.proportion === 'free') return undefined;
     if (settings.proportion === 'original') return width / height;
@@ -937,6 +963,23 @@ export function NegativeWorkspace({
   const showMatte =
     photo?.mayHaveTransparency && matteInset * 2 < Math.min(width, height);
   const displayCropTransform = cropped;
+  const imageTransform = displayCropTransform
+    ? {
+        x: output.width / 2,
+        y: output.height / 2,
+        rotation: -cropAngle,
+        offsetX: cropCenterX,
+        offsetY: cropCenterY,
+      }
+    : draftPreview
+      ? {
+          x: draftPreview.anchor.view.x * width,
+          y: draftPreview.anchor.view.y * height,
+          rotation: -draftAngle,
+          offsetX: draftPreview.anchor.source.x * width,
+          offsetY: draftPreview.anchor.source.y * height,
+        }
+      : undefined;
   const displayScale = scale;
   const displayX = x;
   const displayY = y;
@@ -1416,10 +1459,14 @@ export function NegativeWorkspace({
                       scaleX={displayScale}
                       scaleY={displayScale}
                       clipWidth={
-                        pickingFilmBase ? undefined : displaySize.width
+                        pickingFilmBase || draftPreview
+                          ? undefined
+                          : displaySize.width
                       }
                       clipHeight={
-                        pickingFilmBase ? undefined : displaySize.height
+                        pickingFilmBase || draftPreview
+                          ? undefined
+                          : displaySize.height
                       }
                     >
                       {displayCropTransform && (
@@ -1429,13 +1476,16 @@ export function NegativeWorkspace({
                           fill="black"
                         />
                       )}
-                      <Group
-                        x={displayCropTransform ? output.width / 2 : 0}
-                        y={displayCropTransform ? output.height / 2 : 0}
-                        rotation={displayCropTransform ? -cropAngle : 0}
-                        offsetX={displayCropTransform ? cropCenterX : 0}
-                        offsetY={displayCropTransform ? cropCenterY : 0}
-                      >
+                      {draftPreview && (
+                        <Rect
+                          x={draftPreview.rect.x * width}
+                          y={draftPreview.rect.y * height}
+                          width={draftPreview.rect.width * width}
+                          height={draftPreview.rect.height * height}
+                          fill="black"
+                        />
+                      )}
+                      <Group {...imageTransform}>
                         {showMatte && (
                           <Rect
                             x={matteInset}
@@ -1499,25 +1549,38 @@ export function NegativeWorkspace({
                     }}
                   />
                 )}
-                {editingCrop && (
+                {editingCrop && draftPreview && (
                   <CropOverlay
                     key={documentKey}
+                    fixedFrame
                     showThirds
-                    rect={displayCrop(editingCrop.rect)}
+                    maskBounds={{
+                      x: -x,
+                      y: -y,
+                      width: size.width,
+                      height: size.height,
+                    }}
+                    rect={draftPreview.rect}
                     ratio={ratioFor(editingCrop)}
-                    angle={editingCrop.angle * (orientation.mirrored ? -1 : 1)}
-                    onRotate={(angle) =>
-                      setCropDraft({
-                        ...editingCrop,
-                        angle: angle * (orientation.mirrored ? -1 : 1),
-                      })
-                    }
+                    angle={draftAngle}
+                    onRotate={rotateCropDraft}
                     width={width * scale}
                     height={height * scale}
                     x={x}
                     y={y}
                     onChange={(rect) =>
-                      setCropDraft({ ...editingCrop, rect: sourceCrop(rect) })
+                      setCropDraft({
+                        ...editingCrop,
+                        previewAnchor: draftPreview.anchor,
+                        rect: sourceCrop(
+                          cropFromPreview(
+                            rect,
+                            -draftAngle,
+                            dimensions,
+                            draftPreview.anchor,
+                          ),
+                        ),
+                      })
                     }
                   />
                 )}
@@ -1757,13 +1820,7 @@ export function NegativeWorkspace({
                     (orientation.mirrored ? -1 : 1)
                   }
                   disabled={disabled || !!editingArea}
-                  onValueChange={(angle) =>
-                    setCropDraft({
-                      ...(editingCrop ?? crop),
-                      key: documentKey,
-                      angle: angle * (orientation.mirrored ? -1 : 1),
-                    })
-                  }
+                  onValueChange={rotateCropDraft}
                 />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
