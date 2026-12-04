@@ -89,6 +89,7 @@ import {
 import {
   changeOrientation,
   originalOrientation,
+  orientationFlips,
   orientedSize,
   orientPoint,
   unorientPoint,
@@ -313,6 +314,7 @@ export function NegativeWorkspace({
     commit: commitEdit,
     cancel: cancelEdit,
   });
+  const flips = orientationFlips(orientation);
   const orientPhoto = (action: OrientationAction) => {
     const label =
       action === 'reset'
@@ -1633,6 +1635,11 @@ export function NegativeWorkspace({
                           className="min-w-0 flex-1"
                           title={description}
                           aria-label={description}
+                          aria-pressed={
+                            action === 'horizontal' || action === 'vertical'
+                              ? flips[action]
+                              : undefined
+                          }
                           icon={<Icon aria-hidden="true" />}
                           disabled={
                             !!editingCrop ||
@@ -1658,7 +1665,9 @@ export function NegativeWorkspace({
                     !!editingArea ||
                     !activePhotoId ||
                     loading ||
-                    (!orientation.quarterTurns && !orientation.mirrored)
+                    (!orientation.quarterTurns &&
+                      !flips.horizontal &&
+                      !flips.vertical)
                   }
                   onClick={() => orientPhoto('reset')}
                 >

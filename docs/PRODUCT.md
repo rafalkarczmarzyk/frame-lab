@@ -26,6 +26,7 @@ color negatives. Photos are processed locally. The interface is English.
 - Use **Color by tone** to adjust temperature and tint separately for shadows
   and highlights.
 - Rotate or flip individual frames and reset to the source orientation.
+  Active flip buttons indicate the reflected axes in the displayed frame.
 - Undo and redo edits to the selected frame from the toolbar, keyboard
   shortcuts, or desktop **Edit** menu. Use Cmd+Z and Cmd+Shift+Z on macOS,
   or Ctrl+Z and Ctrl+Shift+Z (also Ctrl+Y) on Windows and Linux.

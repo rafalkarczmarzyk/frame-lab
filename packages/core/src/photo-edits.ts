@@ -61,10 +61,22 @@ const editFileSchema = z.strictObject({
       proportion: z.string().regex(/^(?:free|original|[1-9]\d*:[1-9]\d*)$/u),
       swapped: z.boolean(),
     }),
-    orientation: z.strictObject({
-      quarterTurns: z.number().int().min(0).max(3),
-      mirrored: z.boolean(),
-    }),
+    orientation: z
+      .strictObject({
+        quarterTurns: z.number().int().min(0).max(3),
+        mirrored: z.boolean(),
+        flipAxes: z
+          .strictObject({ horizontal: z.boolean(), vertical: z.boolean() })
+          .optional(),
+      })
+      .refine(
+        ({ mirrored, flipAxes }) =>
+          !flipAxes || mirrored === (flipAxes.horizontal !== flipAxes.vertical),
+        {
+          path: ['flipAxes'],
+          message: 'Flip axes do not match the saved orientation.',
+        },
+      ),
     metadata: z.strictObject({
       enabled: z.boolean(),
       camera: z.string(),

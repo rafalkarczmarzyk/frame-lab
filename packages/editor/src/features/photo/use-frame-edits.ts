@@ -8,6 +8,7 @@ import { fullCrop, type CropRect } from '../../../../core/src/frame-crop';
 import { platform } from '@/lib/platform';
 import {
   originalOrientation,
+  orientationFlips,
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
 import { EditHistorySession } from './edit-history';
@@ -363,7 +364,9 @@ export function useFrameEdits(
           ?.orientation ?? originalOrientation;
       if (
         previous.mirrored === orientation.mirrored &&
-        previous.quarterTurns === orientation.quarterTurns
+        previous.quarterTurns === orientation.quarterTurns &&
+        orientationFlips(previous).vertical ===
+          orientationFlips(orientation).vertical
       )
         return;
       finish();
