@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   nativeImage,
+  nativeTheme,
   protocol,
   net,
   session,
@@ -77,6 +78,7 @@ const {
   ColorPresetFiles,
   ConfigFile,
   PhotoEditFiles,
+  themeOptions,
 } = require('./preset-files.cjs');
 const dataDirectory = profile
   ? path.join(userData, 'FrameLab')
@@ -442,6 +444,7 @@ app.whenReady().then(async () => {
       Object.keys(patch).some(
         (key) =>
           ![
+            'theme',
             'exportQuality',
             'removeMetadata',
             'historyLimit',
@@ -470,6 +473,7 @@ app.whenReady().then(async () => {
     }
     const result = await configuration.update(patch, replace);
     configurationInitialized = true;
+    syncViewMenu(result.config);
     return result;
   });
   ipcMain.handle('photo-edits-open-folder', async (event) => {
@@ -780,11 +784,37 @@ app.whenReady().then(async () => {
       command('settings');
     }
   });
+  const syncViewMenu = ({ theme, showFilmRoll }) => {
+    nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
+    const menu = Menu.getApplicationMenu();
+    const themeItem = menu?.getMenuItemById(`theme-${theme}`);
+    if (themeItem) themeItem.checked = true;
+    const filmRollItem = menu?.getMenuItemById('view-film-roll');
+    if (filmRollItem) filmRollItem.checked = showFilmRoll;
+  };
+  const saveMenuPreference = async (patch, title) => {
+    try {
+      const result = await configuration.update(patch);
+      syncViewMenu(result.config);
+      if (!window.isDestroyed()) {
+        window.webContents.send('configuration-changed', result);
+      }
+    } catch {
+      const { config, warning } = configuration.snapshot();
+      syncViewMenu(config);
+      dialog.showErrorBox(
+        title,
+        warning ||
+          'Check that the configuration file is writable and try again.',
+      );
+    }
+  };
   const updateApplicationMenu = () => {
     const previous = Menu.getApplicationMenu();
     const recentPhotoNames = recentPhotos.map((pathname) =>
       path.basename(pathname),
     );
+    const { theme, showFilmRoll } = configuration.snapshot().config;
     const menu = Menu.buildFromTemplate([
       {
         label: app.getName(),
@@ -929,6 +959,33 @@ app.whenReady().then(async () => {
         ],
       },
       {
+        label: 'View',
+        submenu: [
+          {
+            id: 'view-film-roll',
+            label: 'Show Film Roll',
+            type: 'checkbox',
+            checked: showFilmRoll,
+            click: ({ checked }) =>
+              void saveMenuPreference(
+                { showFilmRoll: checked },
+                'Could not change film roll visibility',
+              ),
+          },
+        ],
+      },
+      {
+        label: 'Appearance',
+        submenu: themeOptions.map(({ value, label }) => ({
+          id: `theme-${value}`,
+          label,
+          type: 'radio',
+          checked: theme === value,
+          click: () =>
+            void saveMenuPreference({ theme: value }, 'Could not change theme'),
+        })),
+      },
+      {
         label: 'Window',
         submenu: [
           { role: 'minimize' },
@@ -959,6 +1016,7 @@ app.whenReady().then(async () => {
     Menu.setApplicationMenu(menu);
   };
   updateApplicationMenu();
+  syncViewMenu(startupConfig);
   await window.loadURL(rendererUrl);
 });
 app.on('window-all-closed', () => app.quit());

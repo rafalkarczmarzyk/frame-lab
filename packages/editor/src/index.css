@@ -11,6 +11,25 @@
   --color-charcoal-dark: #292e3b;
   --color-charcoal-light: #454e64;
   --color-porcelain: #fdfffc;
+  /* Appearance palettes. */
+  --color-emulsion-base: #353332;
+  --color-emulsion-panel: #413c39;
+  --color-emulsion-workspace: #292827;
+  --color-emulsion-copper: #c49378;
+  --color-emulsion-copper-hover: #d3a68e;
+  --color-emulsion-slider-track: #58514d;
+  --color-emulsion-amber: #b38761;
+  --color-emulsion-amber-hover: #c89d77;
+  --color-emulsion-focus: #e2b799;
+  --color-emulsion-crimson: #974f49;
+  --color-emulsion-crimson-hover: #a45b54;
+  --color-light-base: #f7f4ef;
+  --color-light-panel: #eee8e0;
+  --color-light-workspace: #b5b4b1;
+  --color-light-ink: #292624;
+  --color-light-accent: #85563f;
+  --color-light-accent-hover: #704733;
+  --color-light-track: #b1a69b;
   --color-slate: #9cafb7;
   /* Caption presets, independent of UI roles. */
   --color-caption-charcoal: #292b30;
@@ -70,7 +89,12 @@
 }
 
 /* Base palette above is also used by photo captions. UI roles below are independent. */
+[data-theme],
 :root {
+  --surface-base: var(--color-charcoal);
+  --surface-raised: var(--color-charcoal-light);
+  --surface-workspace: var(--color-charcoal-dark);
+  --surface-text: var(--color-porcelain);
   --color-film-base-label-light: color-mix(
     in srgb,
     var(--color-film-base) 70%,
@@ -137,41 +161,47 @@
   --radius: 0.5rem;
   --tone-surface: color-mix(
     in srgb,
-    var(--color-porcelain) 6%,
-    var(--color-charcoal)
+    var(--surface-text) 6%,
+    var(--surface-base)
   );
   --tone-hover: color-mix(
     in srgb,
-    var(--color-porcelain) 10%,
-    var(--color-charcoal)
+    var(--surface-text) 10%,
+    var(--surface-base)
   );
   --tone-selected: color-mix(
     in srgb,
-    var(--color-porcelain) 18%,
-    var(--color-charcoal)
+    var(--surface-text) 18%,
+    var(--surface-base)
   );
   --tone-accent-hover: color-mix(
     in srgb,
     var(--accent-color) 75%,
-    var(--color-porcelain)
+    var(--surface-text)
   );
   --tone-text-secondary: color-mix(
     in srgb,
-    var(--color-porcelain) 70%,
+    var(--surface-text) 70%,
     transparent
   );
-  --tone-text-muted: color-mix(
+  --tone-text-muted: color-mix(in srgb, var(--surface-text) 50%, transparent);
+  --tone-edge: color-mix(in srgb, var(--surface-text) 16%, transparent);
+  --tone-overlay: color-mix(in srgb, var(--surface-text) 5%, transparent);
+  --tone-shadow: color-mix(in srgb, var(--surface-base) 40%, transparent);
+  --tone-shadow-light: color-mix(
     in srgb,
-    var(--color-porcelain) 50%,
+    var(--color-light-ink) 18%,
     transparent
   );
-  --tone-edge: color-mix(in srgb, var(--color-porcelain) 16%, transparent);
-  --tone-overlay: color-mix(in srgb, var(--color-porcelain) 5%, transparent);
-  --tone-shadow: color-mix(in srgb, var(--color-charcoal) 40%, transparent);
+  --tone-text-muted-light: color-mix(
+    in srgb,
+    var(--surface-text) 65%,
+    transparent
+  );
   --tone-focus: color-mix(
     in srgb,
     var(--accent-color) 65%,
-    var(--color-porcelain)
+    var(--surface-text)
   );
   --tone-focus-wash: color-mix(in srgb, var(--accent-color) 16%, transparent);
   --tone-thumb-glass: color-mix(
@@ -181,10 +211,10 @@
   );
 
   /* Usage roles: these are the public color tokens for Tailwind. */
-  --app-base: var(--color-charcoal);
+  --app-base: var(--surface-base);
   --header-base: var(--app-base);
   --sidebar-base: var(--app-base);
-  --workspace-base: var(--color-charcoal-dark);
+  --workspace-base: var(--surface-workspace);
   --section-photo: var(--color-turquoise);
   --section-caption: var(--color-rose-brown);
   --section-typography: var(--color-violet);
@@ -195,23 +225,23 @@
   --section-icon-dark: var(--color-charcoal-dark);
   --container-settings-base: color-mix(
     in srgb,
-    var(--color-charcoal-light) 90%,
+    var(--surface-raised) 90%,
     var(--color-porcelain)
   );
   --container-settings-border: var(--tone-edge);
-  --layer-preview-base: var(--color-charcoal);
+  --layer-preview-base: var(--surface-base);
   --layer-preview-border: var(--tone-edge);
   --selected-element-base: color-mix(
     in srgb,
     var(--container-settings-base) 88%,
     var(--color-porcelain)
   );
-  --accordion-base: var(--color-charcoal-light);
+  --accordion-base: var(--surface-raised);
   --accordion-header-hover: var(--tone-overlay);
   --accordion-label: var(--content-primary);
   --accordion-icon: var(--content-secondary);
   --accordion-icon-base: var(--tone-overlay);
-  --content-primary: var(--color-porcelain);
+  --content-primary: var(--surface-text);
   --content-secondary: var(--tone-text-secondary);
   --content-muted: var(--tone-text-muted);
   --icon-muted: var(--tone-text-muted);
@@ -374,6 +404,36 @@
   --menu-shadow: var(--panel-shadow);
   --control-disabled-opacity: 0.4;
   --material-blur: 24px;
+}
+
+[data-theme='emulsion'] {
+  --surface-base: var(--color-emulsion-base);
+  --surface-raised: var(--color-emulsion-panel);
+  --surface-workspace: var(--color-emulsion-workspace);
+  --accent-color: var(--color-emulsion-copper);
+  --tone-accent-hover: var(--color-emulsion-copper-hover);
+  --tone-focus: var(--color-emulsion-focus);
+  --button-crimson-base: var(--color-emulsion-crimson);
+  --button-crimson-hover: var(--color-emulsion-crimson-hover);
+  --slider-track: var(--color-emulsion-slider-track);
+  --slider-fill: var(--color-emulsion-amber);
+  --slider-fill-highlight: var(--color-emulsion-amber-hover);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --surface-base: var(--color-light-base);
+  --surface-raised: var(--color-light-panel);
+  --surface-workspace: var(--color-light-workspace);
+  --surface-text: var(--color-light-ink);
+  --accent-color: var(--color-light-accent);
+  --tone-accent-hover: var(--color-light-accent-hover);
+  --tone-focus: var(--color-light-accent);
+  --tone-shadow: var(--tone-shadow-light);
+  --tone-text-muted: var(--tone-text-muted-light);
+  --button-primary-text: var(--color-porcelain);
+  --slider-track: var(--color-light-track);
+  --switch-shadow: var(--tone-shadow);
 }
 
 @theme inline {

@@ -203,3 +203,5 @@ export class ColorPresetFiles extends PresetFiles {
 }
 
 export { PhotoEditFiles } from './photo-edit-files';
+
+export { themeOptions } from '../../../packages/core/src/appearance.ts';

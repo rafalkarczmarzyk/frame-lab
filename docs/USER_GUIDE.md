@@ -11,6 +11,9 @@
    button in the upper-right corner. Use **Photo actions** to close the
    selected frame or dispose of the roll.
 
+On desktop, **View → Show Film Roll** toggles the strip below the photo.
+FrameLab remembers the choice and keeps the selected photo and its edits open.
+
 A thumbnail dims while its updated image is being prepared. The spinner
 disappears when the new image is ready.
 
@@ -24,6 +27,13 @@ In **Crop**, changing **Angle** rotates the photo beneath the frame and
 its rule-of-thirds grid. Select **Done** to keep the crop you see inside
 the frame. In **Analysis area**, the outline rotates over the stationary
 photo.
+
+## Choosing an appearance
+
+Open **Settings → Appearance → Theme** and choose **Emulsion**, **Dark** or
+**Light**. Select **Save** to apply the choice. Desktop also offers the same
+themes in the **Appearance** menu, where a selection applies immediately.
+FrameLab remembers the theme for the current desktop or browser profile.
 
 ## Saving photo edits
 

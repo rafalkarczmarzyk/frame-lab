@@ -33,6 +33,7 @@ import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { useFrameEdits } from '@/features/photo/use-frame-edits';
 import { usePhotoSession } from '@/features/photo/use-photo-session';
+import { useConfigurationValue } from '@/hooks/use-configuration-value';
 import { usePlatform } from '@/hooks/use-platform';
 
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
@@ -44,6 +45,7 @@ const NegativeWorkspace = lazy(() =>
 
 export default function App() {
   const { isWeb } = usePlatform();
+  const showFilmRoll = useConfigurationValue('showFilmRoll', true);
   const [presetToolbarHost, setPresetToolbarHost] =
     useState<HTMLDivElement | null>(null);
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
@@ -314,7 +316,7 @@ export default function App() {
     thumbnails?: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions?: FilmRollProps['renderPhotoActions'],
   ) => {
-    if (!session.items.length) return null;
+    if (!showFilmRoll || !session.items.length) return null;
 
     return (
       <FilmRoll

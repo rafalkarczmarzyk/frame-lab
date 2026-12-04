@@ -2,11 +2,14 @@ import { SettingsDialog } from '@/features/settings/settings-dialog';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { platform as platformServices } from '@/lib/platform';
+import { useConfigurationValue } from '@/hooks/use-configuration-value';
 import { usePlatform } from '@/hooks/use-platform';
 import { MacOSTitleBar } from './macos-title-bar';
 import { cn } from '@/lib/utils';
 import { AboutSplash } from '@/features/about/about-splash';
 import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
+import { readBrowserTheme, saveBrowserTheme } from '@/lib/appearance';
+import { defaultDesktopConfig } from '../../../../core/src/desktop-config';
 import { Button } from '@/components/ui/button';
 
 export function AppHeader({
@@ -30,6 +33,7 @@ export function AppHeader({
   }, [aboutOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const configuration = platformServices().configuration;
+  const theme = useConfigurationValue('theme', readBrowserTheme());
   useEffect(() => {
     const show = () => {
       setAboutOpen(false);
@@ -53,12 +57,16 @@ export function AppHeader({
   );
   return (
     <>
-      {settingsOpen && configuration && (
+      {settingsOpen && (
         <SettingsDialog
-          initial={configuration.current()}
-          warning={configuration.warning()}
-          onSave={(values) => configuration.save(values)}
-          onReveal={() => configuration.reveal()}
+          initial={configuration?.current() ?? defaultDesktopConfig()}
+          theme={theme}
+          warning={configuration?.warning()}
+          onSave={async (values) => {
+            if (configuration) await configuration.save(values);
+            else if (values.theme) saveBrowserTheme(values.theme);
+          }}
+          onReveal={configuration?.reveal}
           onOpenPhotoEditsFolder={platformServices().openPhotoEditsFolder}
           onClose={() => setSettingsOpen(false)}
         />
@@ -92,6 +100,13 @@ export function AppHeader({
               onClick={() => setAboutOpen(true)}
             >
               About
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSettingsOpen(true)}
+            >
+              Settings
             </Button>
           </div>
         )}

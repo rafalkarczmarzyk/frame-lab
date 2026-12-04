@@ -105,6 +105,15 @@ obsługa fokusu i powrót do wyzwalacza są częścią wspólnego wzorca.
 ### Film Base i Emulsion
 
 Film Base (`#D18B4C`) i Emulsion (`#653C29`) to kolory identyfikacji FrameLab.
-Film Base jest głównym akcentem interfejsu i bazą domyślnej etykiety kasetki.
+Film Base jest głównym akcentem motywu Dark i bazą domyślnej etykiety kasetki.
 Gradient etykiety korzysta też z Emulsion. Na etykiecie znajduje się wektorowy
 logotyp FrameLab. Rolka ma własne odcienie obudowy kasetki i taśmy.
+
+### Motywy interfejsu
+
+Emulsion, Dark i Light współdzielą komponenty i role kolorów. Selektor
+`data-theme` w `packages/editor/src/index.css` zmienia paletę powierzchni
+i akcenty. Emulsion rozróżnia miedziany akcent przycisków i bursztynowy tor
+suwaka. Light łączy jasne powierzchnie paneli z neutralnym tłem zdjęcia.
+Storybook **Foundations → Film palette → Comparison** korzysta z tych samych
+tokenów co edytor.

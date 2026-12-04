@@ -1,7 +1,11 @@
 import type { DesktopPhotoEdits } from '../../../packages/editor/src/features/photo/photo-edit-storage';
 import { appVersion } from '../../../packages/editor/src/lib/build-info';
 import { createStartupAbout } from '../../../packages/editor/src/lib/startup-about';
-import type { DesktopConfig } from '../../../packages/core/src/desktop-config';
+import { applyTheme } from '../../../packages/editor/src/lib/appearance';
+import {
+  defaultDesktopConfig,
+  type DesktopConfig,
+} from '../../../packages/core/src/desktop-config';
 import { registerSystemFonts } from './system-fonts';
 import type { SystemFontFace } from '../../../packages/core/src/system-fonts';
 import {
@@ -53,6 +57,9 @@ declare global {
         patch: Partial<DesktopConfig>,
         settingsSave?: boolean,
       ): Promise<{ config: DesktopConfig; warning: string }>;
+      onConfigurationChanged(
+        callback: (state: { config: DesktopConfig; warning: string }) => void,
+      ): void;
       openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
       readSystemFonts(): Promise<SystemFontFace[]>;
@@ -99,18 +106,17 @@ try {
   /* Profile preferences may be unavailable. */
 }
 let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
-  config: {
-    version: 1 as const,
-    exportQuality: 95,
-    removeMetadata: true,
-    historyLimit: 100,
-    editStorage: 'global' as const,
-    rememberWindow: false,
-    checkUpdatesAtStartup: true,
-  },
+  config: defaultDesktopConfig(),
   warning: 'Configuration could not be initialized. Settings may not be saved.',
 }));
 const configListeners = new Set<() => void>();
+function publishConfig(state: typeof configState) {
+  configState = state;
+  applyTheme(state.config.theme);
+  for (const changed of configListeners) changed();
+}
+applyTheme(configState.config.theme);
+desktop.onConfigurationChanged(publishConfig);
 const rawBridge = desktop;
 async function decodeRaw<T>(
   start: (id: string) => Promise<T>,
@@ -182,9 +188,8 @@ configurePlatform({
     warning: () => configState.warning,
     async save(patch) {
       try {
-        configState = await desktop.writeConfiguration(
-          patch,
-          'historyLimit' in patch,
+        publishConfig(
+          await desktop.writeConfiguration(patch, 'historyLimit' in patch),
         );
       } catch (error) {
         if (!configState.warning)
@@ -196,7 +201,6 @@ configurePlatform({
         for (const changed of configListeners) changed();
         throw error;
       }
-      for (const changed of configListeners) changed();
     },
     subscribe(changed) {
       configListeners.add(changed);

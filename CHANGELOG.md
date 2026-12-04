@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Choose Emulsion, Dark, or Light in Settings. The desktop Appearance menu changes the same saved preference.
+- Show or hide the film roll from the desktop View menu. FrameLab remembers the choice.
+
 - Import camera RAW files through LibRaw on desktop and in the browser, with full-resolution RAW export. Browser and desktop support depends on the bundled decoder.
 
 - Choose which settings to copy in two columns grouped by sidebar section. Select all, clear the selection, or skip inversion calibration. Pasting applies only the selected settings to the destination photo.
