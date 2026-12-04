@@ -130,7 +130,7 @@ await build({
       category: 'Graphics',
       icon: resolve(
         root,
-        'packages/editor/src/assets/graphics/framelab-app-icon.png',
+        'packages/editor/src/assets/graphics/framelab-macos-icon.png',
       ),
       executableName: 'framelab',
     },

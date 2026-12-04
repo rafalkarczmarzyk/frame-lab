@@ -2,7 +2,7 @@ import type { ImageAsset } from '../../../../core/src/inline-image';
 import canonSource from '@/assets/canon.svg?raw';
 import { svgIcon } from './svg-icons';
 import { brandIcons } from './brand-icons';
-import frameLabAppIcon from '@/assets/graphics/framelab-app-icon.png?inline';
+import frameLabAppIcon from '@/assets/graphics/framelab-macos-icon.png?inline';
 
 const frameLab = brandIcons.find((icon) => icon.name === 'framelab-logo')!;
 
@@ -31,7 +31,7 @@ export const builtinGraphics: readonly ImageAsset[] = [
     name: 'FrameLab app icon',
     format: 'png',
     source: frameLabAppIcon,
-    width: 1024,
-    height: 1024,
+    width: 512,
+    height: 512,
   },
 ];

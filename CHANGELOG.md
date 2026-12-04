@@ -9,6 +9,8 @@
 
 - Import camera RAW files through LibRaw on desktop and in the browser, with full-resolution RAW export. Browser and desktop support depends on the bundled decoder.
 
+- Use the FrameLab macOS app icon for the Linux AppImage and the built-in composer graphic.
+
 - Choose which settings to copy in two columns grouped by sidebar section. Select all, clear the selection, or skip inversion calibration. Pasting applies only the selected settings to the destination photo.
 - Show a disk icon on film roll thumbnails with saved edits, followed by an asterisk when there are unsaved changes.
 
