@@ -1,9 +1,9 @@
 ---
 name: maintain-versioning
-description: Maintain FrameNote's synchronized product version and changelog conventions. Use for development changelog updates and explicitly requested release preparation; ordinary commits and merges do not create a release version or tag.
+description: Maintain FrameLab's synchronized product version and changelog conventions. Use for development changelog updates and explicitly requested release preparation; ordinary commits and merges do not create a release version or tag.
 ---
 
-# Maintain versioning — FrameNote
+# Maintain versioning — FrameLab
 
 Apply these conventions to product versions and changelog entries. A normal
 commit or merge is a development checkpoint, not a release boundary. Use
@@ -66,34 +66,21 @@ by their actual effect on the application. Never add filler entries.
   Reset lower components appropriately. Choose the highest required increment
   when several changes are combined. Use channel labels without numerical
   counters for later prereleases too, e.g. `1.1.0-beta` or `1.1.0-rc`.
-- FrameNote's compatibility contract concerns documented supported preset/data
+- FrameLab's compatibility contract concerns documented supported preset/data
   formats and application capabilities. An internal API or visual redesign alone
   is not automatically a MAJOR change. Define the stable compatibility contract
   before promoting to 1.0; do not invent data migration guarantees.
-- Presets use one current Zod schema and write `version: 1`, shared by web and
-  desktop. Presets and desktop configuration accept and retain unknown fields
-  at every object level, without using them in the application. Known fields
-  retain their type/range validation. Additive optional fields stay in v1; validate supplied values and
-  normalize absent capabilities to safe defaults after reading. Test missing,
-  retained and invalid values plus read/write round trips. Historical development
-  labels 2/3 use the same schema and normalize to 1; do not restore separate
-  version schemas, migration chains, converters or migration backups for these
-  additive fields. Historical readers may reject newer fields despite the same
-  label; current readers tolerate additional fields. Unsupported format versions
-  and invalid known values still produce clear errors.
-  Change the format number only for structural/semantic changes requiring actual
-  conversion, and decide compatibility and data protection for that change.
-  Pre-v1 development data remains unsupported. Keep the existing storage key.
-  Schema numbering is independent of product SemVer; see docs/PRESET_FORMATS.md.
+- FrameLab color presets and inherited FrameNote layout presets are separate
+  formats. See [PRESET_FORMATS](../../PRESET_FORMATS.md). Desktop configuration
+  and portable frame edits have their own schema versions. Keep format changes
+  independent of product SemVer. Preserve the compatibility rules for the
+  affected format and document any migration or incompatible change.
 - Use one product version for root, web, desktop, editor and core manifests.
   Root `package.json` is authoritative. Synchronize the other workspace manifests
   and affected lockfile metadata; inspect actual files rather than assuming a
   package-manager command updates everything.
 - Never reuse or move a published version/tag, or rewrite old commits to assign
-  versions retrospectively without explicit instruction. The user authorized
-  one-time normalization: pre-MVP → `v0.0.1-alpha`, MVP → `v0.0.2-alpha`,
-  current alpha → `0.0.3-alpha`. Preserve historical tag target commits;
-  historical manifests are not rewritten. Do not repeat this operation later.
+  versions retrospectively without explicit instruction.
 
 SemVer reference: https://semver.org/ . Build metadata does not affect version
 precedence; a commit hash identifies code, not release ordering.
@@ -146,7 +133,7 @@ than inventing a hash. Keep package SemVer separate from display metadata and
 native platform build-number constraints.
 
 Build identity is injected by Vite at build time and displayed in About.
-Without Git, prepared source archives use `.framenote-source.json`; without either
+Without Git, prepared source archives use `.framelab-source.json`; without either
 source it reads unknown. No separate build counter is maintained. Desktop beta
 packages are built by the tagged release workflow. A local commit/tag does not
 publish; pushing the release tag triggers automatic publication after its checks.

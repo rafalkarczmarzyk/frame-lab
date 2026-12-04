@@ -13,7 +13,7 @@ automatic source ZIP alone is not the prepared source distribution.
 The prepared archive includes:
 
 - The exact tagged project tree, LICENSE, manifests, lockfile, scripts and assets.
-- `.framenote-source.json`, identifying the source commit and version even without Git.
+- `.framelab-source.json`, identifying the source commit and version even without Git.
 - `third-party/npm/`: exact installed JavaScript packages used by the build.
 - `third-party/upstream/`: preferred source archives pinned to the npm release's
   upstream Git commit, including source for generated package distributions.

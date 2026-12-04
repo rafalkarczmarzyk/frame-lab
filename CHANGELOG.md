@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.1.1-beta] - 2026-12-04
+
+### Changed
+
+- Check for newer releases at desktop startup and link to available downloads. Check manually from the application menu or disable startup checks in Settings.
+- Mark published builds as Latest on GitHub, including beta releases.
+
 ## [0.1.0-beta] - 2026-12-04
 
 ### Added

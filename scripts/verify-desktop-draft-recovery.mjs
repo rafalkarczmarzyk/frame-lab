@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Rafał Karczmarzyk
 // SPDX-License-Identifier: GPL-3.0-or-later
 import process from 'node:process';
+import { desktopBuildJobs } from './desktop-release-jobs.mjs';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 const run = process.env.BUILD_RUN;
@@ -23,6 +24,8 @@ const commit = git(['rev-parse', `${tag}^{commit}`]).trim();
 if (
   build.head_sha !== commit ||
   build.event !== 'push' ||
+  build.head_repository?.full_name !== repo ||
+  build.head_branch !== tag ||
   build.path !== '.github/workflows/desktop-release.yml'
 )
   throw Error('Run is not the tagged desktop build');
@@ -30,13 +33,7 @@ git(['merge-base', '--is-ancestor', commit, 'origin/master']);
 const jobs = api(
   `repos/${repo}/actions/runs/${run}/jobs?filter=latest`,
 ).flatMap((page) => page.jobs);
-const names = [
-  'validate',
-  'source',
-  'build (macos-15, mac-arm64)',
-  'build (windows-2022, windows-x64)',
-  'build (ubuntu-24.04, linux-x64)',
-];
+const names = ['validate', 'source', ...desktopBuildJobs];
 for (const name of names)
   if (!jobs.some((job) => job.name === name && job.conclusion === 'success'))
     throw Error('Missing successful job: ' + name);

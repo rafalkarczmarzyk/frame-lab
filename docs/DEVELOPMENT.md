@@ -70,9 +70,22 @@ Windows x64, and Linux x64. CI package artifacts are retained for seven days.
 
 Record completed user-facing changes in English under `Unreleased` in
 [CHANGELOG.md](../CHANGELOG.md). At release time, move the selected entries
-into a dated version section and synchronize the manifests on `master`. A
-matching `v<version>` tag triggers the desktop release workflow. The workflow
-builds the three desktop packages and a source archive, verifies the uploaded
-assets and publishes the GitHub release. Alpha, beta, and RC releases are
-marked as prereleases. See [source distribution](SOURCE_DISTRIBUTION.md) and
+into a dated version section and synchronize the manifests on `master`.
+
+- **Desktop packages** can be run manually to build DMG, EXE, and AppImage
+  artifacts for seven days.
+- A matching `v<version>` tag triggers **Desktop release**. Version validation
+  and unit tests must pass before packaging. The workflow builds the three
+  desktop packages and a source archive, verifies the uploaded assets, and
+  publishes the release as Latest. Alpha, beta, and RC versions retain their
+  channel suffix in the title and tag.
+- A confirmed hosted-runner allocation failure can retry the failed jobs
+  after five minutes, with a limit of four attempts including manual retries.
+  The retry uses the same run and tag.
+- If the tagged package and source jobs succeeded but publishing failed, run
+  **Complete desktop draft** on `master` with the original build run ID and tag.
+  The workflow checks the provenance and completes an unpublished draft from
+  the original artifacts.
+
+See [source distribution](SOURCE_DISTRIBUTION.md) and
 [licensing](../LICENSING.md) before distributing builds.

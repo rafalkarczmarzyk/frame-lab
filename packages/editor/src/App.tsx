@@ -27,7 +27,11 @@ import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
 import type { PhotoFeedback } from '@/features/photo/negative-workspace';
 import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
-import { platform } from '@/lib/platform';
+import {
+  platform,
+  type AvailableUpdate,
+  type UpdateCheckResult,
+} from '@/lib/platform';
 import { PresetToolbar } from '@/features/presets/preset-toolbar';
 import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
@@ -45,6 +49,44 @@ const NegativeWorkspace = lazy(() =>
 
 export default function App() {
   const { isWeb } = usePlatform();
+  const updates = platform().updates;
+  const [availableUpdate, setAvailableUpdate] =
+    useState<AvailableUpdate | null>(null);
+  const [updateCheckMessage, setUpdateCheckMessage] = useState('');
+  useEffect(() => {
+    if (!updates) return;
+    let active = true;
+    let messageTimeout: number | undefined;
+    const showResult = (result: UpdateCheckResult, manual: boolean) => {
+      if (!active) return;
+      if (result.status === 'available') {
+        window.clearTimeout(messageTimeout);
+        setUpdateCheckMessage('');
+        setAvailableUpdate(result.release);
+      } else if (manual) {
+        setAvailableUpdate(null);
+        window.clearTimeout(messageTimeout);
+        setUpdateCheckMessage(
+          result.status === 'current'
+            ? 'You’re using the latest version.'
+            : 'Could not check for updates. Try again later.',
+        );
+        messageTimeout = window.setTimeout(
+          () => setUpdateCheckMessage(''),
+          5000,
+        );
+      }
+    };
+    void updates.startup?.then((result) => showResult(result, false));
+    const unsubscribe = updates.onCheckRequested(() => {
+      void updates.check().then((result) => showResult(result, true));
+    });
+    return () => {
+      active = false;
+      window.clearTimeout(messageTimeout);
+      unsubscribe();
+    };
+  }, [updates]);
   const showFilmRoll = useConfigurationValue('showFilmRoll', true);
   const [presetToolbarHost, setPresetToolbarHost] =
     useState<HTMLDivElement | null>(null);
@@ -508,6 +550,28 @@ export default function App() {
         aria-busy={previewLoading}
       >
         <AppNotificationStack>
+          {updates && availableUpdate && (
+            <AppNotification
+              icon={<Download aria-hidden="true" />}
+              action={{
+                label: 'Open release',
+                onClick: () => {
+                  void updates.openRelease(availableUpdate.url).catch(() => {
+                    setError(
+                      'Could not open the FrameLab release in your browser.',
+                    );
+                  });
+                },
+              }}
+              dismissLabel="Dismiss update notification"
+              onDismiss={() => setAvailableUpdate(null)}
+            >
+              FrameLab {availableUpdate.version} is available.
+            </AppNotification>
+          )}
+          {updateCheckMessage && (
+            <AppNotification>{updateCheckMessage}</AppNotification>
+          )}
           {error && (
             <AppNotification
               role="alert"

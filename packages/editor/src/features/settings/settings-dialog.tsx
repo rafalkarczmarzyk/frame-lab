@@ -16,6 +16,7 @@ import {
 import type { SettingsValues } from '../../../../core/src/desktop-config';
 const defaults = {
   history: 100,
+  checkUpdates: true,
   window: false,
   editStorage: 'global' as const,
 };
@@ -51,6 +52,7 @@ export function SettingsDialog({
 }) {
   const [draft, setDraft] = useState(() => ({
     history: initial.historyLimit,
+    checkUpdates: initial.checkUpdatesAtStartup,
     editStorage: initial.editStorage,
     window: initial.rememberWindow,
   }));
@@ -83,7 +85,7 @@ export function SettingsDialog({
               historyLimit: draft.history,
               editStorage: draft.editStorage,
               rememberWindow: draft.window,
-              checkUpdatesAtStartup: false,
+              checkUpdatesAtStartup: draft.checkUpdates,
             });
             onClose();
           } catch {
@@ -239,6 +241,21 @@ export function SettingsDialog({
                       next startup. Off by default. Turning it off uses the
                       default window layout after restart; your current window
                       stays unchanged.
+                    </Help>
+                  </div>
+                  <div className="flex items-center gap-2 p-4">
+                    <Switch
+                      className={toggleClass}
+                      label="Check for updates at startup"
+                      checked={draft.checkUpdates}
+                      onCheckedChange={(checkUpdates) =>
+                        setDraft({ ...draft, checkUpdates })
+                      }
+                    />
+                    <Help label="update checks">
+                      Check GitHub Releases when FrameLab opens. Available
+                      updates link to their release page. Check for Updates is
+                      also available from the application menu.
                     </Help>
                   </div>
                 </div>

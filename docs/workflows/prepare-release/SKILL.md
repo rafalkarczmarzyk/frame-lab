@@ -1,9 +1,9 @@
 ---
 name: prepare-release
-description: Prepare an explicitly requested FrameNote release from accumulated Unreleased changes, select the smallest SemVer increment justified by the combined changes, and recover an unpublished release build at the same version after CI failure.
+description: Prepare an explicitly requested FrameLab release from accumulated Unreleased changes, select the smallest SemVer increment justified by the combined changes, and recover an unpublished release build at the same version after CI failure.
 ---
 
-# Prepare Release — FrameNote
+# Prepare Release — FrameLab
 
 Use only when the user asks to prepare or make a release, or to recover a failed
 release build. Ordinary commits, merges, and completed tasks accumulate in
@@ -42,7 +42,8 @@ scripts for the actual current release path before acting; they can change.
 5. At the release boundary, move the accumulated, completed `Unreleased`
    entries into one dated English section, retain an empty `Unreleased` heading,
    synchronize all product manifests and required lockfile metadata, and run
-   version, changelog, build, and release checks. Inspect the final diff and
+   version, changelog, build, and release checks. Automated tests require
+   explicit user instruction under [AGENTS.md](../../../AGENTS.md). Inspect the final diff and
    report the exact version and files. Do not create a task-level version bump
    on every merge.
 
@@ -53,6 +54,9 @@ Distinguish a rerun from a source correction:
 - For a transient runner or infrastructure failure, rerun only the failed jobs
   in the existing GitHub Actions run. Keep its commit and tag unchanged. Respect
   the workflow's retry cap and automatic capacity-retry rules.
+- If the tagged build produced all verified packages and the source artifact
+  but publication failed, use the **Complete desktop draft** workflow with the
+  original run ID and tag. It validates provenance and restores a draft for review.
 - For a source or packaging defect, fix it on `master` through the normal review
   path while retaining the same unreleased product version and its release
   changelog section. Do not bump the version just to rerun CI.

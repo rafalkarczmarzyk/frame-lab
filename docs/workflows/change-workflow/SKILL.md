@@ -1,9 +1,9 @@
 ---
 name: change-workflow
-description: Plan and implement FrameNote desktop, web and shared-model changes with acceptance criteria, a version forecast, staged implementation, automated verification, user acceptance and release handoff. Use also when continuing an existing stage, addressing review feedback or preparing an accepted application change for release. Ordinary code questions and documentation-only or skill-only work do not require the full application workflow.
+description: Plan and implement FrameLab desktop, web and shared-model changes with acceptance criteria, a version forecast, staged implementation, automated verification, user acceptance and release handoff. Use also when continuing an existing stage, addressing review feedback or preparing an accepted application change for release. Ordinary code questions and documentation-only or skill-only work do not require the full application workflow.
 ---
 
-# Change workflow — FrameNote
+# Change workflow — FrameLab
 
 Guide application changes through planning, implementation, verification, user
 acceptance and an authorized release. Explicit invocation: `$change-workflow`.
@@ -79,11 +79,11 @@ Track implemented, automatically verified and user-accepted as distinct states.
 For each AC record pass/fail/not-run, evidence and outstanding manual review.
 Never infer user acceptance from passing tests, silence or a working commit.
 
-Run relevant project checks from `AGENTS.md` and package scripts. Choose tests
-according to behavior: unit tests for domain logic, targeted flows for persistence
+Run relevant static checks from `AGENTS.md` and package scripts. Run automated
+tests only when explicitly requested and choose them according to behavior: unit tests for domain logic, targeted flows for persistence
 and export, desktop checks for native behavior, and web checks for shared changes.
-UI changes require the prescribed visual checks, reviewed expected/actual/diff
-images and appropriate Storybook coverage. Do not regenerate baselines merely
+When visual checks are requested, review expected, actual and diff images.
+Use the appropriate Storybook coverage for UI changes. Do not regenerate baselines merely
 to hide failures. Report unavailable environments and known pre-existing failures
 with evidence; do not mark unexecuted checks passed.
 

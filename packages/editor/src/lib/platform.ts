@@ -5,6 +5,15 @@ import type {
   SettingsValues,
 } from '../../../core/src/desktop-config';
 import type { PresetRepository } from '../features/presets/async-preset-store';
+export interface AvailableUpdate {
+  version: string;
+  url: string;
+}
+
+export type UpdateCheckResult =
+  | { status: 'available'; release: AvailableUpdate }
+  | { status: 'current' | 'error' };
+
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
   photoEdits?: DesktopPhotoEdits;
@@ -27,6 +36,12 @@ export interface PlatformServices {
     bytes: ArrayBuffer,
     signal?: AbortSignal,
   ) => Promise<ArrayBuffer>;
+  updates?: {
+    startup?: Promise<UpdateCheckResult>;
+    check(): Promise<UpdateCheckResult>;
+    onCheckRequested(listener: () => void): () => void;
+    openRelease(url: string): Promise<void>;
+  };
   startupAbout?: { readonly show: boolean; markShown(): void };
   configuration?: {
     current(): DesktopConfig;

@@ -2,7 +2,6 @@ name: Desktop release
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,15 +10,21 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - name: Validate tagged version and master ancestry
         run: node scripts/validate-release.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:unit
   build:
     needs: validate
     uses: ./.github/workflows/desktop-build.yml

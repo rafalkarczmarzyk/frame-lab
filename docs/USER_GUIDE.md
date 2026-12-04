@@ -37,6 +37,13 @@ Open **Settings → Appearance → Theme** and choose **Emulsion**, **Dark** or
 themes in the **Appearance** menu, where a selection applies immediately.
 FrameLab remembers the theme for the current desktop or browser profile.
 
+## Checking for a new version
+
+The desktop app checks GitHub Releases when it opens. If a newer version is
+available, **Open release** takes you to the downloads. You can turn the check
+off in **Settings → On startup → Check for updates at startup**.
+Use **Check for Updates…** in the application menu to check at any time.
+
 ## Saving photo edits
 
 Use the disk icon or **Cmd/Ctrl+S** to save the active photo's edits. Use

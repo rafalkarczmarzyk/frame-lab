@@ -97,7 +97,7 @@ async function run() {
   // @ts-expect-error Release orchestration is plain JavaScript.
   await import('../scripts/publish-desktop-draft.mjs');
 }
-it('publishes the beta as a prerelease after verifying uploaded assets', async () => {
+it('marks the published beta as Latest after verifying uploaded assets', async () => {
   await run();
   expect(state.calls.findIndex((a) => a[1] === 'edit')).toBeGreaterThan(
     state.calls.findIndex((a) => a[1] === 'view'),
@@ -107,8 +107,8 @@ it('publishes the beta as a prerelease after verifying uploaded assets', async (
     'edit',
     'v0.3.2-beta',
     '--draft=false',
-    '--prerelease=true',
-    '--latest=false',
+    '--prerelease=false',
+    '--latest',
   ]);
   expect(state.files.get('test-summary.md')?.toString()).toContain(
     'Open published release',

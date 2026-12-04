@@ -11,6 +11,7 @@ import type { SystemFontFace } from '../../../packages/core/src/system-fonts';
 import {
   browserPlatform,
   configurePlatform,
+  type UpdateCheckResult,
   type PlatformServices,
 } from '../../../packages/editor/src/lib/platform';
 import { mountEditor } from '../../../packages/editor/src/mount';
@@ -60,6 +61,8 @@ declare global {
       onConfigurationChanged(
         callback: (state: { config: DesktopConfig; warning: string }) => void,
       ): void;
+      checkUpdates(): Promise<UpdateCheckResult>;
+      openRelease(url: string): Promise<void>;
       openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
       readSystemFonts(): Promise<SystemFontFace[]>;
@@ -117,6 +120,17 @@ function publishConfig(state: typeof configState) {
 }
 applyTheme(configState.config.theme);
 desktop.onConfigurationChanged(publishConfig);
+let updateRequest: Promise<UpdateCheckResult> | undefined;
+const checkUpdates = () => {
+  updateRequest ??= desktop
+    .checkUpdates()
+    .catch((): UpdateCheckResult => ({ status: 'error' }))
+    .finally(() => {
+      updateRequest = undefined;
+    });
+  return updateRequest;
+};
+
 const rawBridge = desktop;
 async function decodeRaw<T>(
   start: (id: string) => Promise<T>,
@@ -235,6 +249,17 @@ configurePlatform({
     }),
   openPhotoEditsFolder: desktop.openPhotoEditsFolder,
   photoEditCommands: desktop.photoEditCommands,
+  updates: {
+    startup: configState.config.checkUpdatesAtStartup
+      ? checkUpdates()
+      : undefined,
+    check: checkUpdates,
+    onCheckRequested: (listener) =>
+      desktop.onCommand((command) => {
+        if (command === 'check-updates') listener();
+      }),
+    openRelease: desktop.openRelease,
+  },
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),
   presets: {
     read: () => desktop.readPresets(),

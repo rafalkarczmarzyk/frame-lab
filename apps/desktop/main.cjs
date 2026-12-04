@@ -823,6 +823,10 @@ app.whenReady().then(async () => {
         submenu: [
           { label: 'About FrameLab', click: () => command('about') },
           {
+            label: 'Check for Updates…',
+            click: () => command('check-updates'),
+          },
+          {
             id: 'app-settings',
             label: 'Settings…',
             ...(process.platform === 'darwin' ? { accelerator: 'Cmd+,' } : {}),

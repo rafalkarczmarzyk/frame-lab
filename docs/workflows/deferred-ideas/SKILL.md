@@ -1,9 +1,9 @@
 ---
 name: deferred-ideas
-description: Record FrameNote ideas explicitly deferred by the user (for example "na kiedyś", "później", "nie teraz") in docs/NICE_TO_HAVE.md, and maintain their decisions when revisited. Use for concrete postponed ideas, not ordinary scheduling language or agent-generated suggestions.
+description: Record FrameLab ideas explicitly deferred by the user (for example "na kiedyś", "później", "nie teraz") in docs/NICE_TO_HAVE.md, and maintain their decisions when revisited. Use for concrete postponed ideas, not ordinary scheduling language or agent-generated suggestions.
 ---
 
-# Pomysły odłożone — FrameNote
+# Pomysły odłożone — FrameLab
 
 Rejestr projektu to `docs/NICE_TO_HAVE.md`, względem katalogu z `AGENTS.md`.
 Ten skill jest projektowy; nie zapisuj pomysłów w globalnych ustawieniach Codex.

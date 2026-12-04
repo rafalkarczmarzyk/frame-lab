@@ -14,12 +14,12 @@ function setup() {
   };
   const jobs = [
     'validate',
-    'build (windows-2022, windows-x64)',
-    'build (ubuntu-24.04, linux-x64)',
+    'build / build (windows-2022, windows-x64)',
+    'build / build (ubuntu-24.04, linux-x64)',
   ].map((name, id) => ({ id, name, conclusion: 'success', steps: [] }));
   jobs.push({
     id: 4,
-    name: 'build (macos-15, mac-arm64)',
+    name: 'build / build (macos-15, mac-arm64)',
     conclusion: 'cancelled',
     steps: [],
     check_run_url: 'https://api.github.com/repos/owner/repo/check-runs/4',
@@ -110,9 +110,9 @@ it('does not retry unrelated failures', async () => {
 });
 
 it.each([
-  'build (macos-15, mac-arm64)',
-  'build (windows-2022, windows-x64)',
-  'build (ubuntu-24.04, linux-x64)',
+  'build / build (macos-15, mac-arm64)',
+  'build / build (windows-2022, windows-x64)',
+  'build / build (ubuntu-24.04, linux-x64)',
   'validate',
   'release',
 ])('retries an allocation failure for %s', async (name) => {

@@ -1,19 +1,19 @@
 ---
 name: react-svg-icons
-description: Add or update SVG icons and brand assets as React components in FrameNote, including sizing, accessibility and Storybook previews. Use for supplied SVG artwork and custom icons; prefer Lucide for standard UI symbols.
+description: Add or update SVG icons and brand assets as React components in FrameLab, including sizing, accessibility and Storybook previews. Use for supplied SVG artwork and custom icons; prefer Lucide for standard UI symbols.
 ---
 
-# React SVG icons — FrameNote
+# React SVG icons — FrameLab
 
 Before adding a shared UI or brand component, follow
-[FrameNote UI guidance](../../../docs/DESIGN_SYSTEM.md): reuse existing components,
+[FrameLab UI guidance](../../DESIGN_SYSTEM.md): reuse existing components,
 semantic tokens, spacing rules, and Storybook patterns. A new icon alone does not
 justify a new UI control.
 
 ## Components
 
 - Check installed `lucide-react` exports for standard UI symbols before adding custom SVGs. Import only the icons used.
-- Keep brand assets in `packages/editor/src/components/brand`, alongside `FrameNoteLogo` and `FrameNoteIcon`. New custom UI icons belong in `packages/editor/src/components/icons` when needed.
+- Keep brand assets in `packages/editor/src/components/brand`, alongside `FrameLabLogo`. New custom UI icons belong in `packages/editor/src/components/icons` when needed.
 - Use PascalCase component names and kebab-case filenames. Follow existing names without adding an SVG suffix or renaming unrelated assets.
 - Keep each custom asset as a standalone component accepting `SVGProps<SVGSVGElement>`; a shared SVG wrapper is unnecessary for the current assets.
 
@@ -31,6 +31,6 @@ justify a new UI control.
 - Add stories beside the component; use the current purpose-based grouping in DESIGN_SYSTEM and nearby stories (brand foundations generally belong under Foundations).
 - Default and Accent stories use identical dimensions and differ only in color. Use a separately named story for size variants when useful or requested.
 - Do not rely solely on a newly introduced Tailwind utility to constrain the story preview; retain explicit default SVG dimensions.
-- Run `pnpm check` and `pnpm build-storybook`. Open changed stories and check actual rendered dimensions, proportions, clipping and colors. Confirm equal dimensions for Default and Accent.
+- Run relevant static checks and `pnpm build-storybook`. Run automated tests only when explicitly requested, as specified by [AGENTS.md](../../../AGENTS.md). Open changed stories and check actual rendered dimensions, proportions, clipping and colors. Confirm equal dimensions for Default and Accent.
 - If development CSS appears stale, inspect generated styles or restart the local Storybook server before declaring the preview correct. A build alone does not verify visual output.
 - Apply assets to application call sites only within the requested scope. Adding a brand icon does not imply replacing the logotype, changing the favicon or committing changes.
