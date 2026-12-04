@@ -52,11 +52,11 @@ import {
   FlipVertical2,
   Lightbulb,
   LoaderCircle,
-  Palette,
   Pipette,
   RotateCcw,
   RotateCw,
 } from 'lucide-react';
+import { adjustmentSections } from './adjustment-sections';
 import { Stage, Layer, Group, Rect, Image as CanvasImage } from 'react-konva';
 import type Konva from 'konva';
 import {
@@ -178,39 +178,6 @@ const orientationGroups = [
     actions: [
       ['horizontal', 'Horizontal', 'Flip horizontally', FlipVertical2],
       ['vertical', 'Vertical', 'Flip vertically', FlipHorizontal2],
-    ],
-  },
-] as const;
-const adjustmentSections = [
-  {
-    title: 'Color',
-    icon: Palette,
-    controls: [
-      ['temperature', 'Temperature'],
-      ['tint', 'Tint'],
-      ['saturation', 'Saturation'],
-    ],
-  },
-  {
-    title: 'Color by tone',
-    icon: Palette,
-    controls: [
-      ['shadowTemperature', 'Shadow temperature'],
-      ['shadowTint', 'Shadow tint'],
-      ['highlightTemperature', 'Highlight temperature'],
-      ['highlightTint', 'Highlight tint'],
-    ],
-  },
-  {
-    title: 'Tone',
-    icon: Contrast,
-    controls: [
-      ['exposure', 'Exposure'],
-      ['contrast', 'Contrast'],
-      ['highlights', 'Highlights'],
-      ['shadows', 'Shadows'],
-      ['whites', 'Whites'],
-      ['blacks', 'Blacks'],
     ],
   },
 ] as const;

@@ -1,8 +1,7 @@
 import { useId, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { Modal } from '@/components/ui/modal';
+import { adjustmentSections } from './adjustment-sections';
 import type { ColorSettings } from '../../../../core/src/color-negative';
 
 type Setting = keyof ColorSettings;
@@ -10,57 +9,35 @@ type SettingNode =
   | { label: string; setting: Setting }
   | { label: string; children: readonly SettingNode[] };
 
-const settingsTree: SettingNode = {
-  label: 'All settings',
+const inversion: SettingNode = {
+  label: 'Inversion',
   children: [
-    {
-      label: 'Inversion',
-      children: [
-        { label: 'Reference exponent', setting: 'referenceExponent' },
-        { label: 'Red Ratio', setting: 'redRatio' },
-        { label: 'Blue Ratio', setting: 'blueRatio' },
-      ],
-    },
-    {
-      label: 'Tone',
-      children: [
-        { label: 'Exposure', setting: 'exposure' },
-        { label: 'Contrast', setting: 'contrast' },
-        { label: 'Highlights', setting: 'highlights' },
-        { label: 'Shadows', setting: 'shadows' },
-        { label: 'Whites', setting: 'whites' },
-        { label: 'Blacks', setting: 'blacks' },
-      ],
-    },
-    {
-      label: 'Color',
-      children: [
-        { label: 'Temperature', setting: 'temperature' },
-        { label: 'Tint', setting: 'tint' },
-        { label: 'Saturation', setting: 'saturation' },
-        {
-          label: 'Color by tone',
-          children: [
-            {
-              label: 'Shadows',
-              children: [
-                { label: 'Temperature', setting: 'shadowTemperature' },
-                { label: 'Tint', setting: 'shadowTint' },
-              ],
-            },
-            {
-              label: 'Highlights',
-              children: [
-                { label: 'Temperature', setting: 'highlightTemperature' },
-                { label: 'Tint', setting: 'highlightTint' },
-              ],
-            },
-          ],
-        },
-      ],
-    },
+    { label: 'Reference exponent', setting: 'referenceExponent' },
+    { label: 'Red Ratio', setting: 'redRatio' },
+    { label: 'Blue Ratio', setting: 'blueRatio' },
   ],
 };
+
+function settingGroup({
+  title,
+  controls,
+}: (typeof adjustmentSections)[number]): SettingNode {
+  return {
+    label: title,
+    children: controls.map(([setting, label]) => ({ setting, label })),
+  };
+}
+
+const [color, colorByTone, tone] = adjustmentSections;
+const columns = [
+  [inversion, settingGroup(colorByTone)],
+  [settingGroup(color), settingGroup(tone)],
+] as const;
+const allSettings = columns.flatMap((groups) => groups.flatMap(settingsIn));
+const inversionSettings = settingsIn(inversion);
+const settingsWithoutCalibration = allSettings.filter(
+  (setting) => !inversionSettings.includes(setting),
+);
 
 function settingsIn(node: SettingNode): Setting[] {
   return 'setting' in node ? [node.setting] : node.children.flatMap(settingsIn);
@@ -75,8 +52,6 @@ function SettingRow({
   selected: ReadonlySet<Setting>;
   onSelect: (settings: Setting[], checked: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
-  const childrenId = useId();
   const children = 'children' in node ? node.children : undefined;
   const settings = settingsIn(node);
   const selectedCount = settings.filter((setting) =>
@@ -87,45 +62,20 @@ function SettingRow({
 
   return (
     <li>
-      <div className="flex items-center gap-1">
-        {children ? (
-          <IconButton
-            label={`${expanded ? 'Collapse' : 'Expand'} ${node.label}`}
-            tooltip={false}
-            aria-expanded={expanded}
-            aria-controls={childrenId}
-            className="size-7 min-w-0 px-0"
-            onClick={() => setExpanded(!expanded)}
-          >
-            <ChevronRight
-              className={expanded ? 'size-4 rotate-90' : 'size-4'}
-              aria-hidden="true"
-            />
-          </IconButton>
-        ) : (
-          <span className="w-7 shrink-0" />
-        )}
-        <label className="flex min-h-7 cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-4 accent-accent-color focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-input-focus-ring"
-            checked={checked}
-            ref={(input) => {
-              if (input) input.indeterminate = mixed;
-            }}
-            onChange={(event) =>
-              onSelect(settings, event.currentTarget.checked)
-            }
-          />
-          {node.label}
-        </label>
-      </div>
+      <label className="flex min-h-7 cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          className="size-4 accent-accent-color focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-input-focus-ring"
+          checked={checked}
+          ref={(input) => {
+            if (input) input.indeterminate = mixed;
+          }}
+          onChange={(event) => onSelect(settings, event.currentTarget.checked)}
+        />
+        {node.label}
+      </label>
       {children && (
-        <ul
-          id={childrenId}
-          hidden={!expanded}
-          className="ms-4 border-s border-panel-border ps-1"
-        >
+        <ul className="ms-2 border-s border-panel-border ps-3">
           {children.map((child) => (
             <SettingRow
               key={'setting' in child ? child.setting : child.label}
@@ -153,16 +103,25 @@ export function CopySettingsDialog({
 }) {
   const titleId = useId();
   const descriptionId = useId();
-  const [selected, setSelected] = useState(
-    () => new Set(settingsIn(settingsTree)),
-  );
+  const [selected, setSelected] = useState(() => new Set(allSettings));
+
+  function selectSettings(fields: Setting[], checked: boolean) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const field of fields) {
+        if (checked) next.add(field);
+        else next.delete(field);
+      }
+      return next;
+    });
+  }
 
   return (
     <Modal
       titleId={titleId}
       descriptionId={descriptionId}
       onClose={onCancel}
-      className="w-[min(420px,94vw)] overflow-hidden"
+      className="w-[min(580px,94vw)] overflow-hidden"
     >
       <div className="flex max-h-[85svh] flex-col">
         <header className="px-4 pb-3 pt-4">
@@ -176,22 +135,37 @@ export function CopySettingsDialog({
             Choose settings to copy from {sourceName}.
           </p>
         </header>
-        <ul className="min-h-0 overflow-y-auto border-y border-panel-border px-4 py-2 text-sm">
-          <SettingRow
-            node={settingsTree}
-            selected={selected}
-            onSelect={(fields, checked) => {
-              setSelected((previous) => {
-                const next = new Set(previous);
-                for (const field of fields) {
-                  if (checked) next.add(field);
-                  else next.delete(field);
-                }
-                return next;
-              });
-            }}
-          />
-        </ul>
+        <div className="flex flex-wrap gap-2 px-4 pb-3">
+          <Button
+            variant="outline"
+            onClick={() => setSelected(new Set(allSettings))}
+          >
+            Select all
+          </Button>
+          <Button variant="outline" onClick={() => setSelected(new Set())}>
+            Select none
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setSelected(new Set(settingsWithoutCalibration))}
+          >
+            Skip calibration
+          </Button>
+        </div>
+        <div className="grid min-h-0 items-start gap-3 overflow-y-auto border-y border-panel-border px-4 py-2 text-sm sm:grid-cols-2">
+          {columns.map((groups) => (
+            <ul key={groups[0].label} className="min-w-0 space-y-3">
+              {groups.map((node) => (
+                <SettingRow
+                  key={node.label}
+                  node={node}
+                  selected={selected}
+                  onSelect={selectSettings}
+                />
+              ))}
+            </ul>
+          ))}
+        </div>
         <footer className="flex justify-end gap-2 px-4 py-3">
           <Button variant="outline" onClick={onCancel}>
             Cancel

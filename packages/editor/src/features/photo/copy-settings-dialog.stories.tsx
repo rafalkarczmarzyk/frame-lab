@@ -31,7 +31,7 @@ const meta = {
       story: { inline: false, height: '540px' },
       description: {
         component:
-          'Open the dialog, clear All settings, then select Exposure to see the partial state. Use Tab to move through visible controls, Space to toggle a checkbox, and Escape to close.',
+          'Open the dialog and choose Select none, then select Exposure to see the partial state. Skip calibration selects Color, Color by tone and Tone. Use Tab to move through visible controls, Space to toggle a checkbox, and Escape to close.',
       },
     },
   },

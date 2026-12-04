@@ -8,17 +8,17 @@ Stan: implementacja do oceny na webie i desktopie. Funkcja rozwija istniejące
 - **Copy settings** w sidebarze oraz **Copy** przy miniaturze otwierają ten sam
   modal z drzewem. Źródłem jest klatka wskazana przez akcję. Otwarcie dialogu
   utrwala migawkę wartości źródła. Akcja przy miniaturze zachowuje aktywną klatkę.
-- Drzewo obejmuje 16 parametrów obecnej kopii. **Inversion**
-  zawiera Reference exponent, Red Ratio i Blue Ratio. **Tone** zawiera Exposure,
-  Contrast, Highlights, Shadows, Whites i Blacks. **Color** zawiera Temperature,
-  Tint, Saturation oraz **Color by tone** z podgrupami **Shadows** i **Highlights**
-  (Temperature i Tint w każdej). Kadr, orientacja, Input Levels, tryb inwersji,
-  próbki i kalibracja pozostają danymi klatki.
-- Wszystkie pola są zaznaczone przy każdym otwarciu. **All settings** zmienia
-  zaznaczenie całego drzewa.
+- Dialog obejmuje 16 parametrów w czterech grupach z sidebara: **Inversion**,
+  **Color**, **Color by tone** i **Tone**. Na szerokim ekranie są dwie kolumny
+  z 7 i 9 ustawieniami; na wąskim ekranie grupy układają się pionowo.
+  Kadr, orientacja, Input Levels, tryb inwersji i próbki pozostają danymi klatki.
+- Wszystkie pola są zaznaczone przy każdym otwarciu. **Select all** zaznacza
+  wszystko, **Select none** czyści wybór, a **Skip calibration** zaznacza
+  dokładnie ustawienia spoza **Inversion** (pomija Reference exponent, Red Ratio
+  i Blue Ratio).
   Rodzic zaznacza lub odznacza wszystkich potomków. Przy częściowym wyborze
   rodzic ma stan pośredni, a kliknięcie jego checkboxa zaznacza całą grupę.
-  Rozwijanie gałęzi działa niezależnie od zaznaczenia. **Copy** jest aktywne
+  Grupy są stale rozwinięte. **Copy** jest aktywne
   od pierwszego wybranego parametru. **Cancel** i Escape zachowują poprzednią
   kopię. Dialog składa się ze wspólnych `Modal` i `Button`. Storybook pokazuje
   pełne, puste i częściowe zaznaczenie oraz obsługę klawiaturą.
