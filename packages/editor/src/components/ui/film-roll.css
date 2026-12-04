@@ -285,12 +285,7 @@
   align-items: center;
   gap: 12px;
   height: 24px;
-  opacity: 0;
   cursor: default;
-}
-.film-roll-cell:hover .film-roll-photo-actions,
-.film-roll-cell:focus-within .film-roll-photo-actions {
-  opacity: 1;
 }
 .film-roll-settings-action {
   display: inline-flex;
@@ -316,12 +311,6 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-@media (hover: none) {
-  .film-roll-photo-actions {
-    opacity: 1;
-  }
-}
-
 .film-roll-cell .film-roll-close {
   position: absolute;
   z-index: 3;
@@ -334,6 +323,21 @@
   background-color: var(--sidebar-base);
   color: var(--content-primary);
   cursor: pointer;
+}
+
+.film-roll-cell :is(.film-roll-photo-actions, .film-roll-close) {
+  opacity: 0;
+}
+
+.film-roll-cell:is(:hover, :focus-within)
+  :is(.film-roll-photo-actions, .film-roll-close) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .film-roll-cell :is(.film-roll-photo-actions, .film-roll-close) {
+    opacity: 1;
+  }
 }
 
 .film-roll-thumbnail-status {
