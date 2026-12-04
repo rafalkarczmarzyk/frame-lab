@@ -313,16 +313,18 @@ export function useFrameEdits(
           (adjustments.midtoneGamma ?? 1) === 1
         )
           delete adjustments.tonalAnalysis;
+        const colorBalanceChanged =
+          previous.temperature !== adjustments.temperature ||
+          previous.tint !== adjustments.tint;
+        // The section reset supplies both controls, even when they are already at default.
+        const replacesColorBalance =
+          Object.hasOwn(patch, 'temperature') && Object.hasOwn(patch, 'tint');
         let samplePoints = frame.samplePoints;
         if (sample || samplePoints) {
           samplePoints = { ...samplePoints };
           if (Object.hasOwn(patch, 'filmBase'))
             delete samplePoints['film-base'];
-          if (
-            presetId !== undefined ||
-            label === 'Paste settings' ||
-            (sample && sample.mode !== 'film-base')
-          ) {
+          if (colorBalanceChanged || replacesColorBalance) {
             delete samplePoints.neutral;
             delete samplePoints['skin-tone'];
           }

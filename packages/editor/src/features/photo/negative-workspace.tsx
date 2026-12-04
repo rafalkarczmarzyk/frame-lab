@@ -2265,11 +2265,17 @@ export function NegativeWorkspace({
                     variant="outline"
                     icon={<RotateCcw aria-hidden="true" />}
                     aria-label={`Reset ${title.toLowerCase()} adjustments`}
-                    disabled={controls.every(
-                      ([field]) =>
-                        adjustments[field] ===
-                        defaultNegativeAdjustments[field],
-                    )}
+                    disabled={
+                      !(
+                        title === 'Color' &&
+                        (samplePoints?.neutral || samplePoints?.['skin-tone'])
+                      ) &&
+                      controls.every(
+                        ([field]) =>
+                          adjustments[field] ===
+                          defaultNegativeAdjustments[field],
+                      )
+                    }
                     onClick={() =>
                       adjust(
                         Object.fromEntries(
