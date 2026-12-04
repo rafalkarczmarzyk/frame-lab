@@ -7,10 +7,39 @@
 3. Zoom with the toolbar or Navigator. Pan the photo using the Navigator
    overview, the middle mouse button, or Space and drag. Choose **Fit** to
    center the whole frame. Each frame keeps its own view while the session is open.
-4. Use **Photo actions** to close the selected frame or dispose of the roll.
+4. Hover over a thumbnail or focus it with the keyboard to reveal its close
+   button in the upper-right corner. Use **Photo actions** to close the
+   selected frame or dispose of the roll.
+
+A thumbnail dims while its updated image is being prepared. The spinner
+disappears when the new image is ready.
 
 On macOS, CR3 opens with a preview and loads full detail when you zoom in.
 FrameLab keeps a copy of the CR3 source for the open session.
+
+## Saving photo edits
+
+Use the disk icon or **Cmd/Ctrl+S** to save the active photo's edits. Use
+**Cmd/Ctrl+Shift+S** to save all changed photos in the roll. Desktop also
+offers both actions in **File**. An asterisk (`*`) on a thumbnail marks unsaved
+changes. Closing a photo or the roll offers to keep editing, save, or
+discard changes.
+
+On desktop, **Settings → Editing → Edit storage** chooses the FrameLab
+folder or a companion file next to the photo, such as
+`scan.CR3.framelab`. FrameLab looks in the preferred location first and
+tries the other when there is no file there. **Open FrameLab folder**
+opens the global edit files in the system file manager. In the browser,
+saved edits are local to the current profile. Use **Download edits…** and
+**Import edits…** in the photo edit actions menu to transfer a
+`.framelab` file with its source photo.
+
+Use **Clear all edits…** in the photo edit actions menu or desktop
+**Edit** to reset the active photo and remove its saved edits. The
+confirmation lists the saved locations. Undo can restore the edits
+in the session, and **Save edits** saves them again.
+
+## Exporting images
 
 Choose the format under **Export settings** in the sidebar. For JPG, you
 can also set the JPEG quality there. Click the main **Export** button to

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
@@ -79,10 +80,16 @@ export function EmptyPhotoCanvas({
   );
 }
 
-export function EmptyWorkspace(props: Parameters<typeof EmptyPhotoCanvas>[0]) {
+export function EmptyWorkspace({
+  filmRoll,
+  ...props
+}: Parameters<typeof EmptyPhotoCanvas>[0] & { filmRoll: ReactNode }) {
   return (
     <EditorWorkspace>
-      <EmptyPhotoCanvas {...props} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <EmptyPhotoCanvas {...props} />
+        {filmRoll}
+      </div>
       <EmptyTools />
     </EditorWorkspace>
   );

@@ -1,3 +1,4 @@
+import type { DesktopPhotoEdits } from '../../../packages/editor/src/features/photo/photo-edit-storage';
 import { appVersion } from '../../../packages/editor/src/lib/build-info';
 import { createStartupAbout } from '../../../packages/editor/src/lib/startup-about';
 import type { DesktopConfig } from '../../../packages/core/src/desktop-config';
@@ -6,6 +7,7 @@ import type { SystemFontFace } from '../../../packages/core/src/system-fonts';
 import {
   browserPlatform,
   configurePlatform,
+  type PlatformServices,
 } from '../../../packages/editor/src/lib/platform';
 import { mountEditor } from '../../../packages/editor/src/mount';
 import { getDesktopPlatform } from './platform.mts';
@@ -14,6 +16,8 @@ declare global {
   interface Window {
     frameLabDesktop?: {
       platform: string;
+      photoEdits: DesktopPhotoEdits;
+      photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
       identifyCr3(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
@@ -36,6 +40,7 @@ declare global {
         patch: Partial<DesktopConfig>,
         settingsSave?: boolean,
       ): Promise<{ config: DesktopConfig; warning: string }>;
+      openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
       readSystemFonts(): Promise<SystemFontFace[]>;
       readPresets(): Promise<string>;
@@ -86,6 +91,7 @@ let configState = await desktop.readConfiguration(legacyQuality).catch(() => ({
     exportQuality: 95,
     removeMetadata: true,
     historyLimit: 100,
+    editStorage: 'global' as const,
     rememberWindow: false,
     checkUpdatesAtStartup: true,
   },
@@ -189,6 +195,9 @@ configurePlatform({
   systemFonts: true,
   systemFontsError,
   ...browserPlatform,
+  photoEdits: desktop.photoEdits,
+  openPhotoEditsFolder: desktop.openPhotoEditsFolder,
+  photoEditCommands: desktop.photoEditCommands,
   startupAbout: createStartupAbout(browserPlatform.storage, appVersion),
   presets: {
     read: () => desktop.readPresets(),

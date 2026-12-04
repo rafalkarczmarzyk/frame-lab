@@ -11,11 +11,12 @@ color negatives. Photos are processed locally. The interface is English.
   unexposed film edge in **Inversion** to calibrate the current frame.
 - Open **Analysis area** in **Inversion** to inspect the part of the scan used
   for automatic calibration. Move, resize, or rotate the selection and select
-  **Apply** to update the calibration. The export crop is edited separately.
+  **Apply** to update the calibration, including any saved neutral spots.
+  The export crop is edited separately.
 - Use **Input Levels** to adjust the black point, midtone gamma, or white point
   on one track. Black and white can return to Auto independently. The histogram
   shows luminance across the full scan on a fixed logarithmic input scale.
-- Choose **None** in **Inversion** to view and export the roll without
+- Choose **None** in **Inversion** to view and export a frame without
   inversion or color and tone adjustments. Crop and orientation still apply.
 - Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use
   **Pick neutral spots** to sample two neutral areas of different brightness
@@ -26,12 +27,14 @@ color negatives. Photos are processed locally. The interface is English.
 - Use **Color by tone** to adjust temperature and tint separately for shadows
   and highlights.
 - Rotate or flip individual frames and reset to the source orientation.
+  Active flip buttons indicate the reflected axes in the displayed frame.
 - Undo and redo edits to the selected frame from the toolbar, keyboard
   shortcuts, or desktop **Edit** menu. Use Cmd+Z and Cmd+Shift+Z on macOS,
   or Ctrl+Z and Ctrl+Shift+Z (also Ctrl+Y) on Windows and Linux.
   History is per frame and lasts for the session. A slider gesture, crop
   confirmation, or preset application each creates one step. Desktop
   **Settings → Editing** retains 100 steps per frame by default (1–1000).
+- Save and restore per-photo edits with portable `.framelab` files or browser storage.
 - Inspect and switch frames using the film roll. Keep each frame's zoom and
   pan in memory for the session.
 - Toggle **Histogram RGB** in the toolbar to see RGB distribution over the

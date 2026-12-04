@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Show which horizontal and vertical photo flips are active in Orientation.
+- Recalculate saved neutral spots when applying a new analysis area.
+
+- Mark unsaved photo edits in the film roll and confirm before discarding them. Inversion is set independently per photo.
+- Save and restore photo edits in portable FrameLab files or browser storage. Save from the toolbar, desktop File menu, or keyboard shortcuts, with a confirmation after saving.
+- Save or discard unsaved changes when closing photos, and clear a photo’s saved edits with confirmation.
+- Choose where to store photo edits and open FrameLab’s photo edits folder directly from desktop Settings.
+- Save edits after cropping, including crops that extend beyond the scan. Crop defaults to the photo’s original aspect ratio.
+- Clear the sampled skin-tone or neutral marker when temperature or tint is changed manually or reset.
+- Show the film roll as soon as the first photo opens.
+- Skip photos that are already open when adding files to a roll. Dropping an open photo on the viewport selects its existing frame.
+
 - Use Input Levels to override automatic black and white points and adjust midtone gamma on a single input histogram. The preview and full-resolution export share the same settings.
 
 - Inspect the default negative analysis area or move, resize, and rotate a custom selection independently of the export crop. Apply the selection to update the preview and export calibration.
@@ -36,7 +48,9 @@
 - Keep imported CR3 sources available for the session and reuse their known RAW dimensions when revisiting frames.
 
 - Save, apply, manage, import, and export color presets. Desktop stores each preset as a JSON file in the FrameLab presets folder.
-- Update the thumbnail when pasting color settings to another frame without selecting it.
+- Keep film roll thumbnails in sync with frame edits and inversion, including edits made before the roll appears.
+- Close individual photos from the film roll and see which thumbnails are loading or updating.
+- Prevent bright fringes from the photo background at fractional zoom and draw film roll selection outlines outside the image.
 
 - Copy and paste color, tone, and reference exponent settings between frames from the film roll or sidebar.
 

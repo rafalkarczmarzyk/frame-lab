@@ -39,11 +39,20 @@ export async function checkPhotoWorkflow(page, resize) {
     exact: true,
   });
   await expect(exportAction).toBeDisabled();
+  const roll = page.getByRole('region', { name: 'Photo film roll' });
+  await expect(roll).toHaveCount(0);
   await choosePhotos(page, landscape);
   await expect(preview(page, landscapeName)).toBeVisible();
+  await expect(roll).toBeVisible();
+  await expect(frame(page, landscapeName)).toBeVisible();
+
+  await choosePhotos(page, landscape);
   await expect(
-    page.getByRole('region', { name: 'Photo film roll' }),
-  ).toHaveCount(0);
+    viewport(page)
+      .getByRole('status')
+      .filter({ hasText: `${landscapeName} is already open.` }),
+  ).toBeVisible();
+  await expect(frame(page, landscapeName)).toHaveCount(1);
 
   await choosePhotos(page, [portrait, fixture('synthetic-detail.jpg')]);
   await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(

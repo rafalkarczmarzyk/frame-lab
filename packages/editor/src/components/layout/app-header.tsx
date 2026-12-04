@@ -59,6 +59,7 @@ export function AppHeader({
           warning={configuration.warning()}
           onSave={(values) => configuration.save(values)}
           onReveal={() => configuration.reveal()}
+          onOpenPhotoEditsFolder={platformServices().openPhotoEditsFolder}
           onClose={() => setSettingsOpen(false)}
         />
       )}

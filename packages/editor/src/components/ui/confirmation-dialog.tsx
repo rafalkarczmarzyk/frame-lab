@@ -9,6 +9,8 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   busy = false,
+  alternate,
+  error,
   onConfirm,
   onCancel,
 }: {
@@ -17,6 +19,8 @@ export function ConfirmationDialog({
   confirmLabel: string;
   cancelLabel?: string;
   busy?: boolean;
+  alternate?: { label: string; onSelect(): void };
+  error?: string;
   onConfirm(): void;
   onCancel(): void;
 }) {
@@ -36,10 +40,27 @@ export function ConfirmationDialog({
         <p id={descriptionId} className="text-sm text-content-secondary">
           {description}
         </p>
-        <div className="flex justify-end gap-2">
+        {error && (
+          <p
+            role="alert"
+            className="whitespace-pre-line text-sm text-content-primary"
+          >
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={onCancel}>
             {cancelLabel}
           </Button>
+          {alternate && (
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={alternate.onSelect}
+            >
+              {alternate.label}
+            </Button>
+          )}
           <Button disabled={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>

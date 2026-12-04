@@ -20,6 +20,7 @@ export interface NegativeRollExportPhoto {
 export interface NegativeRollExportOptions {
   format: PhotoExportFormat;
   invert?: boolean;
+  invertByFrame?: ReadonlyMap<string, string>;
   quality: number;
   compression: TiffCompression;
   metadataByFrame: ReadonlyMap<string, AnalogMetadata>;
@@ -40,10 +41,13 @@ export async function exportNegativeRoll(
   for (const [index, photo] of photos.entries()) {
     signal.throwIfAborted();
     onProgress(index, photo.file.name);
+    const invert = options.invertByFrame
+      ? options.invertByFrame.get(photo.id) !== 'none'
+      : options.invert;
     try {
       const blob = await renderPhotoExport({
         file: photo.file,
-        invert: options.invert,
+        invert,
         format: options.format,
         quality: options.quality / 100,
         compression: options.compression,
@@ -57,7 +61,7 @@ export async function exportNegativeRoll(
       signal.throwIfAborted();
       await zip.add(
         uniqueExportName(
-          photoExportName(photo.file.name, options.format, options.invert),
+          photoExportName(photo.file.name, options.format, invert),
           names,
         ),
         blob,

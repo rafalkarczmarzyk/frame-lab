@@ -21,7 +21,7 @@ const meta = {
       story: { inline: false, height: '500px' },
       description: {
         component:
-          'Use for a blocking decision before an action. Mount while pending. Supply a title, description, explicit confirmLabel and callbacks. Cancel and Escape dismiss; busy disables both actions and Escape during a save. Modal contains and restores focus. The caller owns persistence and error feedback. Used for preset deletion and discarding unsaved changes.',
+          'Use for a blocking decision before an action. Mount while pending. Supply a title, description, explicit confirmLabel and callbacks. Cancel and Escape dismiss; busy disables the dialog actions and Escape during a save. Modal contains and restores focus. The caller owns persistence and error feedback. Used for preset deletion and discarding unsaved changes.',
       },
     },
   },
@@ -35,6 +35,15 @@ const meta = {
         {open && (
           <ConfirmationDialog
             {...args}
+            alternate={
+              args.alternate && {
+                label: args.alternate.label,
+                onSelect: () => {
+                  setOpen(false);
+                  setResult('Saved and closed');
+                },
+              }
+            }
             onCancel={() => {
               setOpen(false);
               setResult('Cancelled');
@@ -74,5 +83,14 @@ export const DiscardChanges: Story = {
     description:
       'Unsaved changes will be lost. Apply “Photo Details” from its saved version?',
     confirmLabel: 'Discard changes',
+  },
+};
+
+export const ClosePhoto: Story = {
+  args: {
+    title: 'Close photo?',
+    description: 'scan.CR3 has unsaved changes.',
+    confirmLabel: 'Discard changes',
+    alternate: { label: 'Save and close', onSelect: () => {} },
   },
 };

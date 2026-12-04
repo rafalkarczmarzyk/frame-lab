@@ -1,6 +1,7 @@
 export interface PhotoOrientation {
   quarterTurns: number;
   mirrored: boolean;
+  flipAxes?: { horizontal: boolean; vertical: boolean };
 }
 
 export type OrientationAction =
@@ -11,24 +12,41 @@ export const originalOrientation: PhotoOrientation = {
   mirrored: false,
 };
 
+export function orientationFlips(orientation: PhotoOrientation) {
+  return (
+    orientation.flipAxes ?? {
+      horizontal: orientation.mirrored,
+      vertical: false,
+    }
+  );
+}
+
 /** Reflect after rotating, so the flip buttons refer to the displayed axes. */
 export function changeOrientation(
   orientation: PhotoOrientation,
   action: OrientationAction,
 ): PhotoOrientation {
-  const { quarterTurns, mirrored } = orientation;
-  switch (action) {
-    case 'reset':
-      return originalOrientation;
-    case 'horizontal':
-      return { quarterTurns, mirrored: !mirrored };
-    case 'vertical':
-      return { quarterTurns: (quarterTurns + 2) % 4, mirrored: !mirrored };
-    default: {
-      const direction = (action === 'right' ? 1 : -1) * (mirrored ? -1 : 1);
-      return { quarterTurns: (quarterTurns + direction + 4) % 4, mirrored };
-    }
+  if (action === 'reset') return originalOrientation;
+
+  let { quarterTurns } = orientation;
+  let { horizontal, vertical } = orientationFlips(orientation);
+
+  if (action === 'horizontal') horizontal = !horizontal;
+  else if (action === 'vertical') {
+    vertical = !vertical;
+    quarterTurns = (quarterTurns + 2) % 4;
+  } else {
+    const direction =
+      (action === 'right' ? 1 : -1) * (orientation.mirrored ? -1 : 1);
+    quarterTurns = (quarterTurns + direction + 4) % 4;
+    [horizontal, vertical] = [vertical, horizontal];
   }
+
+  return {
+    quarterTurns,
+    mirrored: horizontal !== vertical,
+    ...(vertical ? { flipAxes: { horizontal, vertical } } : {}),
+  };
 }
 
 export function orientedSize<T extends { width: number; height: number }>(

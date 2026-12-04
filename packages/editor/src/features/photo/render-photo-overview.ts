@@ -11,6 +11,7 @@ export function renderPhotoOverview(
   crop: FrameCrop,
   orientation = originalOrientation,
   format = 'image/png',
+  matte?: string,
 ) {
   const size = orientedSize(sourceSize, orientation);
   const rect = mapCrop(crop.rect, (point) => orientPoint(point, orientation));
@@ -34,6 +35,15 @@ export function renderPhotoOverview(
   );
   context.scale(orientation.mirrored ? -1 : 1, 1);
   context.rotate((orientation.quarterTurns * Math.PI) / 2);
+  if (matte) {
+    context.fillStyle = matte;
+    context.fillRect(
+      -sourceSize.width / 2,
+      -sourceSize.height / 2,
+      sourceSize.width,
+      sourceSize.height,
+    );
+  }
   context.drawImage(
     source,
     -sourceSize.width / 2,

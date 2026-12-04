@@ -1,5 +1,18 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('frameLabDesktop', {
+  photoEdits: {
+    register: (file) =>
+      ipcRenderer.invoke('photo-edits-register', webUtils.getPathForFile(file)),
+    release: (token) => {
+      void ipcRenderer.invoke('photo-edits-release', token).catch(() => {});
+    },
+    read: (token) => ipcRenderer.invoke('photo-edits-read', token),
+    write: (token, source) =>
+      ipcRenderer.invoke('photo-edits-write', token, source),
+    locations: (token) => ipcRenderer.invoke('photo-edits-locations', token),
+    remove: (token, fingerprint, locations) =>
+      ipcRenderer.invoke('photo-edits-remove', token, fingerprint, locations),
+  },
   platform: process.platform,
   identifyCr3: (bytes) => ipcRenderer.invoke('photo-identify-cr3', bytes),
   decodeCr3: (bytes) => ipcRenderer.invoke('photo-decode-cr3', bytes),
@@ -15,6 +28,7 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
     ipcRenderer.invoke('configuration-read', quality),
   writeConfiguration: (patch, settingsSave) =>
     ipcRenderer.invoke('configuration-write', patch, settingsSave),
+  openPhotoEditsFolder: () => ipcRenderer.invoke('photo-edits-open-folder'),
   revealConfiguration: () => ipcRenderer.invoke('configuration-reveal'),
   readSystemFonts: () => ipcRenderer.invoke('system-fonts-read'),
   readPresets: () => ipcRenderer.invoke('presets-read'),
@@ -24,6 +38,30 @@ contextBridge.exposeInMainWorld('frameLabDesktop', {
   checkUpdates: () => ipcRenderer.invoke('updates-check'),
   openRelease: (url) => ipcRenderer.invoke('updates-open-release', url),
   updateHistoryMenu: (state) => ipcRenderer.send('history-menu-state', state),
+  photoEditCommands: {
+    subscribe(callback) {
+      const listener = (_event, command) => {
+        if (
+          [
+            'save-edits',
+            'save-all-edits',
+            'clear-edits',
+            'request-window-close',
+          ].includes(command)
+        )
+          callback(command);
+      };
+      ipcRenderer.on('menu-command', listener);
+      ipcRenderer.send('photo-edit-commands-ready', true);
+      return () => {
+        ipcRenderer.removeListener('menu-command', listener);
+        ipcRenderer.send('photo-edit-commands-ready', false);
+      };
+    },
+    respondToClose: (allow) =>
+      ipcRenderer.send('photo-edit-close-response', allow),
+    updateMenu: (state) => ipcRenderer.send('photo-edit-menu-state', state),
+  },
   onCommand: (callback) => {
     const listener = (_event, command) => {
       if (

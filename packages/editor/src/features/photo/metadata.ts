@@ -70,3 +70,18 @@ export function pngDimensions(bytes: Uint8Array): {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
+
+// PNG alpha is either stored per pixel or declared in a tRNS chunk before IDAT.
+export function pngMayHaveTransparency(bytes: Uint8Array): boolean {
+  const colorType = bytes[25];
+  if (colorType === 4 || colorType === 6) return true;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const size = view.getUint32(offset);
+    const type = view.getUint32(offset + 4);
+    if (type === 0x49444154 || offset + size + 12 > bytes.length) break; // IDAT
+    if (type === 0x74524e53) return true; // tRNS
+    offset += size + 12;
+  }
+  return false;
+}

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '@/lib/create-id';
 import { loadPhoto, type LoadedPhoto } from './load-photo';
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
+import { createPhotoEditStorage } from './photo-edit-storage';
 import { photoThumbnail } from './photo-thumbnail';
 import { readCr3Preview } from './cr3-preview';
 import { validateFileSize } from './limits';
 import { platform } from '@/lib/platform';
-import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 
 const previewCacheLimit = 160 * 1024 * 1024;
 
@@ -56,7 +56,7 @@ async function loadEmbeddedPreview(
   };
 }
 
-export function usePhotoSession() {
+export function usePhotoSession(reportNotice: (message: string) => void) {
   const [session, setSession] = useState<{
     items: NegativeRollFrame[];
     activeId: string | null;
@@ -85,6 +85,10 @@ export function usePhotoSession() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState('');
   const commit = useCallback((next: typeof session) => {
+    const ids = new Set(next.items.map(({ id }) => id));
+    for (const item of state.current.items) {
+      if (!ids.has(item.id)) item.editStorage?.release();
+    }
     state.current = next;
     setSession(next);
   }, []);
@@ -97,19 +101,6 @@ export function usePhotoSession() {
     if (!requested.current && currentPhoto.current === loaded)
       setPreviewLoading(false);
   }, []);
-  const setOrientation = useCallback(
-    (id: string, orientation: PhotoOrientation) => {
-      const { activeId, items } = state.current;
-      if (!items.some((item) => item.id === id)) return;
-      commit({
-        activeId,
-        items: items.map((item) =>
-          item.id === id ? { ...item, orientation } : item,
-        ),
-      });
-    },
-    [commit],
-  );
   const showFrame = useCallback(
     (id: string, loaded: LoadedPhoto) => {
       cache.current.delete(id);
@@ -238,7 +229,7 @@ export function usePhotoSession() {
   );
 
   const openFiles = useCallback(
-    async (files: readonly File[]) => {
+    async (files: readonly File[], origin: 'picker' | 'drop') => {
       if (!files.length) return;
       if (busy.current) {
         setError(
@@ -257,6 +248,8 @@ export function usePhotoSession() {
       setPreviewLoading(true);
       setProgress({ done: 0, total: files.length });
       let activated = false;
+      let duplicateToSelect: string | undefined;
+      const duplicates: string[] = [];
       const failures: string[] = [];
       try {
         // Give the progress indicator a frame before parsing and decoding.
@@ -266,6 +259,8 @@ export function usePhotoSession() {
         for (const [index, file] of files.entries()) {
           if (generation.current !== token) break;
           let loaded: LoadedPhoto | undefined;
+          let unclaimedStorage:
+            ReturnType<typeof createPhotoEditStorage> | undefined;
           try {
             const isRaw = !!platform().decodeCr3 && /\.cr3$/iu.test(file.name);
             let source = file;
@@ -298,19 +293,45 @@ export function usePhotoSession() {
             }
             if (!loaded) break;
             if (generation.current !== token) break;
+            const editStorage = createPhotoEditStorage(file, loaded.sourceFile);
+            unclaimedStorage = editStorage;
+            const sourceIdentity = await editStorage.identity();
+            if (generation.current !== token) break;
+            const existing = state.current.items.find(
+              (frame) => frame.sourceIdentity === sourceIdentity,
+            );
+            if (existing) {
+              if (origin === 'drop') duplicateToSelect ??= existing.id;
+              duplicates.push(file.name);
+              continue;
+            }
+
+            const savedEdits = await editStorage
+              .read()
+              .catch((error: unknown) => {
+                failures.push(
+                  `${file.name}: ${error instanceof Error ? error.message : 'Could not read saved edits.'}`,
+                );
+                return undefined;
+              });
+            if (generation.current !== token) break;
             const id = createId();
             const item = {
               id,
+              sourceIdentity,
+              editStorage,
+              savedEdits,
               file: loaded.sourceFile,
               photo: loaded.document.photo,
               rawDimensions: loaded.rawDimensions,
+              mayHaveTransparency: loaded.mayHaveTransparency,
               thumbnailUrl: '',
-              positiveThumbnail: '',
             };
             commit({
               ...state.current,
               items: [...state.current.items, item],
             });
+            unclaimedStorage = undefined;
             const thumbnailPhoto = loaded;
             if (!activated) {
               activated = true;
@@ -323,17 +344,17 @@ export function usePhotoSession() {
                 loaded = undefined;
               }
             }
-            const result = await photoThumbnail(thumbnailPhoto);
+            const result = await photoThumbnail(thumbnailPhoto).catch(
+              () => undefined,
+            );
             if (!state.current.items.some((frame) => frame.id === id)) continue;
-            const thumbnailUrl = URL.createObjectURL(result.source);
-            const positiveThumbnail = URL.createObjectURL(result.positive);
-            thumbnails.current.add(thumbnailUrl);
-            thumbnails.current.add(positiveThumbnail);
+            const thumbnailUrl = result ? URL.createObjectURL(result) : '';
+            if (thumbnailUrl) thumbnails.current.add(thumbnailUrl);
             commit({
               ...state.current,
               items: state.current.items.map((frame) =>
                 frame.id === id
-                  ? { ...frame, thumbnailUrl, positiveThumbnail }
+                  ? { ...frame, thumbnailUrl, thumbnailFailed: !result }
                   : frame,
               ),
             });
@@ -343,26 +364,32 @@ export function usePhotoSession() {
             );
           } finally {
             loaded?.dispose();
+            unclaimedStorage?.release();
+            if (generation.current === token)
+              setProgress({ done: index + 1, total: files.length });
           }
-          if (generation.current === token)
-            setProgress({
-              done: index + 1,
-              total: files.length,
-            });
         }
       } finally {
         if (generation.current === token) {
           busy.current = false;
           setProgress(null);
+          if (!activated && !requested.current) setPreviewLoading(false);
+          if (duplicateToSelect && initialSelection === selection.current)
+            void selectPhoto(duplicateToSelect);
+          if (duplicates.length)
+            reportNotice(
+              duplicates.length === 1
+                ? `${duplicates[0]} is already open.`
+                : `${duplicates.length} photos are already open.`,
+            );
           if (failures.length)
             setError((message) =>
               [message, ...failures].filter(Boolean).join('\n'),
             );
-          if (!activated && !requested.current) setPreviewLoading(false);
         }
       }
     },
-    [commit, showFrame],
+    [commit, reportNotice, selectPhoto, showFrame],
   );
 
   const cancelImport = useCallback(() => {
@@ -373,17 +400,27 @@ export function usePhotoSession() {
     setProgress(null);
     setPreviewLoading(false);
   }, []);
-  const closePhoto = useCallback(() => {
-    if (busy.current || !state.current.activeId) return;
-    selection.current++;
-    requested.current = null;
-    const next = removeSessionFrame(state.current, state.current.activeId);
-    commit(next);
-    showPhoto(null);
-    setPreviewLoading(false);
-    setError('');
-    if (next.activeId) void selectPhoto(next.activeId);
-  }, [commit, selectPhoto, showPhoto]);
+  const closePhoto = useCallback(
+    (id = state.current.activeId) => {
+      const previous = state.current;
+      if (busy.current || !id) return;
+      const next = removeSessionFrame(previous, id);
+      if (next === previous) return;
+
+      if (id === previous.activeId || id === requested.current) {
+        selection.current++;
+        requested.current = null;
+        setPreviewLoading(false);
+        setError('');
+      }
+
+      commit(next);
+      if (id !== previous.activeId) return;
+      showPhoto(null);
+      if (next.activeId) void selectPhoto(next.activeId);
+    },
+    [commit, selectPhoto, showPhoto],
+  );
   const disposeRoll = useCallback(() => {
     cancelImport();
     commit({ items: [], activeId: null });
@@ -410,10 +447,7 @@ export function usePhotoSession() {
     // Imports may append a thumbnail before an effect from the preceding render
     // runs. Use the committed ref so that effect cannot revoke a newer item.
     const retained = new Set(
-      state.current.items.flatMap((item) => [
-        item.thumbnailUrl,
-        item.positiveThumbnail,
-      ]),
+      state.current.items.map((item) => item.thumbnailUrl),
     );
     for (const url of thumbnails.current) {
       if (!retained.has(url)) {
@@ -448,7 +482,6 @@ export function usePhotoSession() {
     disposeRoll,
     cancelImport,
     previewReady,
-    setOrientation,
     requestPhotoDetail,
     detailLoading,
   };

@@ -29,10 +29,16 @@ const profile = app.commandLine.getSwitchValue('user-data-dir');
 const userData = profile || path.join(app.getPath('appData'), 'FrameLab');
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
-const { ColorPresetFiles, ConfigFile } = require('./preset-files.cjs');
+const {
+  ColorPresetFiles,
+  ConfigFile,
+  PhotoEditFiles,
+} = require('./preset-files.cjs');
 const dataDirectory = profile
   ? path.join(userData, 'FrameLab')
   : path.join(app.getPath('home'), 'FrameLab');
+const photoEditDirectory = path.join(dataDirectory, 'photo-edits');
+const photoEditFiles = new PhotoEditFiles(photoEditDirectory);
 const presetFiles = new ColorPresetFiles(dataDirectory);
 const configuration = new ConfigFile(dataDirectory);
 let configurationInitialized = false;
@@ -277,6 +283,45 @@ app.whenReady().then(async () => {
       decodedRawFiles.delete(id);
     });
   }
+  const photoEditRequest =
+    (handler) =>
+    (event, ...args) => {
+      if (!trusted(event)) throw Error('Untrusted photo edit request.');
+      return handler(event.sender.id, ...args);
+    };
+  const editStorage = () => configuration.snapshot().config.editStorage;
+  ipcMain.handle(
+    'photo-edits-register',
+    photoEditRequest((owner, pathname) =>
+      photoEditFiles.register(owner, pathname),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-release',
+    photoEditRequest((owner, token) => photoEditFiles.release(owner, token)),
+  );
+  ipcMain.handle(
+    'photo-edits-read',
+    photoEditRequest((owner, token) =>
+      photoEditFiles.read(owner, token, editStorage()),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-write',
+    photoEditRequest((owner, token, document) =>
+      photoEditFiles.write(owner, token, document, editStorage()),
+    ),
+  );
+  ipcMain.handle(
+    'photo-edits-locations',
+    photoEditRequest((owner, token) => photoEditFiles.locations(owner, token)),
+  );
+  ipcMain.handle(
+    'photo-edits-remove',
+    photoEditRequest((owner, token, fingerprint, locations) =>
+      photoEditFiles.remove(owner, token, fingerprint, locations),
+    ),
+  );
   ipcMain.handle('configuration-read', async (event, quality) => {
     if (!trusted(event)) throw Error('Untrusted configuration request.');
     const result = await configuration.initialize(quality);
@@ -294,6 +339,7 @@ app.whenReady().then(async () => {
             'exportQuality',
             'removeMetadata',
             'historyLimit',
+            'editStorage',
             'rememberWindow',
             'checkUpdatesAtStartup',
           ].includes(key),
@@ -319,6 +365,12 @@ app.whenReady().then(async () => {
     const result = await configuration.update(patch, replace);
     configurationInitialized = true;
     return result;
+  });
+  ipcMain.handle('photo-edits-open-folder', async (event) => {
+    if (!trusted(event)) throw Error('Untrusted photo edit request.');
+    await fs.promises.mkdir(photoEditDirectory, { recursive: true });
+    const error = await shell.openPath(photoEditDirectory);
+    if (error) throw Error(error);
   });
   ipcMain.handle('configuration-reveal', (event) => {
     if (!trusted(event)) throw Error('Untrusted configuration request.');
@@ -500,6 +552,36 @@ app.whenReady().then(async () => {
   window.once('ready-to-show', () => window.show());
   let geometryTimer;
   let closing = false;
+  let editCommandsReady = false;
+  let closePending = false;
+  const closeWindow = () => {
+    closePending = false;
+    closing = true;
+    void saveGeometry().finally(() => window.close());
+  };
+  ipcMain.on('photo-edit-commands-ready', (event, ready) => {
+    if (trusted(event) && typeof ready === 'boolean') editCommandsReady = ready;
+  });
+  ipcMain.on('photo-edit-close-response', (event, allow) => {
+    if (!trusted(event) || !closePending || typeof allow !== 'boolean') return;
+    closePending = false;
+    if (allow) closeWindow();
+  });
+  ipcMain.on('photo-edit-menu-state', (event, state) => {
+    if (
+      !trusted(event) ||
+      typeof state?.active !== 'boolean' ||
+      typeof state?.dirty !== 'boolean'
+    )
+      return;
+    const menu = Menu.getApplicationMenu();
+    for (const id of ['save-photo-edits', 'clear-photo-edits']) {
+      const item = menu?.getMenuItemById(id);
+      if (item) item.enabled = state.active;
+    }
+    const saveAll = menu?.getMenuItemById('save-all-photo-edits');
+    if (saveAll) saveAll.enabled = state.dirty;
+  });
   const saveGeometry = () => {
     if (
       !configurationInitialized ||
@@ -532,8 +614,13 @@ app.whenReady().then(async () => {
     clearTimeout(geometryTimer);
     if (closing) return;
     event.preventDefault();
-    closing = true;
-    void saveGeometry().finally(() => window.close());
+    if (!editCommandsReady || window.webContents.isCrashed()) {
+      closeWindow();
+      return;
+    }
+    if (closePending) return;
+    closePending = true;
+    command('request-window-close');
   });
   const openProjectLink = (url) => {
     if (
@@ -611,6 +698,20 @@ app.whenReady().then(async () => {
             click: () => command('open'),
           },
           {
+            id: 'save-photo-edits',
+            label: 'Save edits',
+            accelerator: 'CmdOrCtrl+S',
+            enabled: false,
+            click: () => command('save-edits'),
+          },
+          {
+            id: 'save-all-photo-edits',
+            label: 'Save all edits',
+            accelerator: 'CmdOrCtrl+Shift+S',
+            enabled: false,
+            click: () => command('save-all-edits'),
+          },
+          {
             label: 'Export…',
             accelerator: 'CmdOrCtrl+Shift+E',
             click: () => command('export'),
@@ -648,6 +749,13 @@ app.whenReady().then(async () => {
                   click: () => command('redo'),
                 },
               ]),
+          { type: 'separator' },
+          {
+            id: 'clear-photo-edits',
+            label: 'Clear all edits…',
+            enabled: false,
+            click: () => command('clear-edits'),
+          },
           { type: 'separator' },
           { role: 'cut' },
           { role: 'copy' },

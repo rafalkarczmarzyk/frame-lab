@@ -1,4 +1,4 @@
-import { Trash2, X } from 'lucide-react';
+import { Save, Trash2, X } from 'lucide-react';
 import { PhotoIcon } from '@/components/icons/photo-icon';
 import { SplitButton } from '@/components/ui/split-button';
 import { photoFormats } from '@/lib/platform';
@@ -8,6 +8,7 @@ export function PhotoActions({
   loading = false,
   onOpen,
   onClose,
+  onSaveEdits,
   photoCount = hasPhoto ? 1 : 0,
   onDisposeRoll,
 }: {
@@ -15,6 +16,7 @@ export function PhotoActions({
   loading?: boolean;
   onOpen: () => void;
   onClose: () => void;
+  onSaveEdits?: () => void;
   photoCount?: number;
   onDisposeRoll?: () => void;
 }) {
@@ -28,6 +30,17 @@ export function PhotoActions({
       onClick={onOpen}
       disabled={loading}
       items={[
+        ...(onSaveEdits
+          ? [
+              {
+                label: 'Save edits',
+                icon: <Save />,
+                disabled: !hasPhoto,
+                disabledReason: 'No photo is open',
+                onSelect: onSaveEdits,
+              },
+            ]
+          : []),
         {
           label: 'Close photo',
           icon: <X />,

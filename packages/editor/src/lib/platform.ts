@@ -1,3 +1,5 @@
+import type { PhotoEditCommand } from '../features/photo/use-photo-edit-actions';
+import type { DesktopPhotoEdits } from '../features/photo/photo-edit-storage';
 import type {
   DesktopConfig,
   SettingsValues,
@@ -5,6 +7,13 @@ import type {
 import type { PresetRepository } from '../features/presets/async-preset-store';
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
+  photoEdits?: DesktopPhotoEdits;
+  openPhotoEditsFolder?(): Promise<void>;
+  photoEditCommands?: {
+    subscribe(callback: (command: PhotoEditCommand) => void): () => void;
+    respondToClose(allow: boolean): void;
+    updateMenu(state: { active: boolean; dirty: boolean }): void;
+  };
   identifyCr3?: (
     bytes: ArrayBuffer,
   ) => Promise<{ width: number; height: number } | undefined>;

@@ -1,0 +1,124 @@
+import { z } from 'zod';
+import { colorSettingsSchema } from './color-presets';
+import { midtoneGammaRange } from './color-negative';
+import { cropOverscan } from './frame-crop';
+
+const unit = z.number().min(0).max(1);
+const rgb = z.tuple([z.number(), z.number(), z.number()]);
+const point = z.strictObject({ x: unit, y: unit });
+// Orientation transforms can introduce rounding error at the selection bounds.
+const rectangle = (overscan: number) => {
+  const tolerance = 1e-8;
+  const edge = z
+    .number()
+    .min(-overscan - tolerance)
+    .max(1 + overscan + tolerance);
+  const size = z
+    .number()
+    .positive()
+    .max(1 + 2 * overscan + tolerance);
+  return z.strictObject({ x: edge, y: edge, width: size, height: size });
+};
+const frameCrop = z.strictObject({
+  rect: rectangle(cropOverscan),
+  angle: z.number(),
+});
+const analysisArea = frameCrop.extend({ rect: rectangle(0) });
+const analysis = z.strictObject({
+  base: rgb,
+  pivot: z.number(),
+  black: z.number(),
+  white: z.number(),
+});
+const adjustments = colorSettingsSchema.extend({
+  filmBase: rgb.optional(),
+  neutralGains: z.tuple([z.number(), z.number()]).optional(),
+  neutralAnalysis: analysis
+    .extend({ points: z.tuple([point, point]) })
+    .optional(),
+  areaAnalysis: analysis.extend({ area: analysisArea }).optional(),
+  tonalAnalysis: analysis.optional(),
+  blackPoint: z.number().min(0).optional(),
+  whitePoint: z.number().min(0).optional(),
+  midtoneGamma: z
+    .number()
+    .min(midtoneGammaRange.min)
+    .max(midtoneGammaRange.max)
+    .optional(),
+});
+
+const editFileSchema = z.strictObject({
+  version: z.literal(1),
+  source: z.strictObject({
+    name: z.string().min(1),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/u),
+    pathname: z.string().min(1).optional(),
+  }),
+  edits: z.strictObject({
+    process: z.enum(['color-negative', 'none']),
+    adjustments,
+    crop: frameCrop.extend({
+      proportion: z.string().regex(/^(?:free|original|[1-9]\d*:[1-9]\d*)$/u),
+      swapped: z.boolean(),
+    }),
+    orientation: z
+      .strictObject({
+        quarterTurns: z.number().int().min(0).max(3),
+        mirrored: z.boolean(),
+        flipAxes: z
+          .strictObject({ horizontal: z.boolean(), vertical: z.boolean() })
+          .optional(),
+      })
+      .refine(
+        ({ mirrored, flipAxes }) =>
+          !flipAxes || mirrored === (flipAxes.horizontal !== flipAxes.vertical),
+        {
+          path: ['flipAxes'],
+          message: 'Flip axes do not match the saved orientation.',
+        },
+      ),
+    metadata: z.strictObject({
+      enabled: z.boolean(),
+      camera: z.string(),
+      lens: z.string(),
+      film: z.string(),
+      author: z.string(),
+      capturedAt: z.string(),
+    }),
+    samplePoints: z
+      .strictObject({
+        'film-base': point.optional(),
+        neutral: point.optional(),
+        'skin-tone': point.optional(),
+      })
+      .optional(),
+  }),
+});
+
+export type PhotoEditFile = z.infer<typeof editFileSchema>;
+export const photoEditExtension = '.framelab';
+export const photoEditByteLimit = 1024 * 1024;
+
+export function parsePhotoEditFile(source: string): PhotoEditFile {
+  if (
+    source.length > photoEditByteLimit ||
+    new TextEncoder().encode(source).byteLength > photoEditByteLimit
+  )
+    throw Error('This FrameLab edit file exceeds 1 MiB.');
+
+  let document: unknown;
+  try {
+    document = JSON.parse(source);
+  } catch (error) {
+    throw Error('This FrameLab edit file is not valid JSON.', { cause: error });
+  }
+
+  const result = editFileSchema.safeParse(document);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue?.path.map(String).join('.');
+    const detail = issue ? ` ${field ? field + ': ' : ''}${issue.message}` : '';
+    throw Error(`This FrameLab edit file is invalid or incompatible.${detail}`);
+  }
+  return result.data;
+}

@@ -1,5 +1,5 @@
 import {
-  useFrameEdits,
+  type useFrameEdits,
   defaultCrop,
   type CropSettings,
 } from './use-frame-edits';
@@ -89,6 +89,7 @@ import {
 import {
   changeOrientation,
   originalOrientation,
+  orientationFlips,
   orientedSize,
   orientPoint,
   unorientPoint,
@@ -114,7 +115,7 @@ import { ColorPresetStore } from '../presets/color-preset-store';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
-import { useColorNegative } from './use-color-negative';
+import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
 import { pickColorBalance, type ColorPickerMode } from './pick-color-balance';
 import type { PhotoExportFormat } from './export-photo';
 import { usePhotoExport } from './use-photo-export';
@@ -140,7 +141,7 @@ const neutralSampleCursors = [
 const pickerButtonClassName =
   'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 const emptyDimensions = { width: 1000, height: 1000 };
-const processes = [
+const processOptions = [
   { value: 'color-negative', label: 'Color Negative' },
   { value: 'none', label: 'None' },
 ];
@@ -207,12 +208,20 @@ const adjustmentSections = [
   },
 ] as const;
 
+export interface PhotoFeedback {
+  message: string;
+  tone: 'success' | 'error';
+  revision: number;
+}
+
 export function NegativeWorkspace({
   photo,
   thumbnail,
   documentKey,
   viewKeys,
   filmRoll,
+  photoFeedback,
+  showPhotoFeedback,
   zoomHost,
   historyHost,
   presetToolbarHost,
@@ -224,7 +233,8 @@ export function NegativeWorkspace({
   onRequestPhotoDetail,
   detailLoading,
   orientation = originalOrientation,
-  onSetOrientation,
+  edits,
+  editActions,
   exportPhotos = [],
   activePhotoId = '',
   batchBusy = false,
@@ -235,8 +245,10 @@ export function NegativeWorkspace({
   thumbnail?: string;
   documentKey: string;
   viewKeys?: readonly string[];
+  photoFeedback?: PhotoFeedback;
+  showPhotoFeedback(message: string, tone?: PhotoFeedback['tone']): void;
   filmRoll?: (
-    thumbnails: ReadonlyMap<string, string>,
+    thumbnails: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
   ) => ReactNode;
   zoomHost?: HTMLElement | null;
@@ -250,10 +262,16 @@ export function NegativeWorkspace({
   onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
   detailLoading?: LoadedPhoto | null;
   orientation?: PhotoOrientation;
-  onSetOrientation?: (key: string, orientation: PhotoOrientation) => void;
+  edits: ReturnType<typeof useFrameEdits>;
+  editActions?: ReactNode;
   exportPhotos?: readonly {
     id: string;
     file: File;
+    thumbnailUrl?: string;
+    thumbnailFailed?: boolean;
+    mayHaveTransparency?: boolean;
+    photo?: { dimensions: { width: number; height: number } };
+    rawDimensions?: { width: number; height: number };
     orientation?: PhotoOrientation;
   }[];
   activePhotoId?: string;
@@ -265,11 +283,12 @@ export function NegativeWorkspace({
   const layer = useRef<Konva.Layer>(null);
   const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const [process, setProcess] = useState('color-negative');
   const [histogramVisible, setHistogramVisible] = useState(false);
   const histogramId = useId();
-  const invert = process === 'color-negative';
   const {
+    process,
+    setProcess,
+    processes,
     frameAdjustments,
     adjustments,
     samplePoints,
@@ -288,12 +307,14 @@ export function NegativeWorkspace({
     beginEdit,
     commitEdit,
     cancelEdit,
-  } = useFrameEdits(documentKey, viewKeys, onSetOrientation);
+  } = edits;
+  const invert = process === 'color-negative';
   const editInteraction = (label: string) => ({
     begin: () => beginEdit(label),
     commit: commitEdit,
     cancel: cancelEdit,
   });
+  const flips = orientationFlips(orientation);
   const orientPhoto = (action: OrientationAction) => {
     const label =
       action === 'reset'
@@ -350,37 +371,9 @@ export function NegativeWorkspace({
   const [presetPanelHost, setPresetPanelHost] = useState<HTMLDivElement | null>(
     null,
   );
-  const [pendingRollPreviews, setPendingRollPreviews] = useState(
-    () => new Set<string>(),
-  );
   const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
     null,
   );
-  const [photoFeedback, setPhotoFeedback] = useState<{
-    message: string;
-    tone: 'success' | 'error';
-    revision: number;
-  }>();
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
-
-  const showPhotoFeedback = (
-    message: string,
-    tone: 'success' | 'error' = 'success',
-  ) => {
-    clearTimeout(feedbackTimer.current);
-    setPhotoFeedback((previous) => ({
-      message,
-      tone,
-      revision: (previous?.revision ?? 0) + 1,
-    }));
-    feedbackTimer.current = setTimeout(
-      () => setPhotoFeedback(undefined),
-      tone === 'error' ? 4500 : 1800,
-    );
-  };
   const settingsActions = (
     placement: 'sidebar' | 'film',
     id: string,
@@ -401,8 +394,6 @@ export function NegativeWorkspace({
       onPaste={() => {
         if (!copiedSettings) return;
         adjust(copiedSettings, id, 'Paste settings');
-        if (id !== activePhotoId && invert)
-          setPendingRollPreviews((previous) => new Set(previous).add(id));
         showPhotoFeedback(`Settings pasted to ${name}.`);
       }}
     />
@@ -573,8 +564,28 @@ export function NegativeWorkspace({
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
   const areaScope = useMemo(
-    () => ({ documentKey, invert, loading, source: photo?.sourceFile }),
-    [documentKey, invert, loading, photo?.sourceFile],
+    () => ({
+      documentKey,
+      invert,
+      loading,
+      source: photo?.sourceFile,
+      filmBase: adjustments.filmBase,
+      referenceExponent: adjustments.referenceExponent,
+      areaAnalysis: adjustments.areaAnalysis,
+      neutralAnalysis: adjustments.neutralAnalysis,
+      tonalAnalysis: adjustments.tonalAnalysis,
+    }),
+    [
+      documentKey,
+      invert,
+      loading,
+      photo?.sourceFile,
+      adjustments.filmBase,
+      adjustments.referenceExponent,
+      adjustments.areaAnalysis,
+      adjustments.neutralAnalysis,
+      adjustments.tonalAnalysis,
+    ],
   );
   const [areaDraft, setAreaDraft] = useState<{
     scope: typeof areaScope;
@@ -595,7 +606,7 @@ export function NegativeWorkspace({
   const cancelArea = useCallback(() => {
     invalidateAreaRequest();
     setAreaDraft(undefined);
-  }, [invalidateAreaRequest]);
+  }, [invalidateAreaRequest, setAreaDraft]);
   useLayoutEffect(
     () => invalidateAreaRequest,
     [areaScope, invalidateAreaRequest],
@@ -673,41 +684,68 @@ export function NegativeWorkspace({
       cancelArea();
       return;
     }
+    const requestId = ++areaRequest.current;
+    const isCurrent = () => areaRequest.current === requestId;
+    const points = adjustments.neutralAnalysis?.points;
     const commit = (patch: Partial<NegativeAdjustments>) => {
       commitEdit();
-      adjust(
-        {
-          ...patch,
-          neutralGains: undefined,
-          neutralAnalysis: undefined,
-        },
-        documentKey,
-        'Change analysis area',
-      );
+      adjust(patch, documentKey, 'Change analysis area');
       cancelArea();
     };
+    const setPending = (accepted: boolean) => {
+      setAreaDraft(accepted ? { ...editingArea, pending: true } : editingArea);
+      if (!accepted) showPhotoFeedback('The scan is busy. Try again.', 'error');
+    };
+    const applyArea = (areaAnalysis: AreaAnalysis | undefined) => {
+      const patch = {
+        areaAnalysis,
+        neutralGains: undefined,
+        neutralAnalysis: undefined,
+      };
+      if (!points) {
+        commit(patch);
+        return;
+      }
+
+      setPending(
+        requestNeutralCalibration(
+          {
+            neutralPoints: points,
+            calibrationSettings: { ...adjustments, ...patch },
+          },
+          (calibration) => {
+            if (!isCurrent()) return;
+            commit({ ...patch, ...calibration });
+            if (!calibration)
+              showPhotoFeedback(
+                'Analysis area updated. Pick neutral spots again to recalibrate.',
+                'error',
+              );
+          },
+        ),
+      );
+    };
     if (!editingArea.area) {
-      commit({ areaAnalysis: undefined });
+      applyArea(undefined);
       return;
     }
-    const requestId = ++areaRequest.current;
-    const accepted = analyzeArea(
-      editingArea.area,
-      adjustments.filmBase,
-      () => areaRequest.current === requestId,
-      (areaAnalysis) => {
-        if (areaAnalysis) commit({ areaAnalysis });
-        else {
-          setAreaDraft(editingArea);
-          showPhotoFeedback(
-            'Select a larger area with usable scan detail.',
-            'error',
-          );
-        }
-      },
+    setPending(
+      analyzeArea(
+        editingArea.area,
+        adjustments.filmBase,
+        isCurrent,
+        (areaAnalysis) => {
+          if (areaAnalysis) applyArea(areaAnalysis);
+          else {
+            setAreaDraft(editingArea);
+            showPhotoFeedback(
+              'Select a larger area with usable scan detail.',
+              'error',
+            );
+          }
+        },
+      ),
     );
-    if (accepted) setAreaDraft({ ...editingArea, pending: true });
-    else showPhotoFeedback('The scan is busy. Try again.', 'error');
   };
   const applyFilmBase = (filmBase?: FilmBase, point?: NeutralPoint) => {
     const commit = (patch: Partial<NegativeAdjustments>) => {
@@ -893,6 +931,11 @@ export function NegativeWorkspace({
       : photo?.image;
   // Keep the decoded scan visible until the developed preview is ready.
   const displayImage = invert ? (positive?.image ?? image) : image;
+  // Keep the matte inside the image edge so the two rasterized bounds
+  // cannot reveal a bright fringe when the image falls between device pixels.
+  const matteInset = 1 / (scale * pixelRatio);
+  const showMatte =
+    photo?.mayHaveTransparency && matteInset * 2 < Math.min(width, height);
   const displayCropTransform = cropped;
   const displayScale = scale;
   const displayX = x;
@@ -916,93 +959,20 @@ export function NegativeWorkspace({
     return () => cancelAnimationFrame(frame);
   }, [cropped, overviewSource, crop, orientation, sourceDimensions]);
 
-  const [rollThumbnails, setRollThumbnails] = useState(
-    () => new Map<string, string>(),
-  );
-  useEffect(() => {
-    if (!viewKeys) return;
-    const frame = requestAnimationFrame(() => {
-      setRollThumbnails((previous) => {
-        const retained = new Map(
-          [...previous].filter(([key]) => viewKeys.includes(key)),
-        );
-        return retained.size === previous.size ? previous : retained;
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [viewKeys]);
-  const hasFilmRoll = !!filmRoll;
-  useEffect(() => {
-    if (!hasFilmRoll || !activePhotoId || !overviewSource) return;
-    const frame = requestAnimationFrame(() => {
-      // Keep the crop in source coordinates so FilmRoll can apply orientation.
-      const src = renderPhotoOverview(
-        overviewSource,
-        overviewSource,
-        crop,
-        originalOrientation,
-        'image/webp',
-      );
-      if (!src) return;
-      setRollThumbnails((previous) =>
-        previous.get(activePhotoId) === src
-          ? previous
-          : new Map(previous).set(activePhotoId, src),
-      );
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [hasFilmRoll, activePhotoId, overviewSource, crop]);
-  const nextRollPreview = pendingRollPreviews.values().next().value;
-  const rollPreviewFile =
-    invert && nextRollPreview !== activePhotoId
-      ? exportPhotos.find(({ id }) => id === nextRollPreview)?.file
-      : undefined;
-  const rollPreviewAdjustments =
-    (nextRollPreview && frameAdjustments.get(nextRollPreview)) ||
-    defaultNegativeAdjustments;
-  const { result: rollPreview } = useColorNegative(
-    rollPreviewFile,
-    rollPreviewAdjustments,
-  );
-  const rollPreviewCrop =
-    (nextRollPreview && crops.get(nextRollPreview)) || defaultCrop;
-  useEffect(() => {
-    if (!nextRollPreview || (rollPreviewFile && !rollPreview)) return;
-    if (
-      rollPreview &&
-      'image' in rollPreview &&
-      rollPreview.adjustments !== rollPreviewAdjustments
-    )
-      return;
-
-    const frame = requestAnimationFrame(() => {
-      if (rollPreviewFile && rollPreview && 'image' in rollPreview) {
-        const src = renderPhotoOverview(
-          rollPreview.image,
-          rollPreview.image,
-          rollPreviewCrop,
-          originalOrientation,
-          'image/webp',
-        );
-        if (src)
-          setRollThumbnails((previous) =>
-            new Map(previous).set(nextRollPreview, src),
-          );
-      }
-      setPendingRollPreviews((previous) => {
-        const next = new Set(previous);
-        next.delete(nextRollPreview);
-        return next;
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [
-    nextRollPreview,
-    rollPreviewFile,
-    rollPreview,
-    rollPreviewAdjustments,
-    rollPreviewCrop,
-  ]);
+  const rollThumbnails = useRollThumbnails({
+    frames: exportPhotos,
+    activeId: activePhotoId,
+    alphaMatte,
+    invert,
+    processes,
+    frameAdjustments,
+    crops,
+    activeSource: invert ? previewPositive?.image : overviewSource,
+    activeReady: invert
+      ? previewPositive?.adjustments === adjustments && !previewPositive.draft
+      : !!overviewSource,
+    activeFailed: !!conversion && 'error' in conversion,
+  });
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const historyDisabled =
@@ -1163,7 +1133,7 @@ export function NegativeWorkspace({
                   onSelect: () =>
                     onExportAll?.({
                       format: exportFormat,
-                      invert,
+                      invertByFrame: processes,
                       quality: jpegQuality,
                       compression: tiffCompression,
                       adjustments: frameAdjustments,
@@ -1466,7 +1436,15 @@ export function NegativeWorkspace({
                         offsetX={displayCropTransform ? cropCenterX : 0}
                         offsetY={displayCropTransform ? cropCenterY : 0}
                       >
-                        <Rect width={width} height={height} fill={alphaMatte} />
+                        {showMatte && (
+                          <Rect
+                            x={matteInset}
+                            y={matteInset}
+                            width={width - matteInset * 2}
+                            height={height - matteInset * 2}
+                            fill={alphaMatte}
+                          />
+                        )}
                         <Group
                           x={width / 2}
                           y={height / 2}
@@ -1704,11 +1682,16 @@ export function NegativeWorkspace({
                           className="min-w-0 flex-1"
                           title={description}
                           aria-label={description}
+                          aria-pressed={
+                            action === 'horizontal' || action === 'vertical'
+                              ? flips[action]
+                              : undefined
+                          }
                           icon={<Icon aria-hidden="true" />}
                           disabled={
                             !!editingCrop ||
                             !!editingArea ||
-                            !onSetOrientation ||
+                            !activePhotoId ||
                             loading
                           }
                           onClick={() => orientPhoto(action)}
@@ -1727,9 +1710,11 @@ export function NegativeWorkspace({
                   disabled={
                     !!editingCrop ||
                     !!editingArea ||
-                    !onSetOrientation ||
+                    !activePhotoId ||
                     loading ||
-                    (!orientation.quarterTurns && !orientation.mirrored)
+                    (!orientation.quarterTurns &&
+                      !flips.horizontal &&
+                      !flips.vertical)
                   }
                   onClick={() => orientPhoto('reset')}
                 >
@@ -1850,15 +1835,15 @@ export function NegativeWorkspace({
             <div className="space-y-2">
               <Select
                 aria-label="Process"
-                options={processes}
+                options={processOptions}
                 value={process}
                 onValueChange={(next) => {
                   if (next === process) return;
                   cancelArea();
-                  setProcess(next);
+                  if (next === 'none' || next === 'color-negative')
+                    setProcess(next);
                   setColorPicker(null);
                   cancelFilmBasePicker();
-                  setRollThumbnails(new Map());
                 }}
               />
               {photo &&
@@ -2336,11 +2321,17 @@ export function NegativeWorkspace({
                     variant="outline"
                     icon={<RotateCcw aria-hidden="true" />}
                     aria-label={`Reset ${title.toLowerCase()} adjustments`}
-                    disabled={controls.every(
-                      ([field]) =>
-                        adjustments[field] ===
-                        defaultNegativeAdjustments[field],
-                    )}
+                    disabled={
+                      !(
+                        title === 'Color' &&
+                        (samplePoints?.neutral || samplePoints?.['skin-tone'])
+                      ) &&
+                      controls.every(
+                        ([field]) =>
+                          adjustments[field] ===
+                          defaultNegativeAdjustments[field],
+                      )
+                    }
                     onClick={() =>
                       adjust(
                         Object.fromEntries(
@@ -2539,11 +2530,16 @@ export function NegativeWorkspace({
         </div>
         {photo && activePhotoId && (
           <ToolSidebarFooter aria-label="Photo settings actions">
-            {settingsActions(
-              'sidebar',
-              activePhotoId,
-              photo.document.photo.name,
-            )}
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                {settingsActions(
+                  'sidebar',
+                  activePhotoId,
+                  photo.document.photo.name,
+                )}
+              </div>
+              {editActions}
+            </div>
           </ToolSidebarFooter>
         )}
       </ToolSidebar>

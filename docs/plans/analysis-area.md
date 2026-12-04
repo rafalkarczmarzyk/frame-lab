@@ -27,10 +27,11 @@ podglądu z eksportem TIFF na CR3.
   Operacje na obszarze nie zmieniają geometrii podglądu pozytywu i eksportu.
 - Własny obszar służy do estymacji bazy w trybie Auto oraz do pomiaru
   punktów tonalnych. Ręczna próbka **Film base** zachowuje pierwszeństwo
-  i może leżeć poza obszarem. Zatwierdzenie zmiany obszaru może unieważnić
-  kotwicę z **Pick neutral spots**, opartą na poprzedniej analizie. Proponowane
-  zachowanie to usunięcie tej kotwicy i jej znaczników z zachowaniem
-  aktualnych wartości **Red Ratio** i **Blue Ratio**. Całość można cofnąć.
+  i może leżeć poza obszarem. Zatwierdzenie zmiany obszaru przelicza zapisane
+  punkty **Pick neutral spots** z użyciem nowej analizy. Jeśli próbki nie
+  nadają się do ponownej kalibracji, edytor zatwierdza obszar, zachowuje
+  **Red Ratio** i **Blue Ratio** oraz prosi o ponowne próbkowanie. Całość
+  można cofnąć.
 - Ustawienie jest lokalne dla klatki w bieżącej sesji. Zakres obejmuje JPEG
   i PNG na webie i desktopie oraz CR3 na macOS, bez zmian formatu presetów,
   kopiowania ustawień koloru, wyboru obszaru dla całej rolki i automatycznego

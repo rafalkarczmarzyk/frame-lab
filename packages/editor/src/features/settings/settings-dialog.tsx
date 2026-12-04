@@ -1,14 +1,19 @@
 import { useId, useState } from 'react';
-import { Info, FileSearch, RotateCcw, X } from 'lucide-react';
+import { Info, FileSearch, FolderOpen, RotateCcw, X } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Switch } from '@/components/ui/switch';
+import { Select } from '@/components/ui/select';
 import { NumberField } from '@/components/ui/number-field';
 import { InlineNotice } from '@/components/ui/inline-notice';
 
 import type { SettingsValues } from '../../../../core/src/desktop-config';
-const defaults = { history: 100, window: false };
+const defaults = {
+  history: 100,
+  window: false,
+  editStorage: 'global' as const,
+};
 function Help({ label, children }: { label: string; children: string }) {
   return (
     <IconButton
@@ -25,21 +30,26 @@ export function SettingsDialog({
   warning = '',
   onSave,
   onReveal,
+  onOpenPhotoEditsFolder,
   onClose,
 }: {
   initial: SettingsValues;
   warning?: string;
   onSave(values: SettingsValues): Promise<void>;
   onReveal(): Promise<void>;
+  onOpenPhotoEditsFolder?(): Promise<void>;
   onClose(): void;
 }) {
   const [draft, setDraft] = useState(() => ({
     history: initial.historyLimit,
+    editStorage: initial.editStorage,
     window: initial.rememberWindow,
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [openingFolder, setOpeningFolder] = useState(false);
+  const [folderError, setFolderError] = useState('');
   const title = useId();
   const toggleClass =
     'flex-1 items-center [&_label]:text-sm [&_label]:font-semibold [&_label]:text-content-primary';
@@ -60,6 +70,7 @@ export function SettingsDialog({
           try {
             await onSave({
               historyLimit: draft.history,
+              editStorage: draft.editStorage,
               rememberWindow: draft.window,
               checkUpdatesAtStartup: false,
             });
@@ -117,6 +128,47 @@ export function SettingsDialog({
                     setDraft({ ...draft, history });
                 }}
               />
+            </div>
+            <div className="space-y-3 rounded-xl border border-panel-border bg-accordion-base p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Edit storage</span>
+                <Select
+                  aria-label="Edit storage"
+                  value={draft.editStorage}
+                  options={[
+                    { value: 'adjacent', label: 'Next to the photo' },
+                    { value: 'global', label: 'FrameLab folder' },
+                  ]}
+                  onValueChange={(editStorage) => {
+                    if (editStorage === 'adjacent' || editStorage === 'global')
+                      setDraft({ ...draft, editStorage });
+                  }}
+                />
+              </div>
+              {onOpenPhotoEditsFolder && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<FolderOpen aria-hidden="true" />}
+                  disabled={openingFolder}
+                  onClick={async () => {
+                    setOpeningFolder(true);
+                    setFolderError('');
+                    try {
+                      await onOpenPhotoEditsFolder();
+                    } catch {
+                      setFolderError('Could not open the FrameLab folder.');
+                    } finally {
+                      setOpeningFolder(false);
+                    }
+                  }}
+                >
+                  Open FrameLab folder
+                </Button>
+              )}
+              {folderError && (
+                <InlineNotice tone="error">{folderError}</InlineNotice>
+              )}
             </div>
           </section>
           <section aria-labelledby={`${title}-startup`} className="space-y-3">

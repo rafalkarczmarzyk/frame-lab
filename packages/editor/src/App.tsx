@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Download, TriangleAlert } from 'lucide-react';
+import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import { AppHeader } from '@/components/layout/app-header';
 import {
   AppNotification,
@@ -20,12 +20,18 @@ import {
 } from '@/components/ui/app-notification';
 import { Button } from '@/components/ui/button';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
-import { FilmRoll } from '@/components/ui/film-roll';
+import { ActionMenu } from '@/components/ui/action-menu';
+import { IconButton } from '@/components/ui/icon-button';
+import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
+import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
+import type { PhotoFeedback } from '@/features/photo/negative-workspace';
+import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
 import { platform } from '@/lib/platform';
 import { PresetToolbar } from '@/features/presets/preset-toolbar';
 import { defaultColorPreset } from '../../core/src/color-presets';
 import { PhotoActions } from '@/features/photo/photo-actions';
+import { useFrameEdits } from '@/features/photo/use-frame-edits';
 import { usePhotoSession } from '@/features/photo/use-photo-session';
 
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
@@ -41,9 +47,27 @@ export default function App() {
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [pendingDisposeRoll, setPendingDisposeRoll] = useState(false);
   const [batch, setBatch] = useState<string>();
   const batchAbort = useRef<AbortController | null>(null);
+  const [photoFeedback, setPhotoFeedback] = useState<PhotoFeedback>();
+  const showPhotoFeedback = useCallback(
+    (message: string, tone: PhotoFeedback['tone'] = 'success') => {
+      setPhotoFeedback((previous) => ({
+        message,
+        tone,
+        revision: (previous?.revision ?? 0) + 1,
+      }));
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!photoFeedback) return;
+    const timeout = window.setTimeout(
+      () => setPhotoFeedback(undefined),
+      photoFeedback.tone === 'error' ? 4500 : 1800,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [photoFeedback]);
   const {
     session,
     photo,
@@ -59,29 +83,68 @@ export default function App() {
     previewReady,
     requestPhotoDetail,
     detailLoading,
-    setOrientation,
-  } = usePhotoSession();
+  } = usePhotoSession(showPhotoFeedback);
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
     [session.items],
   );
+  const initialEdits = useMemo(
+    () =>
+      new Map(
+        session.items.flatMap(({ id, savedEdits }) =>
+          savedEdits ? [[id, savedEdits] as const] : [],
+        ),
+      ),
+    [session.items],
+  );
+  const edits = useFrameEdits(
+    session.activeId ?? 'empty',
+    viewKeys,
+    initialEdits,
+  );
+  const actions = usePhotoEditActions({
+    frames: session.items,
+    activeId: session.activeId,
+    edits,
+    closePhoto,
+    disposeRoll,
+    reportError: setError,
+    reportSaved: () => showPhotoFeedback('File saved'),
+    blocked: !!progress || !!batch,
+  });
+  const editPicker = useRef<HTMLInputElement>(null);
+  const editImportTarget = useRef<string | null>(null);
+  const pendingEditAction = actions.pending;
+  const clearEdits = pendingEditAction?.kind === 'clear';
+  const importEdits = pendingEditAction?.kind === 'import';
+  const dismissOne = pendingEditAction?.kind === 'close';
+  const exportPhotos = useMemo(
+    () =>
+      session.items.map((item) => ({
+        ...item,
+        orientation: edits.orientations.get(item.id),
+      })),
+    [session.items, edits.orientations],
+  );
   const activeFrame = session.items.find(({ id }) => id === session.activeId);
   const loading = !!progress;
   const input = useRef<HTMLInputElement>(null);
-  const importQueue = useRef<File[][]>([]);
+  const importQueue = useRef<
+    { files: readonly File[]; source: 'picker' | 'drop' }[]
+  >([]);
   const drainingImports = useRef(false);
   const addFiles = useCallback(
-    (files: readonly File[]) => {
+    (files: readonly File[], source: 'picker' | 'drop' = 'picker') => {
       if (batchAbort.current) return;
       void loadWorkspace().catch(() => {});
-      importQueue.current.push([...files]);
+      importQueue.current.push({ files, source });
       if (drainingImports.current) return;
       drainingImports.current = true;
       void (async () => {
         try {
           while (importQueue.current.length) {
             const next = importQueue.current.shift();
-            if (next) await openFiles(next);
+            if (next) await openFiles(next.files, next.source);
           }
         } finally {
           drainingImports.current = false;
@@ -103,7 +166,7 @@ export default function App() {
   };
   const exportAll = async (options: NegativeRollExportOptions) => {
     if (batchAbort.current || loading || session.items.length < 2) return;
-    const items = session.items;
+    const items = exportPhotos;
     const controller = new AbortController();
     batchAbort.current = controller;
     setError('');
@@ -168,7 +231,7 @@ export default function App() {
         return;
       }
       const files = event.dataTransfer?.files;
-      if (files?.length) addFiles(Array.from(files));
+      if (files?.length) addFiles(Array.from(files), 'drop');
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') reset();
@@ -208,32 +271,142 @@ export default function App() {
     draggingPhoto: isDragging,
   };
 
+  const renderFilmRoll = (
+    thumbnails?: ReadonlyMap<string, RollThumbnail>,
+    renderPhotoActions?: FilmRollProps['renderPhotoActions'],
+  ) => {
+    if (!session.items.length) return null;
+
+    return (
+      <FilmRoll
+        className="shrink-0"
+        photos={session.items.map((item) => {
+          const preview = thumbnails?.get(item.id);
+          const thumbnailStatus = preview?.failed
+            ? 'failed'
+            : !preview || preview.loading
+              ? 'loading'
+              : undefined;
+          return {
+            id: item.id,
+            src: preview?.src ?? '',
+            name: item.photo.name,
+            thumbnailStatus,
+            dirty: edits.dirtyIds.has(item.id),
+          };
+        })}
+        renderPhotoActions={renderPhotoActions}
+        disabled={!thumbnails || loading || !!batch || actions.busy}
+        activePhotoId={session.activeId ?? undefined}
+        onSelectPhoto={(id) => !batch && void selectPhoto(id)}
+        onClosePhoto={(id) => actions.requestClose(id)}
+      />
+    );
+  };
+
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-app-base text-content-primary">
-      {pendingDisposeRoll && (
+      {pendingEditAction && (
         <ConfirmationDialog
-          title="Dispose roll?"
-          description={`Close all ${session.items.length} photos in this session?`}
-          confirmLabel="Dispose roll"
-          onCancel={() => setPendingDisposeRoll(false)}
-          onConfirm={() => {
-            disposeRoll();
-            setPendingDisposeRoll(false);
-          }}
+          title={
+            clearEdits
+              ? 'Clear all edits?'
+              : importEdits
+                ? 'Replace unsaved edits?'
+                : dismissOne
+                  ? 'Close photo?'
+                  : pendingEditAction.kind === 'window'
+                    ? 'Close FrameLab?'
+                    : 'Dispose roll?'
+          }
+          description={
+            pendingEditAction.kind === 'clear' ? (
+              <>
+                Reset all edits for {actions.target?.photo.name}.
+                {pendingEditAction.locations.length > 0 && (
+                  <span className="mt-2 block break-all">
+                    Saved edits to remove:{' '}
+                    {pendingEditAction.locations.join(', ')}
+                  </span>
+                )}
+              </>
+            ) : importEdits ? (
+              <>
+                Replace the unsaved edits for {actions.target?.photo.name} with
+                the imported edits?
+              </>
+            ) : dismissOne ? (
+              <>{actions.target?.photo.name} has unsaved changes.</>
+            ) : actions.dirtyTargets.length ? (
+              <>{actions.dirtyTargets.length} photos have unsaved changes.</>
+            ) : (
+              <>Close all {session.items.length} photos in this session?</>
+            )
+          }
+          confirmLabel={
+            clearEdits
+              ? 'Clear all edits'
+              : importEdits
+                ? 'Replace edits'
+                : actions.dirtyTargets.length
+                  ? 'Discard changes'
+                  : 'Dispose roll'
+          }
+          alternate={
+            !clearEdits && !importEdits && actions.dirtyTargets.length
+              ? {
+                  label: 'Save and close',
+                  onSelect: () => void actions.saveAndClose(),
+                }
+              : undefined
+          }
+          busy={actions.busy}
+          error={actions.dialogError}
+          onCancel={actions.cancel}
+          onConfirm={() => void actions.confirm()}
         />
       )}
+      <input
+        ref={editPicker}
+        type="file"
+        accept=".framelab"
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) actions.importFile(file, editImportTarget.current);
+          event.currentTarget.value = '';
+        }}
+      />
       <AppHeader
         zoomAction={<div ref={setZoomHost} />}
         historyAction={<div ref={setHistoryHost} />}
         photoAction={
-          <PhotoActions
-            hasPhoto={session.items.length > 0}
-            loading={loading || !!batch}
-            onOpen={() => input.current?.click()}
-            onClose={closePhoto}
-            photoCount={session.items.length}
-            onDisposeRoll={() => setPendingDisposeRoll(true)}
-          />
+          <>
+            <PhotoActions
+              hasPhoto={session.items.length > 0}
+              loading={loading || !!batch || actions.busy}
+              onOpen={() => input.current?.click()}
+              onClose={() => actions.requestClose()}
+              onSaveEdits={() => void actions.requestSave()}
+              photoCount={session.items.length}
+              onDisposeRoll={actions.requestRoll}
+            />
+            <IconButton
+              label="Save edits"
+              disabled={!actions.canEdit}
+              aria-busy={actions.busy || undefined}
+              onClick={() => void actions.requestSave()}
+            >
+              {actions.busy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Save aria-hidden="true" className="size-4" />
+              )}
+            </IconButton>
+          </>
         }
         presetAction={
           <div
@@ -301,7 +474,11 @@ export default function App() {
             </AppNotification>
           )}
         </AppNotificationStack>
-        <Suspense fallback={<EmptyWorkspace {...canvasProps} />}>
+        <Suspense
+          fallback={
+            <EmptyWorkspace {...canvasProps} filmRoll={renderFilmRoll()} />
+          }
+        >
           <NegativeWorkspace
             {...canvasProps}
             photo={photo}
@@ -315,32 +492,45 @@ export default function App() {
             historyHost={historyHost}
             presetToolbarHost={presetToolbarHost}
             thumbnail={activeFrame?.thumbnailUrl}
-            orientation={activeFrame?.orientation}
-            onSetOrientation={setOrientation}
-            exportPhotos={session.items}
+            orientation={edits.orientations.get(session.activeId ?? '')}
+            edits={edits}
+            editActions={
+              <ActionMenu
+                label="Photo edit actions"
+                disabled={!actions.canEdit}
+                items={[
+                  {
+                    label: 'Save all edits',
+                    disabled: !actions.hasDirty,
+                    onSelect: () => void actions.requestSave(true),
+                  },
+                  {
+                    label: 'Download edits…',
+                    onSelect: () => void actions.download(),
+                  },
+                  {
+                    label: 'Import edits…',
+                    onSelect: () => {
+                      editImportTarget.current = session.activeId;
+                      editPicker.current?.click();
+                    },
+                  },
+                  {
+                    label: 'Clear all edits…',
+                    separatorBefore: true,
+                    onSelect: () => void actions.requestClear(),
+                  },
+                ]}
+              />
+            }
+            exportPhotos={exportPhotos}
             activePhotoId={session.activeId ?? ''}
             batchBusy={!!batch}
             onExportAll={exportAll}
             onExportError={setError}
-            filmRoll={
-              session.items.length > 1
-                ? (thumbnails, renderPhotoActions) => (
-                    <FilmRoll
-                      className="shrink-0"
-                      photos={session.items.map((item) => ({
-                        id: item.id,
-                        src: thumbnails.get(item.id) ?? item.positiveThumbnail,
-                        name: item.photo.name,
-                        orientation: item.orientation,
-                      }))}
-                      renderPhotoActions={renderPhotoActions}
-                      disabled={loading || !!batch}
-                      activePhotoId={session.activeId ?? undefined}
-                      onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-                    />
-                  )
-                : undefined
-            }
+            filmRoll={renderFilmRoll}
+            photoFeedback={photoFeedback}
+            showPhotoFeedback={showPhotoFeedback}
           />
         </Suspense>
       </main>
