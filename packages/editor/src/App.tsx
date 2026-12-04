@@ -23,7 +23,8 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { IconButton } from '@/components/ui/icon-button';
 import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
-import { FilmRoll } from '@/components/ui/film-roll';
+import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
+import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
 import { EmptyWorkspace } from '@/features/photo/empty-workspace';
 import { platform } from '@/lib/platform';
 import { PresetToolbar } from '@/features/presets/preset-toolbar';
@@ -247,6 +248,41 @@ export default function App() {
     draggingPhoto: isDragging,
   };
 
+  const renderFilmRoll = (
+    thumbnails?: ReadonlyMap<string, RollThumbnail>,
+    renderPhotoActions?: FilmRollProps['renderPhotoActions'],
+  ) => (
+    <FilmRoll
+      className="shrink-0"
+      photos={session.items.map((item) => {
+        const preview = thumbnails?.get(item.id);
+        const thumbnailStatus = preview?.failed
+          ? 'failed'
+          : !preview || preview.loading
+            ? 'loading'
+            : undefined;
+        return {
+          id: item.id,
+          src: preview?.src ?? '',
+          name: item.photo.name,
+          thumbnailStatus,
+          dirty: edits.dirtyIds.has(item.id),
+        };
+      })}
+      renderPhotoActions={session.items.length ? renderPhotoActions : undefined}
+      disabled={
+        !thumbnails ||
+        !session.items.length ||
+        loading ||
+        !!batch ||
+        actions.busy
+      }
+      activePhotoId={session.activeId ?? undefined}
+      onSelectPhoto={(id) => !batch && void selectPhoto(id)}
+      onClosePhoto={(id) => actions.requestClose(id)}
+    />
+  );
+
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-app-base text-content-primary">
       {pendingEditAction && (
@@ -417,7 +453,11 @@ export default function App() {
             </AppNotification>
           )}
         </AppNotificationStack>
-        <Suspense fallback={<EmptyWorkspace {...canvasProps} />}>
+        <Suspense
+          fallback={
+            <EmptyWorkspace {...canvasProps} filmRoll={renderFilmRoll()} />
+          }
+        >
           <NegativeWorkspace
             {...canvasProps}
             photo={photo}
@@ -467,35 +507,7 @@ export default function App() {
             batchBusy={!!batch}
             onExportAll={exportAll}
             onExportError={setError}
-            filmRoll={
-              session.items.length > 1
-                ? (thumbnails, renderPhotoActions) => (
-                    <FilmRoll
-                      className="shrink-0"
-                      photos={session.items.map((item) => {
-                        const preview = thumbnails.get(item.id);
-                        const thumbnailStatus = preview?.failed
-                          ? 'failed'
-                          : preview?.loading
-                            ? 'loading'
-                            : undefined;
-                        return {
-                          id: item.id,
-                          src: preview?.src ?? '',
-                          name: item.photo.name,
-                          thumbnailStatus,
-                          dirty: edits.dirtyIds.has(item.id),
-                        };
-                      })}
-                      renderPhotoActions={renderPhotoActions}
-                      disabled={loading || !!batch || actions.busy}
-                      activePhotoId={session.activeId ?? undefined}
-                      onSelectPhoto={(id) => !batch && void selectPhoto(id)}
-                      onClosePhoto={(id) => actions.requestClose(id)}
-                    />
-                  )
-                : undefined
-            }
+            filmRoll={renderFilmRoll}
           />
         </Suspense>
       </main>
