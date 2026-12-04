@@ -56,11 +56,13 @@ and color profile support. FrameLab uses `raw-identify` for RAW dimensions.
 The macOS launcher can fall back to the system decoder for Canon CR3 previews.
 
 Browser RAW decoding uses the worker and WebAssembly assets from `libraw-wasm`.
+The public web app is hosted on [Netlify](https://framelabapp.netlify.app/).
 Serve the web build over HTTPS (or localhost) with
 `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp` on the app and worker responses.
-Vite supplies these headers for development and preview. Production hosting
-must configure them for browser RAW support. The current web decoder embeds
+Vite supplies these headers for development and preview. Netlify reads them
+from `public/_headers`, which Vite copies to the web build root. On other
+hosts, configure the same headers for browser RAW support. The current web decoder embeds
 LibRaw 0.22.1; desktop uses 0.22.3.
 
 GitHub Actions runs web checks and packages macOS arm64, Windows x64, and

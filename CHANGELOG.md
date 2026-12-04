@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enable RAW import on the Netlify-hosted web app by serving the required cross-origin isolation headers.
+
 - Choose Emulsion, Dark, or Light in Settings. The desktop Appearance menu changes the same saved preference.
 - Show or hide the film roll from the desktop View menu. FrameLab remembers the choice.
 
