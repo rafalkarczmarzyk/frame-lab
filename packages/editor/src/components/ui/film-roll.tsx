@@ -323,7 +323,7 @@ export function FilmRoll({
                 <IconButton
                   className="film-roll-close"
                   label={`Close photo: ${photo.name}`}
-                  tooltip={false}
+                  tooltip="Close photo"
                   disabled={disabled}
                   onPointerDown={(event) => {
                     suppressClickRef.current = false;
