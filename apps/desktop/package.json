@@ -1,6 +1,6 @@
 {
   "name": "@framelab/desktop",
-  "version": "0.0.1-alpha",
+  "version": "0.1.0-beta",
   "private": true,
   "main": "main.cjs",
   "scripts": {

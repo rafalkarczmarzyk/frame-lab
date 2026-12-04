@@ -1,4 +1,4 @@
-# Building and redistributing FrameNote
+# Building and redistributing FrameLab
 
 The original software is GPL-3.0-or-later. See [LICENSING.md](../LICENSING.md)
 for the separate photograph terms and artwork exclusions. Do not apply the GPL
@@ -6,7 +6,7 @@ notice to those assets or remove dependency notices.
 
 ## Source archives
 
-Every new downloadable release must offer `FrameNote-<version>-source.tar.gz`
+Every new downloadable release must offer `FrameLab-<version>-source.tar.gz`
 next to the binary packages, covered by the release SHA256SUMS. The GitHub
 automatic source ZIP alone is not the prepared source distribution.
 
@@ -17,6 +17,7 @@ The prepared archive includes:
 - `third-party/npm/`: exact installed JavaScript packages used by the build.
 - `third-party/upstream/`: preferred source archives pinned to the npm release's
   upstream Git commit, including source for generated package distributions.
+- The pinned LibRaw source archive for the bundled desktop decoder.
 - `third-party/sources.json`: component versions, source URLs and SHA-256 hashes.
 - `third-party/notices/`: generated full dependency notices and font licenses.
 
@@ -35,7 +36,7 @@ grant additional rights to excluded assets.
 Extract the archive and use the Node.js version in `.nvmrc` and pnpm version in
 `package.json`. Run `corepack enable`, `pnpm install --frozen-lockfile`, then
 `pnpm build` for web or `pnpm desktop:compile` for the desktop renderer and adapter. On macOS Apple
-Silicon, `pnpm desktop:build` also packages a standalone `FrameNote.app`.
+Silicon, `pnpm desktop:build` also packages a standalone `FrameLab.app`.
 Dependency installation and Electron installation require network access; the
 source archive is not an offline package-manager cache.
 
@@ -48,7 +49,7 @@ Rebuilding does not promise byte-identical signatures or binary archives.
 `third-party/npm` preserves the distributed package form; upstream archives
 preserve the source form for inspection, modification and upstream builds.
 Third-party components keep their original licenses. Build tools obtained during
-installation are independent tools, rather than bundled FrameNote runtime code.
+installation are independent tools, rather than bundled FrameLab runtime code.
 
 ## Electron runtime
 

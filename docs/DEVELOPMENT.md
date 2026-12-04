@@ -65,7 +65,14 @@ from `public/_headers`, which Vite copies to the web build root. On other
 hosts, configure the same headers for browser RAW support. The current web decoder embeds
 LibRaw 0.22.1; desktop uses 0.22.3.
 
-GitHub Actions runs web checks and packages macOS arm64, Windows x64, and
-Linux x64. Package outputs are workflow artifacts with seven-day retention.
-Publication remains a separate release step. See [source distribution](SOURCE_DISTRIBUTION.md)
-and [licensing](../LICENSING.md) before distributing builds.
+GitHub Actions runs web checks and builds desktop packages for macOS arm64,
+Windows x64, and Linux x64. CI package artifacts are retained for seven days.
+
+Record completed user-facing changes in English under `Unreleased` in
+[CHANGELOG.md](../CHANGELOG.md). At release time, move the selected entries
+into a dated version section and synchronize the manifests on `master`. A
+matching `v<version>` tag triggers the desktop release workflow. The workflow
+builds the three desktop packages and a source archive, verifies the uploaded
+assets and publishes the GitHub release. Alpha, beta, and RC releases are
+marked as prereleases. See [source distribution](SOURCE_DISTRIBUTION.md) and
+[licensing](../LICENSING.md) before distributing builds.

@@ -30,6 +30,16 @@ const distributions = {
   ],
 };
 
+const archiveUrl = (suffix) =>
+  `https://www.libraw.org/data/LibRaw-${version}${suffix}`;
+
+export const libRawSource = {
+  version,
+  filename: `LibRaw-${version}${distributions.linux[0]}`,
+  url: archiveUrl(distributions.linux[0]),
+  sha256: distributions.linux[1],
+};
+
 export const libRawExecutableSuffix =
   process.platform === 'win32' ? '.exe' : '';
 const cache = fileURLToPath(
@@ -61,7 +71,7 @@ export async function desktopLibRawDirectory() {
   await mkdir(cache, { recursive: true });
   const temporary = await mkdtemp(join(cache, '.libraw-'));
   try {
-    const url = `https://www.libraw.org/data/LibRaw-${version}${suffix}`;
+    const url = archiveUrl(suffix);
     console.log(`Preparing LibRaw ${version}…`);
     const response = await fetch(url, { signal: AbortSignal.timeout(90_000) });
     if (!response.ok)

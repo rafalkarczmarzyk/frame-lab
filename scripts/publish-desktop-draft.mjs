@@ -17,6 +17,7 @@ const actual = readdirSync('release-assets').sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected))
   throw Error('Incomplete or unexpected release assets: ' + actual);
 const publish = process.argv.includes('--publish');
+const prerelease = version.includes('-');
 const sums =
   expected
     .map(
@@ -59,6 +60,7 @@ if (!existing) {
     tag,
     '--verify-tag',
     '--draft',
+    ...(prerelease ? ['--prerelease'] : []),
     '--title',
     `FrameLab ${version}`,
     '--notes-file',
@@ -101,8 +103,8 @@ if (publish)
     'edit',
     tag,
     '--draft=false',
-    '--prerelease=false',
-    '--latest',
+    `--prerelease=${prerelease}`,
+    `--latest=${!prerelease}`,
   ]);
 if (process.env.GITHUB_STEP_SUMMARY)
   writeFileSync(

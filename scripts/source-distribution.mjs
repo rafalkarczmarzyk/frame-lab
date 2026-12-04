@@ -18,6 +18,7 @@ import { Buffer } from 'node:buffer';
 import { verifyLegalMaterials } from './verify-legal-materials.mjs';
 import { digest, repositoryRoot } from './legal-materials.mjs';
 import ts from 'typescript';
+import { libRawSource } from './desktop-libraw.mjs';
 
 const overrides = JSON.parse(
   await readFile(
@@ -296,6 +297,19 @@ export async function createSourceDistribution() {
       JSON.stringify({ version, commit }, null, 2),
     );
     const sources = await prepareDependencySources(components, folder);
+    const libRawArchive = await fetchBytes(libRawSource.url);
+    if (digest(libRawArchive) !== libRawSource.sha256)
+      throw Error('LibRaw source archive checksum mismatch.');
+    const libRawFile = `upstream/${libRawSource.filename}`;
+    await writeFile(join(folder, 'third-party', libRawFile), libRawArchive);
+    sources.push({
+      name: 'LibRaw',
+      version: libRawSource.version,
+      license: 'LGPL-2.1-only OR CDDL-1.0',
+      url: libRawSource.url,
+      file: libRawFile,
+      sha256: libRawSource.sha256,
+    });
     await cp(
       'apps/desktop/renderer/legal',
       join(folder, 'third-party/notices'),

@@ -21,10 +21,10 @@ func centered(_ text: String, y: CGFloat, size: CGFloat, color: NSColor, weight:
   string.draw(at: NSPoint(x: (CGFloat(width) - dimensions.width) / 2, y: y), withAttributes: attributes)
 }
 let charcoal = NSColor(calibratedRed: 0.157, green: 0.18, blue: 0.231, alpha: 1)
-let green = NSColor(calibratedRed: 0.078, green: 0.8, blue: 0.376, alpha: 1)
+let filmBase = NSColor(calibratedRed: 209.0 / 255, green: 139.0 / 255, blue: 76.0 / 255, alpha: 1)
 centered("FrameLab", y: 320, size: 30, color: charcoal, weight: .semibold)
 centered("Drag FrameLab to Applications", y: 280, size: 16, color: charcoal, weight: .regular)
-green.setStroke()
+filmBase.setStroke()
 let arrow = NSBezierPath()
 arrow.lineWidth = 3
 arrow.lineCapStyle = .round
