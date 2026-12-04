@@ -331,6 +331,12 @@
   box-shadow: none;
 }
 
+@media (hover: hover) {
+  .film-roll-cell .film-roll-close:hover:not(:disabled) {
+    color: var(--accent-color);
+  }
+}
+
 .film-roll-cell :is(.film-roll-photo-actions, .film-roll-close) {
   opacity: 0;
 }
