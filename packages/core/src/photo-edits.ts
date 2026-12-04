@@ -1,15 +1,29 @@
 import { z } from 'zod';
 import { colorSettingsSchema } from './color-presets';
 import { midtoneGammaRange } from './color-negative';
+import { cropOverscan } from './frame-crop';
 
 const unit = z.number().min(0).max(1);
 const rgb = z.tuple([z.number(), z.number(), z.number()]);
 const point = z.strictObject({ x: unit, y: unit });
-const rect = point.extend({
-  width: unit.refine((value) => value > 0),
-  height: unit.refine((value) => value > 0),
+// Orientation transforms can introduce rounding error at the selection bounds.
+const rectangle = (overscan: number) => {
+  const tolerance = 1e-8;
+  const edge = z
+    .number()
+    .min(-overscan - tolerance)
+    .max(1 + overscan + tolerance);
+  const size = z
+    .number()
+    .positive()
+    .max(1 + 2 * overscan + tolerance);
+  return z.strictObject({ x: edge, y: edge, width: size, height: size });
+};
+const frameCrop = z.strictObject({
+  rect: rectangle(cropOverscan),
+  angle: z.number(),
 });
-const frameCrop = z.strictObject({ rect, angle: z.number() });
+const analysisArea = frameCrop.extend({ rect: rectangle(0) });
 const analysis = z.strictObject({
   base: rgb,
   pivot: z.number(),
@@ -22,7 +36,7 @@ const adjustments = colorSettingsSchema.extend({
   neutralAnalysis: analysis
     .extend({ points: z.tuple([point, point]) })
     .optional(),
-  areaAnalysis: analysis.extend({ area: frameCrop }).optional(),
+  areaAnalysis: analysis.extend({ area: analysisArea }).optional(),
   tonalAnalysis: analysis.optional(),
   blackPoint: z.number().min(0).optional(),
   whitePoint: z.number().min(0).optional(),
@@ -74,11 +88,25 @@ export const photoEditExtension = '.framelab';
 export const photoEditByteLimit = 1024 * 1024;
 
 export function parsePhotoEditFile(source: string): PhotoEditFile {
+  if (
+    source.length > photoEditByteLimit ||
+    new TextEncoder().encode(source).byteLength > photoEditByteLimit
+  )
+    throw Error('This FrameLab edit file exceeds 1 MiB.');
+
+  let document: unknown;
   try {
-    if (new TextEncoder().encode(source).byteLength > photoEditByteLimit)
-      throw Error();
-    return editFileSchema.parse(JSON.parse(source));
-  } catch {
-    throw Error('This FrameLab edit file is invalid or incompatible.');
+    document = JSON.parse(source);
+  } catch (error) {
+    throw Error('This FrameLab edit file is not valid JSON.', { cause: error });
   }
+
+  const result = editFileSchema.safeParse(document);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue?.path.map(String).join('.');
+    const detail = issue ? ` ${field ? field + ': ' : ''}${issue.message}` : '';
+    throw Error(`This FrameLab edit file is invalid or incompatible.${detail}`);
+  }
+  return result.data;
 }

@@ -63,12 +63,22 @@ export const emptyFrame: FrameEdits = {
   process: 'color-negative',
 };
 
+function cropSettings({
+  rect,
+  angle,
+  proportion,
+  swapped,
+}: CropSettings): CropSettings {
+  // A crop draft also has a frame key used by the workspace.
+  return { rect, angle, proportion, swapped };
+}
+
 export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
   const { samplePoints } = frame;
   return {
     process: frame.process ?? 'color-negative',
     adjustments: frame.adjustments ?? defaultNegativeAdjustments,
-    crop: frame.crop ?? defaultCrop,
+    crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
     orientation: frame.orientation ?? originalOrientation,
     metadata: frame.metadata ?? defaultAnalogMetadata,
     ...(samplePoints && Object.keys(samplePoints).length
@@ -337,10 +347,12 @@ export function useFrameEdits(
       });
     },
     setCrop(crop: CropSettings) {
+      const settings = cropSettings(crop);
       update(activeKey, 'Crop', (frame) =>
-        JSON.stringify(frame.crop ?? defaultCrop) === JSON.stringify(crop)
+        JSON.stringify(cropSettings(frame.crop ?? defaultCrop)) ===
+        JSON.stringify(settings)
           ? frame
-          : { ...frame, crop },
+          : { ...frame, crop: settings },
       );
     },
     orient(orientation: PhotoOrientation, label: string) {
