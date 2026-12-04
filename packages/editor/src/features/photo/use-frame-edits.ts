@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   defaultNegativeAdjustments,
+  type ColorSettings,
   type NegativeAdjustments,
   type NeutralPoint,
 } from '../../../../core/src/color-negative';
@@ -116,7 +117,10 @@ export function useFrameEdits(
   const pending = useRef<string | undefined>(undefined);
   const [frames, setFrames] = useState(() => new Map<string, FrameEdits>());
   const current = useRef(frames);
-  const [saved, setSaved] = useState(() => new Map<string, FrameEdits>());
+  // A null override records that the saved edits loaded at open were removed.
+  const [saved, setSaved] = useState(
+    () => new Map<string, FrameEdits | null>(),
+  );
   const [, refreshHistory] = useState(0);
 
   useEffect(() => {
@@ -227,23 +231,30 @@ export function useFrameEdits(
     };
   }, [frames, initialFrames]);
   const active = frames.get(activeKey) ?? initialFrames?.get(activeKey);
-  const dirtyIds = useMemo(
-    () =>
-      new Set(
-        (liveKeys ?? []).filter(
-          (id) =>
-            editKey(editSnapshot(frames.get(id) ?? initialFrames?.get(id))) !==
-            editKey(editSnapshot(saved.get(id) ?? initialFrames?.get(id))),
-        ),
-      ),
-    [frames, initialFrames, liveKeys, saved],
-  );
+  const { dirtyIds, savedIds } = useMemo(() => {
+    const dirtyIds = new Set<string>();
+    const savedIds = new Set<string>();
+    for (const id of liveKeys ?? []) {
+      const initial = initialFrames?.get(id);
+      const savedOverride = saved.get(id);
+      const persisted = savedOverride === undefined ? initial : savedOverride;
+      if (persisted) savedIds.add(id);
+      if (
+        editKey(editSnapshot(frames.get(id) ?? initial)) !==
+        editKey(editSnapshot(persisted ?? undefined))
+      ) {
+        dirtyIds.add(id);
+      }
+    }
+    return { dirtyIds, savedIds };
+  }, [frames, initialFrames, liveKeys, saved]);
   const adjustments: NegativeAdjustments =
     active?.adjustments ?? defaultNegativeAdjustments;
 
   return {
     ...exportEdits,
     dirtyIds,
+    savedIds,
     snapshot(id: string) {
       return editSnapshot(current.current.get(id) ?? initialFrames?.get(id));
     },
@@ -257,7 +268,7 @@ export function useFrameEdits(
     clear(id: string) {
       finish();
       update(id, 'Clear all edits', () => emptyFrame);
-      setSaved((previous) => new Map(previous).set(id, emptyFrame));
+      setSaved((previous) => new Map(previous).set(id, null));
     },
     process: active?.process ?? 'color-negative',
     setProcess(process: NonNullable<FrameEdits['process']>) {
@@ -288,6 +299,16 @@ export function useFrameEdits(
     },
     commitEdit: () => finish(),
     cancelEdit: () => finish(true),
+    pasteSettings(key: string, settings: Partial<ColorSettings>) {
+      finish();
+      update(key, 'Paste settings', (frame) => ({
+        ...frame,
+        adjustments: {
+          ...(frame.adjustments ?? defaultNegativeAdjustments),
+          ...settings,
+        },
+      }));
+    },
     adjust(
       patch: Partial<NegativeAdjustments>,
       key = activeKey,
@@ -298,9 +319,7 @@ export function useFrameEdits(
       update(key, label, (frame) => {
         const previous = frame.adjustments ?? defaultNegativeAdjustments;
         const clearsCalibration =
-          Object.hasOwn(patch, 'filmBase') ||
-          presetId !== undefined ||
-          label === 'Paste settings';
+          Object.hasOwn(patch, 'filmBase') || presetId !== undefined;
         const adjustments = {
           ...previous,
           ...(clearsCalibration

@@ -112,6 +112,7 @@ import { platform } from '@/lib/platform';
 import { HistoryControls } from './history-controls';
 import { PhotoHistogram, TonalInputHistogram } from './photo-histogram';
 import { PhotoSettingsActions } from './photo-settings-actions';
+import { CopySettingsDialog } from './copy-settings-dialog';
 import {
   defaultColorPreset,
   parseColorPreset,
@@ -314,6 +315,7 @@ export function NegativeWorkspace({
     presetId,
     selectPreset,
     adjust,
+    pasteSettings,
     orient,
     historyStatus,
     restoreHistory,
@@ -384,9 +386,12 @@ export function NegativeWorkspace({
   const [presetPanelHost, setPresetPanelHost] = useState<HTMLDivElement | null>(
     null,
   );
-  const [copiedSettings, setCopiedSettings] = useState<ColorSettings | null>(
-    null,
-  );
+  const [copySource, setCopySource] = useState<{
+    name: string;
+    settings: ColorSettings;
+  } | null>(null);
+  const [copiedSettings, setCopiedSettings] =
+    useState<Partial<ColorSettings> | null>(null);
   const settingsActions = (
     placement: 'sidebar' | 'film',
     id: string,
@@ -397,16 +402,16 @@ export function NegativeWorkspace({
       copied={copiedSettings !== null}
       disabled={loading || exporting}
       onCopy={() => {
-        setCopiedSettings(
-          snapshotColorSettings(
+        setCopySource({
+          name,
+          settings: snapshotColorSettings(
             frameAdjustments.get(id) ?? defaultNegativeAdjustments,
           ),
-        );
-        showPhotoFeedback(`Settings copied from ${name}.`);
+        });
       }}
       onPaste={() => {
         if (!copiedSettings) return;
-        adjust(copiedSettings, id, 'Paste settings');
+        pasteSettings(id, copiedSettings);
         showPhotoFeedback(`Settings pasted to ${name}.`);
       }}
     />
@@ -1106,6 +1111,18 @@ export function NegativeWorkspace({
 
   return (
     <EditorWorkspace>
+      {copySource && (
+        <CopySettingsDialog
+          sourceName={copySource.name}
+          settings={copySource.settings}
+          onCancel={() => setCopySource(null)}
+          onCopy={(settings) => {
+            setCopiedSettings(settings);
+            setCopySource(null);
+            showPhotoFeedback(`Settings copied from ${copySource.name}.`);
+          }}
+        />
+      )}
       {photo && invert && resetAdjustmentsKey === documentKey && (
         <ConfirmationDialog
           title="Reset color and tone sliders?"

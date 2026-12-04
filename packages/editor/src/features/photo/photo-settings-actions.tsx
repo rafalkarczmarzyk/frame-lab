@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { ClipboardPaste, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -15,6 +16,10 @@ export function PhotoSettingsActions({
   onCopy: () => void;
   onPaste: () => void;
 }) {
+  const openCopyDialog = (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus();
+    onCopy();
+  };
   if (placement === 'sidebar')
     return (
       <div className="grid grid-cols-2 gap-2">
@@ -23,7 +28,8 @@ export function PhotoSettingsActions({
           size="sm"
           icon={<Copy aria-hidden="true" />}
           disabled={disabled}
-          onClick={onCopy}
+          aria-haspopup="dialog"
+          onClick={openCopyDialog}
         >
           Copy settings
         </Button>
@@ -42,7 +48,7 @@ export function PhotoSettingsActions({
   return (
     <>
       <Tooltip
-        content="Copy color and tone settings from this photo."
+        content="Choose which settings to copy from this photo."
         disabledTrigger={disabled}
       >
         <button
@@ -50,7 +56,8 @@ export function PhotoSettingsActions({
           className="film-roll-settings-action"
           aria-label="Copy settings"
           disabled={disabled}
-          onClick={onCopy}
+          aria-haspopup="dialog"
+          onClick={openCopyDialog}
         >
           <Copy className="size-3" aria-hidden="true" /> Copy
         </button>
@@ -58,7 +65,7 @@ export function PhotoSettingsActions({
       <Tooltip
         content={
           copied
-            ? 'Apply the copied color and tone settings to this photo.'
+            ? 'Apply the copied settings to this photo.'
             : 'Copy settings from a photo first, then paste them here.'
         }
         disabledTrigger={disabled || !copied}

@@ -15,8 +15,9 @@ import { FilmRollEnd } from '@/components/brand/film-roll-end';
 import { cn } from '@/lib/utils';
 import { orientedImageStyle } from '@/lib/oriented-image-style';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
-import { CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { Asterisk, CircleAlert, LoaderCircle, Save, X } from 'lucide-react';
 import { IconButton } from './icon-button';
+import { Tooltip } from './tooltip';
 import './film-roll.css';
 
 export interface FilmRollPhoto {
@@ -24,6 +25,7 @@ export interface FilmRollPhoto {
   src: string;
   name: string;
   orientation?: PhotoOrientation;
+  saved?: boolean;
   dirty?: boolean;
   thumbnailStatus?: 'loading' | 'failed';
 }
@@ -289,6 +291,7 @@ export function FilmRoll({
                 aria-busy={photo.thumbnailStatus === 'loading' || undefined}
                 aria-description={
                   [
+                    photo.saved && 'Saved edits',
                     photo.dirty && 'Unsaved changes',
                     photo.thumbnailStatus === 'failed' &&
                       'Thumbnail unavailable',
@@ -322,10 +325,24 @@ export function FilmRoll({
                     </span>
                   )}
                 </span>
-                {photo.dirty && (
-                  <span className="film-roll-dirty" aria-hidden="true">
-                    *
-                  </span>
+                {(photo.saved || photo.dirty) && (
+                  <Tooltip
+                    content={
+                      photo.saved && photo.dirty
+                        ? 'This photo has saved edits and newer unsaved changes.'
+                        : photo.saved
+                          ? 'Saved edits'
+                          : 'Unsaved changes'
+                    }
+                  >
+                    <span
+                      className="film-roll-edit-status film-roll-icon-background"
+                      aria-hidden="true"
+                    >
+                      {photo.saved && <Save />}
+                      {photo.dirty && <Asterisk />}
+                    </span>
+                  </Tooltip>
                 )}
                 <FilmRollFrame className="film-roll-overlay" />
               </button>
@@ -355,7 +372,12 @@ export function FilmRoll({
                     onClosePhoto(photo.id);
                   }}
                 >
-                  <X size={12} aria-hidden="true" />
+                  <span
+                    className="film-roll-icon-background"
+                    aria-hidden="true"
+                  >
+                    <X />
+                  </span>
                 </IconButton>
               )}
               {renderPhotoActions && (

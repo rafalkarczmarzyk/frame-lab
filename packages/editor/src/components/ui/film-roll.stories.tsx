@@ -152,7 +152,7 @@ export const ChangingCount: Story = {
 
 export const ThumbnailUpdates: Story = {
   render: function ThumbnailUpdates(args) {
-    const [frames, setFrames] = useState(args.photos.slice(0, 3));
+    const [frames, setFrames] = useState(args.photos.slice(0, 4));
     const [activeId, setActiveId] = useState(args.activePhotoId);
     const [loading, setLoading] = useState(true);
 
@@ -170,7 +170,8 @@ export const ThumbnailUpdates: Story = {
           photos={frames.map((photo) => ({
             ...photo,
             src: loading && photo.id === 'portrait' ? '' : photo.src,
-            dirty: photo.id === 'wildlife',
+            saved: photo.id === 'wildlife' || photo.id === 'portrait',
+            dirty: photo.id === 'wildlife' || photo.id === 'bright',
             thumbnailStatus: loading ? 'loading' : undefined,
           }))}
           activePhotoId={activeId}

@@ -331,6 +331,7 @@ export default function App() {
             src: preview?.src ?? '',
             name: item.photo.name,
             thumbnailStatus,
+            saved: edits.savedIds.has(item.id),
             dirty: edits.dirtyIds.has(item.id),
           };
         })}

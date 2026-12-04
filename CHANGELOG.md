@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Choose which inversion, tone, and color settings to copy. Pasting applies only the selected settings to the destination photo.
+- Show a disk icon on film roll thumbnails with saved edits, followed by an asterisk when there are unsaved changes.
+
 - Reset a photo’s color, tone, and inversion sliders or clear all its edits from separate buttons at the bottom of the photo tools. Both actions require confirmation.
 - Import and export portable photo edits from the desktop File menu.
 
