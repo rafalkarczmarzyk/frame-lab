@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 
@@ -27,6 +27,11 @@ export function Select({
   placeholder = 'Select…',
   ...props
 }: SelectProps) {
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  const setTrigger = useCallback((trigger: HTMLButtonElement | null) => {
+    setDialog(trigger?.closest('dialog') ?? null);
+  }, []);
+
   return (
     <SelectPrimitive.Root
       value={value}
@@ -34,6 +39,7 @@ export function Select({
       disabled={disabled}
     >
       <SelectPrimitive.Trigger
+        ref={setTrigger}
         {...props}
         className="control-field control-height flex w-full min-w-0 items-center justify-between gap-2 px-3 text-left text-xs"
       >
@@ -46,7 +52,8 @@ export function Select({
           <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal>
+      {/* A native modal makes everything outside it inert. */}
+      <SelectPrimitive.Portal container={dialog}>
         <SelectPrimitive.Content
           position="popper"
           sideOffset={5}

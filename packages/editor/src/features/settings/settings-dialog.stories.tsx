@@ -51,6 +51,30 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Form: Story = {};
+export const EditStorage: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = canvas.getByRole('dialog');
+    const storage = within(dialog).getByRole('combobox', {
+      name: 'Edit storage',
+    });
+    await userEvent.click(storage);
+    await userEvent.click(
+      await within(dialog).findByRole('option', { name: 'Next to the photo' }),
+    );
+    await expect(storage).toHaveTextContent('Next to the photo');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /^Save$/ }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Settings' }),
+    );
+    await expect(
+      canvas.getByRole('combobox', { name: 'Edit storage' }),
+    ).toHaveTextContent('Next to the photo');
+  },
+};
+
 export const SaveError: Story = {
   args: { saveFails: true },
   play: async ({ canvasElement }) => {
