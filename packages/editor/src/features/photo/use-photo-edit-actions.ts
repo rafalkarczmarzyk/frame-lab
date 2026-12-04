@@ -19,6 +19,7 @@ export function usePhotoEditActions({
   closePhoto,
   disposeRoll,
   reportError,
+  reportSaved,
   blocked,
 }: {
   frames: readonly NegativeRollFrame[];
@@ -27,6 +28,7 @@ export function usePhotoEditActions({
   closePhoto(id: string): void;
   disposeRoll(): void;
   reportError(error: string): void;
+  reportSaved(): void;
   blocked: boolean;
 }) {
   const operation = useRef(false);
@@ -96,7 +98,9 @@ export function usePhotoEditActions({
         : [];
     if (!targets.length || blocked || !start()) return;
     try {
-      reportError(await save(targets));
+      const failures = await save(targets);
+      reportError(failures);
+      if (!failures) reportSaved();
     } finally {
       finish();
     }
@@ -254,7 +258,10 @@ export function usePhotoEditActions({
         setDialogError(
           'Edits changed during the save. Save the latest edits to continue.',
         );
-      else completeClose(pending);
+      else {
+        if (dirtyTargets.length && pending.kind !== 'window') reportSaved();
+        completeClose(pending);
+      }
     } finally {
       finish();
     }

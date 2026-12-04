@@ -12,7 +12,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  Download,
+  LoaderCircle,
+  Save,
+  TriangleAlert,
+} from 'lucide-react';
 import { AppHeader } from '@/components/layout/app-header';
 import {
   AppNotification,
@@ -82,13 +88,23 @@ export default function App() {
     viewKeys,
     initialEdits,
   );
+  const [saveNotice, setSaveNotice] = useState<number | null>(null);
+  useEffect(() => {
+    if (saveNotice === null) return;
+    const timeout = window.setTimeout(() => setSaveNotice(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [saveNotice]);
   const actions = usePhotoEditActions({
     frames: session.items,
     activeId: session.activeId,
     edits,
     closePhoto,
     disposeRoll,
-    reportError: setError,
+    reportError: (message) => {
+      if (message) setSaveNotice(null);
+      setError(message);
+    },
+    reportSaved: () => setSaveNotice((previous) => (previous ?? 0) + 1),
     blocked: !!progress || !!batch,
   });
   const editPicker = useRef<HTMLInputElement>(null);
@@ -442,6 +458,16 @@ export default function App() {
         aria-busy={previewLoading}
       >
         <AppNotificationStack>
+          {saveNotice !== null && (
+            <AppNotification
+              key={saveNotice}
+              icon={<Check aria-hidden="true" />}
+              dismissLabel="Dismiss save confirmation"
+              onDismiss={() => setSaveNotice(null)}
+            >
+              File saved
+            </AppNotification>
+          )}
           {error && (
             <AppNotification
               role="alert"
