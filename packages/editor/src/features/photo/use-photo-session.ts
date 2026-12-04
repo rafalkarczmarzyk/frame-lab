@@ -257,6 +257,8 @@ export function usePhotoSession() {
         for (const [index, file] of files.entries()) {
           if (generation.current !== token) break;
           let loaded: LoadedPhoto | undefined;
+          let unclaimedStorage:
+            ReturnType<typeof createPhotoEditStorage> | undefined;
           try {
             const isRaw = !!platform().decodeCr3 && /\.cr3$/iu.test(file.name);
             let source = file;
@@ -290,6 +292,18 @@ export function usePhotoSession() {
             if (!loaded) break;
             if (generation.current !== token) break;
             const editStorage = createPhotoEditStorage(file, loaded.sourceFile);
+            unclaimedStorage = editStorage;
+            const sourceIdentity = await editStorage.identity();
+            if (generation.current !== token) break;
+            if (
+              state.current.items.some(
+                (frame) => frame.sourceIdentity === sourceIdentity,
+              )
+            ) {
+              failures.push(`${file.name} is already open.`);
+              continue;
+            }
+
             const savedEdits = await editStorage
               .read()
               .catch((error: unknown) => {
@@ -298,13 +312,11 @@ export function usePhotoSession() {
                 );
                 return undefined;
               });
-            if (generation.current !== token) {
-              editStorage.release();
-              break;
-            }
+            if (generation.current !== token) break;
             const id = createId();
             const item = {
               id,
+              sourceIdentity,
               editStorage,
               savedEdits,
               file: loaded.sourceFile,
@@ -317,6 +329,7 @@ export function usePhotoSession() {
               ...state.current,
               items: [...state.current.items, item],
             });
+            unclaimedStorage = undefined;
             const thumbnailPhoto = loaded;
             if (!activated) {
               activated = true;
@@ -349,12 +362,10 @@ export function usePhotoSession() {
             );
           } finally {
             loaded?.dispose();
+            unclaimedStorage?.release();
+            if (generation.current === token)
+              setProgress({ done: index + 1, total: files.length });
           }
-          if (generation.current === token)
-            setProgress({
-              done: index + 1,
-              total: files.length,
-            });
         }
       } finally {
         if (generation.current === token) {

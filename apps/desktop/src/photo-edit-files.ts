@@ -51,16 +51,18 @@ export class PhotoEditFiles {
     this.directory = directory;
   }
 
-  register(owner: number, pathname: unknown) {
+  async register(owner: number, pathname: unknown) {
     if (
       typeof pathname !== 'string' ||
       !isAbsolute(pathname) ||
       !/\.(?:cr3|png|jpe?g)$/iu.test(pathname)
     )
       throw Error('This photo has no supported filesystem location.');
+    const canonicalPath = await realpath(pathname);
+    const identity = createHash('sha256').update(canonicalPath).digest('hex');
     const token = randomUUID();
     this.sources.set(token, { owner, pathname: normalize(pathname) });
-    return token;
+    return { token, identity };
   }
 
   release(owner: number, token: string) {

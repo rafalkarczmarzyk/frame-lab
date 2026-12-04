@@ -7,7 +7,7 @@ import type { FrameEdits } from './use-frame-edits';
 import { platform } from '@/lib/platform';
 
 export interface DesktopPhotoEdits {
-  register(file: File): Promise<string>;
+  register(file: File): Promise<{ token: string; identity: string }>;
   release(token: string): void;
   read(token: string): Promise<{ name: string; source: string } | undefined>;
   write(token: string, document: string): Promise<void>;
@@ -20,6 +20,7 @@ export interface DesktopPhotoEdits {
 }
 
 export interface PhotoEditStorage {
+  identity(): Promise<string>;
   read(): Promise<FrameEdits | undefined>;
   write(edits: FrameEdits): Promise<void>;
   download(edits: FrameEdits): Promise<void>;
@@ -62,9 +63,10 @@ export function createPhotoEditStorage(
 ): PhotoEditStorage {
   const service = platform().photoEdits;
   const filename = original.name + photoEditExtension;
-  let registered: Promise<string> | undefined;
+  let registered: ReturnType<DesktopPhotoEdits['register']> | undefined;
   let hashed: Promise<string> | undefined;
-  const token = () => (registered ??= service!.register(original));
+  const registration = () => (registered ??= service!.register(original));
+  const token = async () => (await registration()).token;
   const fingerprint = () =>
     (hashed ??= source
       .arrayBuffer()
@@ -99,6 +101,16 @@ export function createPhotoEditStorage(
   };
 
   return {
+    async identity() {
+      if (service) {
+        const identity = await registration().then(
+          ({ identity }) => identity,
+          () => undefined,
+        );
+        if (identity) return `path:${identity}`;
+      }
+      return `content:${await fingerprint()}`;
+    },
     async read() {
       let stored: StoredFile | undefined;
       if (service) {
@@ -152,7 +164,7 @@ export function createPhotoEditStorage(
     release() {
       if (service && registered)
         void registered.then(
-          (value) => service.release(value),
+          ({ token }) => service.release(token),
           () => {},
         );
     },

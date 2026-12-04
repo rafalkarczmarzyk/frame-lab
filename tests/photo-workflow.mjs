@@ -48,6 +48,12 @@ export async function checkPhotoWorkflow(page, resize) {
   await expect(preview(page, landscapeName)).toBeVisible();
   await expect(frame(page, landscapeName)).toBeVisible();
 
+  await choosePhotos(page, landscape);
+  await expect(page.getByRole('alert')).toContainText(
+    `${landscapeName} is already open.`,
+  );
+  await expect(frame(page, landscapeName)).toHaveCount(1);
+
   await choosePhotos(page, [portrait, fixture('synthetic-detail.jpg')]);
   await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
     3,

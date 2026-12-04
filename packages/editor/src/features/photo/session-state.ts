@@ -15,6 +15,7 @@ export interface SessionPhoto extends PhotoFrame {
   editor: SessionDocument;
 }
 export interface NegativeRollFrame extends PhotoFrame {
+  sourceIdentity?: string;
   editStorage?: PhotoEditStorage;
   savedEdits?: FrameEdits;
   mayHaveTransparency?: boolean;
