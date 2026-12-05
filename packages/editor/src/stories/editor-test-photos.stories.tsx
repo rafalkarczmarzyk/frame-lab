@@ -319,7 +319,7 @@ function MixedImageExample() {
         await Promise.all([
           import('@/features/caption/image-assets'),
           import('../../../core/src/inline-image'),
-          import('../../../../public/favicon.svg'),
+          import('../../../../apps/desktop/framelab.icon/Assets/frame lab concept.svg'),
           import('@/assets/graphics/framelab-composer-icon.png'),
         ]);
       const images = await Promise.all(

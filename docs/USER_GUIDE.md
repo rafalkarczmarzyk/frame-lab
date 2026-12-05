@@ -76,5 +76,5 @@ menu to save the roll as a ZIP with one image per frame.
 Export renders from the full-resolution source on demand and applies each
 frame's crop, corrections and orientation. For RAW files, the exported
 dimensions before cropping follow the RAW decoder's output and can differ
-from the nominal dimensions shown in Finder. Source metadata
+from the nominal dimensions reported by file managers. Source metadata
 is not copied and the original files remain unchanged.

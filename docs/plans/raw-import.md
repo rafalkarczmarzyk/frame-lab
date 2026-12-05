@@ -1,6 +1,7 @@
 # Import RAW na desktopie i w przeglądarce
 
-Stan: implementacja · branch `codex/raw-import` · 2026-12-04.
+Stan: import dostępny w kodzie. Poprawka pakowania jest lokalna, a odbiór
+gotowych artefaktów i zakresu dekoderów pozostaje otwarty.
 
 ## Zakres i zgodność
 
@@ -19,48 +20,31 @@ Stan: implementacja · branch `codex/raw-import` · 2026-12-04.
   dekoderów i ich zależności w WebAssembly. Brak zgodności któregokolwiek
   wariantu z pełną konfiguracją wymaga zgłoszenia i rozstrzygnięcia przed
   odbiorem. Zdjęcia są przetwarzane lokalnie.
-- Obecna wersja to 0.0.1-alpha, a docelowa pierwsza beta to 0.1.0-beta.
-  Warunkiem przejścia do bety jest potwierdzone działanie FrameLaba, w tym
-  importu RAW w uzgodnionym zakresie, na Windowsie, macOS, Linuksie i w webie.
-  Format plików .framelab pozostaje w v1,
-  bez migracji i zmiany powiązań istniejących zdjęć.
+- Format plików `.framelab` pozostaje w v1, bez migracji i zmiany powiązań
+  istniejących zdjęć.
 
 ## Kryteria i wynik
 
 | AC | Obserwowalne zachowanie | Weryfikacja | Wynik |
 | -- | ----------------------- | ----------- | ----- |
-| AC-01 | Wybór plików, przeciąganie i import mieszanej rolki przyjmują RAW, JPEG i PNG. Desktop otwiera też RAW przez menu, historię i skojarzenie plików, gdzie jest dostępne. Każda platforma obsługuje ten sam zakres RAW co pełna konfiguracja wybranej wersji LibRaw. | Porównanie wersji i opcji kompilacji z pełną konfiguracją LibRaw oraz import tych samych rzeczywistych próbek, w tym formatów wymagających opcjonalnych dekoderów, w przeglądarce i na trzech systemach desktopowych. | Częściowo potwierdzone przez użytkownika: CR3 na desktopie macOS i w Safari. |
+| AC-01 | Wybór plików, przeciąganie i import mieszanej rolki przyjmują RAW, JPEG i PNG. Desktop otwiera też RAW przez menu i historię. Skojarzenia plików wymagają oddzielnego potwierdzenia. Każda platforma obsługuje ten sam zakres RAW co pełna konfiguracja wybranej wersji LibRaw. | Porównanie wersji i opcji kompilacji z pełną konfiguracją LibRaw oraz import tych samych rzeczywistych próbek, w tym formatów wymagających opcjonalnych dekoderów, w przeglądarce i na trzech systemach desktopowych. | Użytkownik potwierdził CR3 na desktopie macOS i w Safari oraz zgłosił błąd importu z Windows portable 0.1.1-beta. Odbiór poprawionych paczek pozostaje otwarty. |
 | AC-02 | Podgląd, orientacja, detal i eksport pojedynczy oraz ZIP działają dla RAW, również bez osadzonego podglądu. Konwersja korzysta z danych liniowych, a eksport zachowuje pełną rozdzielczość klatki z uwzględnieniem kadru. | Porównanie z dotychczasowym CR3, próbkami różnych aparatów i wariantów kompresji oraz odczyt wymiarów i głębi wynikowego TIFF. | Niewykonane |
 | AC-03 | Uszkodzony lub nieobsługiwany RAW wyświetla czytelny błąd bez blokowania pozostałych zdjęć. Zmiana klatki i anulowanie eksportu nie pozostawiają aktywnego dekodowania. | Próbki błędów, duży RAW, mieszana rolka i anulowanie w trakcie pracy. | Niewykonane |
 | AC-04 | Istniejące pliki .framelab dla CR3 i obrazów JPEG/PNG zachowują zapisane korekty; aplikacja działa bez wysyłania zdjęć do sieci. | Ponowne otwarcie zdjęć z istniejącymi korektami i obserwacja żądań sieciowych. | Niewykonane |
 
-## Etapy
+## Stan pakowania i pozostałe kontrole
 
-Użytkownik zlecił implementację wszystkich etapów RAW z lokalnym commitem po
-każdym, bez czekania na odbiór między etapami.
-
-1. **macOS.** Uogólnić identyfikację i dekodowanie CR3 do wspólnego interfejsu
-   RAW: rozpoznanie po zawartości, podgląd, orientacja, liniowy RGB16 w pełnej
-   rozdzielczości i anulowanie. Podłączyć go od importu do eksportu. Sprawdzić
-   opcje używanej kompilacji LibRaw i zweryfikować reprezentatywne warianty,
-   w tym dotychczasowe CR3.
-   Implementacja ścieżki macOS gotowa; typecheck przeszedł, próby z aparatami
-   i pełna zgodność kompilacji dekompresorów pozostają do potwierdzenia.
-2. **Windows i Linux.** Dołączyć natywny LibRaw z tą samą wersją i zakresem
-   dekoderów do obu paczek. Użyć interfejsu z etapu macOS. Sprawdzić gotowe
-   paczki na tych samych plikach. Integracja paczek gotowa, typecheck przeszedł.
-   Uruchomienie paczek Windows/Linux i dokładny zakres kompilacji do potwierdzenia.
-3. **Web.** Podłączyć LibRaw w WebAssembly przez ten sam interfejs. Sprawdzić
-   zgodność opcjonalnych dekoderów, limity pamięci, anulowanie i eksport dużych
-   RAW-ów. Build web przechodzi i zawiera workery i plik WASM. Obecny web
-   korzysta z LibRaw 0.22.1, desktop z 0.22.3. Wspólny komplet opcjonalnych
-   dekoderów i obsługa większych RAW-ów pozostają otwarte. Dotychczasowe
-   limity wejścia to 100 MB i 50 MP. Web wymaga nagłówków COOP i COEP.
-4. Po potwierdzeniu działania na czterech platformach przygotować pierwszą
-   betę na osobne polecenie. W ramach tego etapu odwzorować aktualny pipeline
-   wydań FrameNote, w tym wyzwalacze i automatyczne buildy, sposób utrzymania
-   changeloga i synchronizacji wersji oraz obsługę artefaktów wydań. Przed
-   wdrożeniem porównać konfigurację obu repozytoriów. Użyć identyfikatorów,
-   ścieżek i sekretów właściwych dla FrameLaba.
-
-Weryfikację automatyczną uruchomić po wyraźnym zleceniu.
+- W wydaniu 0.1.1-beta katalog LibRaw był przypisany tylko do konfiguracji
+  pakowania macOS. W uruchomieniu deweloperskim ścieżka do lokalnej kopii
+  LibRaw była ustawiana przez launcher. To tłumaczy różnicę między
+  działającym importem z terminala a błędem w pobranym Windows portable.
+  Konfiguracja wydania pomijała ten katalog także w AppImage.
+- Lokalna poprawka dołącza do każdej paczki komplet narzędzi LibRaw i ich
+  plików towarzyszących przygotowanych dla danego systemu. Po spakowaniu
+  aplikacji skrypt porównuje zawartość dołączonych plików z przygotowanym
+  zestawem. Gotowe artefakty wymagają prób importu i eksportu.
+- Desktop używa LibRaw 0.22.3, a web LibRaw 0.22.1 w WebAssembly. Wspólny komplet
+  opcjonalnych dekoderów i obsługa większych RAW-ów pozostają do potwierdzenia.
+  Dotychczasowe limity wejścia to 100 MB i 50 MP. Web wymaga nagłówków COOP i COEP.
+- Zakres sprawdzania gotowych paczek i buildu webowego opisuje
+  [instrukcja deweloperska](../DEVELOPMENT.md).

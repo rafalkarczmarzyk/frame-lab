@@ -5,8 +5,8 @@ color negatives. Photos are processed locally. The interface is English.
 
 ## First iteration
 
-- Import JPEG or PNG scans individually or in batches and append to the current roll.
-- On macOS, import Canon CR3 files using the system RAW decoder for the preview.
+- Import RAW (including Canon CR3), JPEG, and PNG individually or in batches and
+  append them to the current roll.
 - Automatically preview a color negative as a positive. Optionally sample the
   unexposed film edge in **Inversion** to calibrate the current frame.
 - Open **Analysis area** in **Inversion** to inspect the part of the scan used

@@ -18,7 +18,7 @@ import { InspectorSection } from '@/components/layout/inspector-section';
 import { CaptionToken } from '../editor/token-extension';
 import { templateDocument } from '../editor/template-document';
 import pngUrl from '@/assets/graphics/framelab-composer-icon.png';
-import svgUrl from '../../../../../../public/favicon.svg';
+import svgUrl from '../../../../../../apps/desktop/framelab.icon/Assets/frame lab concept.svg';
 
 const SelectedImageContext = createContext<number | null>(null);
 

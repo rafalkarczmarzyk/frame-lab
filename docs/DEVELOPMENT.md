@@ -29,13 +29,12 @@ browser suites sequentially. Review visual changes before accepting references.
 See [visual scenarios](UI_VISUAL_TESTS.md).
 
 The browser export scenario checks TIFF dimensions, bit depth and XMP in a
-single download and in a roll ZIP. The macOS RAW check uses real CR3 files:
-switch frames while detail is loading, cancel a roll export, then save again.
-
-At the export refactor checkpoint, typecheck and the web, desktop and
-Storybook builds passed. The browser export scenario and the macOS RAW
-cancellation check had yet to run. Full lint reported existing
-`no-control-regex` and `no-undef` errors.
+single download and in a roll ZIP. Verify RAW import and export with the same
+real RAW samples in each desktop package and the web build. Switch frames
+while detail is loading, cancel a roll export, then save again. Launch the
+actual DMG-installed app, portable EXE, and AppImage when checking packages.
+The current package smoke checks cover startup and JPEG import. Record RAW
+verification separately for each package.
 
 `apps/web` and `apps/desktop` mount the editor in `packages/editor`;
 `packages/core` holds shared models and platform-independent logic.

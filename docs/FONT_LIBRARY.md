@@ -65,7 +65,7 @@ Desktop font rows show a muted App or System badge. Hovering a source badge
 explains whether the font is included with FrameNote or installed on this computer;
 system fonts may be unavailable on another device or in the web app. Web hides source badges.
 Selection uses the row highlight without a separate Selected badge on either platform.
-On macOS the native catalog is read at startup; restart after installing fonts.
+The desktop app reads the system font catalog at startup. Restart FrameLab after installing fonts.
 Only actual installed faces are used. Bundled families take precedence on name
 collisions. Web does not enumerate local fonts or request font permissions.
 

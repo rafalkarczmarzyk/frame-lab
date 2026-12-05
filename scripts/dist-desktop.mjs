@@ -4,7 +4,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { build, Platform, Arch } from 'electron-builder';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { stageDesktopLegal } from './stage-desktop-legal.mjs';
 import { verifyPackagedLegal } from './verify-packaged-legal.mjs';
@@ -59,6 +67,10 @@ await writeFile(
   ),
 );
 await stageDesktopLegal(stage);
+const appIcon = resolve(
+  root,
+  'packages/editor/src/assets/graphics/framelab-macos-icon.png',
+);
 await build({
   projectDir: stage,
   targets: target.createTarget(undefined, arch),
@@ -85,18 +97,26 @@ await build({
       'PHOTOGRAPHS.txt',
     ],
     asar: true,
-    afterPack(context) {
+    extraResources: [{ from: libraw, to: 'libraw' }],
+    async afterPack(context) {
       const resources =
         process.platform === 'darwin'
           ? `${context.appOutDir}/FrameLab.app/Contents/Resources`
           : `${context.appOutDir}/resources`;
       verifyPackagedLegal(resources);
+      for (const name of await readdir(libraw)) {
+        const [source, packaged] = await Promise.all([
+          readFile(join(libraw, name)),
+          readFile(join(resources, 'libraw', name)),
+        ]);
+        if (!source.equals(packaged))
+          throw Error(`Packaged LibRaw file differs: ${name}`);
+      }
     },
     npmRebuild: false,
     artifactName: 'FrameLab-${version}-${os}-${arch}.${ext}',
     mac: {
       target: ['dmg'],
-      extraResources: [{ from: libraw, to: 'libraw' }],
       icon: resolve(
         root,
         useComposer
@@ -121,17 +141,14 @@ await build({
     },
     win: {
       target: ['portable'],
-      icon: resolve(root, 'public/favicon.ico'),
+      icon: appIcon,
       artifactName: 'FrameLab-${version}-win-${arch}-portable.${ext}',
     },
     portable: { requestExecutionLevel: 'user' },
     linux: {
       target: ['AppImage'],
       category: 'Graphics',
-      icon: resolve(
-        root,
-        'packages/editor/src/assets/graphics/framelab-macos-icon.png',
-      ),
+      icon: appIcon,
       executableName: 'framelab',
     },
   },

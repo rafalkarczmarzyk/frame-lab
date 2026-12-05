@@ -32,8 +32,8 @@ podglądu z eksportem TIFF na CR3.
   nadają się do ponownej kalibracji, edytor zatwierdza obszar, zachowuje
   **Red Ratio** i **Blue Ratio** oraz prosi o ponowne próbkowanie. Całość
   można cofnąć.
-- Ustawienie jest lokalne dla klatki w bieżącej sesji. Zakres obejmuje JPEG
-  i PNG na webie i desktopie oraz CR3 na macOS, bez zmian formatu presetów,
+- Ustawienie jest lokalne dla klatki w bieżącej sesji. Zakres obejmuje wszystkie
+  obsługiwane pliki RAW, JPEG i PNG, bez zmian formatu presetów,
   kopiowania ustawień koloru, wyboru obszaru dla całej rolki i automatycznego
   wykrywania granic klatki. W trybie **None** kontrolka jest niedostępna.
 

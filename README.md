@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="packages/editor/src/assets/graphics/framelab-macos-icon.png" alt="FrameLab macOS app icon" width="160" height="160" />
+  <img src="packages/editor/src/assets/graphics/framelab-macos-icon.png" alt="FrameLab app icon" width="160" height="160" />
 </p>
 
 <h1 align="center">FrameLab</h1>
@@ -29,7 +29,7 @@ The web and Electron apps share the same editor.
 
 ## Features
 
-- Import camera RAW, JPEG, and PNG scans individually or in batches. RAW support depends on the LibRaw decoder bundled for each platform.
+- Import camera RAW, JPEG, and PNG scans individually or in batches. FrameLab uses LibRaw to decode RAW photos.
 - Automatically invert color negatives and refine the conversion by sampling the film base or neutral spots.
 - Adjust color and tone, crop, rotate, and flip frames. Inspect details with the Navigator and RGB histogram.
 - Switch between frames in a film roll and save per-photo edits in portable `.framelab` files.

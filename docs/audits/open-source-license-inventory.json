@@ -1962,14 +1962,6 @@
       "sha256": "535b53bd1b046b88f8f2e59729dc50bb23e7ee449c1206667fabd7958ce4abda"
     },
     {
-      "path": "public/favicon.ico",
-      "sha256": "8b9ddb71c0a7726267119e2283feba0a8f32ddb65a4149e1611329b22b890f0a"
-    },
-    {
-      "path": "public/favicon.svg",
-      "sha256": "f44e7c5ce857ab68497bae88fdd4122f183cb9c4de1f443c819bdd12f61c20f3"
-    },
-    {
       "path": "public/fonts/google/archivoblack/ArchivoBlack-Regular.woff2",
       "sha256": "23ee8584e15d056a0b3c7653c65a89e2940c5a18560f712812ca6b87a0c0f207"
     },

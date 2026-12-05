@@ -7,6 +7,18 @@ Komendy i weryfikację opisuje [DEVELOPMENT](docs/DEVELOPMENT.md).
 
 ## Zakres i decyzje
 
+FrameLab ma ten sam zakres funkcji na macOS, Windowsie, Linuksie i w webie.
+Na desktopie każda funkcja musi działać z gotowej paczki na wszystkich trzech
+systemach, z dołączonymi zależnościami. W webie stosuj odpowiedniki przeglądarkowe.
+Różnice są dopuszczalne w zakresie wynikającym z ograniczonego dostępu
+przeglądarki do systemu plików. Przy weryfikacji wydania sprawdzaj wspólne
+funkcje w gotowych paczkach i w buildzie webowym. Uruchomienie deweloperskie
+nie zastępuje sprawdzenia paczki.
+
+W dokumentacji i changelogu opisuj wspólne funkcje bez przypisywania ich
+do konkretnego systemu. Nazwę systemu podawaj przy różnicach technicznych,
+takich jak format paczki lub skróty klawiszowe.
+
 Zmiany desktopu, webu i wspólnych modeli prowadź według
 [change-workflow](docs/workflows/change-workflow/SKILL.md): implementacja,
 ocena użytkownika, poprawki i potwierdzenie następnego etapu.

@@ -12,12 +12,11 @@ Gałąź: `codex/progressive-cr3-import`.
 - Selektor **Process** dla rolki. Pierwsza opcja to **Color Negative**, dla
   typowego kolorowego negatywu skanowanego na białym świetle. Proces wybiera
   sposób przetwarzania obrazu, niezależnie od formatu pliku wejściowego.
-- Desktop jest priorytetem. Pierwszy odbiór jakości i wydajności na macOS,
-  z CR3 z Canon EOS R6 Mark II. Desktop i web współdzielą interfejs React,
-  model ustawień i silnik konwersji. Web ma działać lokalnie z JPEG/PNG
-  oraz z RAW po potwierdzeniu zgodności i wydajności adaptera WASM.
-  Gotowość webowego RAW nie blokuje odbioru desktopu. Format presetów
-  pozostaje poza zakresem.
+- Desktop i web współdzielą interfejs React, model ustawień i silnik
+  konwersji. Proces działa lokalnie z obsługiwanymi plikami RAW, JPEG i PNG.
+  Próbka referencyjna do oceny jakości to CR3 z Canon EOS R6 Mark II.
+  Otwarte kontrole dekoderów opisuje [plan importu RAW](raw-import.md).
+  Format presetów pozostaje poza zakresem.
 - Obrót o 90° w lewo i w prawo, odbicie poziome i pionowe, reset orientacji.
   Edycje są niedestrukcyjne. Dane sprzętu rejestrującego skan i dane analogowego
   zdjęcia są osobnymi elementami modelu.
@@ -130,8 +129,8 @@ pomiarze bazowym: pierwsza miniatura poniżej 1 s, pozytyw aktywnej
 klatki poniżej 3 s, powrót z cache poniżej 150 ms, reakcja suwaka
 poniżej 50 ms dla podglądu roboczego.
 
-Import i widok klatki na macOS korzystają z osadzonego JPEG, jeśli
-FrameLab znajduje rozpoznany podgląd Canon. Po wyświetleniu JPEG aktywna
+Import i widok klatki korzystają z osadzonego JPEG, gdy
+FrameLab rozpozna użyteczny podgląd w pliku RAW. Po wyświetleniu JPEG aktywna
 klatka dekoduje RAW w tle i podmienia obraz z zachowaniem kadru. Wybór
 klatki i zoom pozostają dostępne. Wynik nieaktualnego dekodowania jest
 odrzucany. Pliki bez użytecznego JPEG korzystają z pełnego dekodowania

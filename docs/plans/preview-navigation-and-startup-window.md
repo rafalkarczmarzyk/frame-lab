@@ -26,7 +26,7 @@ Stan: wdrożone, do oceny na urządzeniu, 2026-11-11. Zakres autoryzowany: wszys
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC-01 | Pinch szybciej przybliża detal, a mały ruch pozwala skorygować skalę. Pan jest trochę szybszy na obu osiach.                                                                              | Test obliczeń i próba na fizycznym trackpadzie w desktopie i Chromium. Próba kółka z modyfikatorem.                                                                  |
 | AC-02 | Suwak jest widoczny obok Undo/Redo lub w drugim rzędzie. Procent i pozycja obu suwaków aktualizują się po geście, Fit i zmianie zdjęcia. Suwak działa klawiaturą i nie dodaje wpisu Undo. | Próba w szerokim i wąskim oknie, Storybook dla nowej kontrolki, istniejące sceny `pnpm test:visual` i test JPG.                                                      |
-| AC-03 | Na MacBooku 14″ widać fragment okna Findera obok FrameNote i da się przeciągnąć plik bez ręcznego zmniejszania okna. Na monitorze 4K obowiązuje ten sam limit.                            | Test geometrii na przykładowych obszarach roboczych. Ręczna próba na ekranie wbudowanym i monitorze 4K, także po jego odłączeniu i z włączonym zapamiętywaniem okna. |
+| AC-03 | Po starcie obok FrameLab widać fragment menedżera plików. Da się przeciągnąć zdjęcie bez ręcznego zmniejszania okna. Na monitorze 4K obowiązuje ten sam limit.                            | Test geometrii na przykładowych obszarach roboczych. Ręczna próba na ekranie wbudowanym i monitorze 4K, także po jego odłączeniu i z włączonym zapamiętywaniem okna. |
 
 ## Wynik i odbiór
 
@@ -40,8 +40,7 @@ Stan: wdrożone, do oceny na urządzeniu, 2026-11-11. Zakres autoryzowany: wszys
 - Natywny smoke macOS przeszedł, w tym konfiguracja, trwałość, odzyskiwanie
   i geometria. Asercja restartu sprawdza start bez maksymalizacji zgodnie
   z aktualnym zachowaniem. Kontrola 100 fontów i plików licencji przeszła.
-- Odbiór: uruchomić `pnpm desktop:preview`, sprawdzić przeciągnięcie zdjęcia
-  z Findera na ekranie wbudowanym, odruchową czułość trackpada i kółka oraz
-  dostępność suwaka przy małej szerokości okna. Porównać start na monitorze 4K.
-- Odbiór na Windows i Linux: sprawdzić start przy zapisanym zmaksymalizowanym
-  oknie oraz po zmianie monitora.
+- Odbiór na każdym wspieranym systemie: przeciągnąć zdjęcie z menedżera
+  plików, sprawdzić czułość trackpada i kółka oraz dostępność suwaka przy
+  małej szerokości okna. Porównać start na mniejszym ekranie i monitorze 4K,
+  przy zapisanym zmaksymalizowanym oknie oraz po zmianie monitora.

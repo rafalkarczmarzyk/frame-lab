@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Replace the original film-frame icon with the FrameLab monogram throughout the app.
+- Bundle LibRaw and its runtime files in every desktop package and verify their presence during packaging so RAW import works out of the box.
+
 ## [0.1.1-beta] - 2026-12-04
 
 ### Changed

@@ -14,7 +14,7 @@ do balansu z jednego pola, a Pick film base nadal próbkuje nienaświetloną mas
 
 Auto szacuje bazę z 99. percentyla każdego kanału i używa stałych proporcji
 wykładników RGB. Domyślne wartości nowych kontrolek mają odtwarzać ten wynik.
-Plan obejmuje JPEG i PNG w webie i na desktopie oraz CR3 na macOS.
+Inwersja obejmuje wszystkie obsługiwane pliki RAW, JPEG i PNG.
 Kalibracja rolki pozostaje [odłożona](../NICE_TO_HAVE.md#kalibracja-rolki).
 [Obszar analizy](analysis-area.md) ma osobny plan. Output Level i Cool/Warm
 pozostają osobnymi kandydaturami do oceny.
