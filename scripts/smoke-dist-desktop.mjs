@@ -52,6 +52,7 @@ try {
     env,
   });
   const page = await app.firstWindow();
+  page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('dialog', (dialog) => dialog.accept());
@@ -77,17 +78,29 @@ try {
   const exportButton = await prepareRawExport(page);
   await exportButton.click();
   await expect
-    .poll(() =>
-      readFile(output).then(
-        (bytes) => bytes.length,
-        () => 0,
-      ),
+    .poll(
+      () =>
+        readFile(output).then(
+          (bytes) => bytes.length,
+          () => 0,
+        ),
+      { timeout: 15_000 },
     )
     .toBeGreaterThan(0);
   verifyRawTiff(await readFile(output));
   expect(errors).toEqual([]);
 } finally {
-  await app?.close();
+  if (app) {
+    // The smoke profile can contain unsaved edits after rotating the RAW.
+    // Exit the isolated process without opening the interactive close prompt.
+    const closed = app.waitForEvent('close', { timeout: 15_000 });
+    await app
+      .evaluate(({ app }) => {
+        setImmediate(() => app.exit(0));
+      })
+      .catch(() => app.process().kill());
+    await closed;
+  }
   if (mounted) execFileSync('hdiutil', ['detach', mount]);
   await rm(profile, { recursive: true, force: true });
 }

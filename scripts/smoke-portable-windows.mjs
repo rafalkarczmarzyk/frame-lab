@@ -60,6 +60,7 @@ try {
   const context = browser.contexts()[0];
   await context.setOffline(true);
   const page = context.pages()[0] || (await context.waitForEvent('page'));
+  page.setDefaultTimeout(15_000);
   await expect(page).toHaveTitle('FrameLab');
   const about = page.getByRole('button', { name: 'Close about FrameLab' });
   await expect(about).toBeVisible();
@@ -72,7 +73,6 @@ try {
   ).toBeEnabled();
   await prepareRawExport(page);
 } finally {
-  await browser?.close();
   if (child.pid) {
     try {
       execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
@@ -82,6 +82,7 @@ try {
       /* Already closed. */
     }
   }
+  await browser?.close();
   await rm(root, {
     recursive: true,
     force: true,
