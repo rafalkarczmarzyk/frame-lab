@@ -89,8 +89,18 @@ try {
     .toBeGreaterThan(0);
   verifyRawTiff(await readFile(output));
   expect(errors).toEqual([]);
+} catch (error) {
+  console.error(error);
+  throw error;
 } finally {
-  if (app) {
+  if (app && process.platform === 'win32') {
+    const child = app.process();
+    if (child.exitCode === null && child.pid) {
+      execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        timeout: 10_000,
+      });
+    }
+  } else if (app) {
     // The smoke profile can contain unsaved edits after rotating the RAW.
     // Exit the isolated process without opening the interactive close prompt.
     const closed = app.waitForEvent('close', { timeout: 15_000 });
