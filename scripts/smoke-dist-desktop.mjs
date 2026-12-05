@@ -112,5 +112,10 @@ try {
     await closed;
   }
   if (mounted) execFileSync('hdiutil', ['detach', mount]);
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 500,
+  });
 }
