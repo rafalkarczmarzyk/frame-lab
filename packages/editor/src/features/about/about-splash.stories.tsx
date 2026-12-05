@@ -25,7 +25,7 @@ const meta = {
       story: { inline: false, height: '800px' },
       description: {
         component:
-          'Shared web and desktop About: one continuous photograph cropped to keep the bird visible and the right fence post outside the frame, with a dark frosted information overlay on the left. Licenses replaces the content without resizing the dialog and blurs the same photo underneath. Includes version/build, project links and the offline license reader, including native runtime notices in packaged desktop builds. Close with X, Escape or the backdrop; initial focus is neutral. Back to About restores focus to Licenses.',
+          'Shared web and desktop About: a jay photograph behind the frosted information panel, with the bird framed on the right at wider sizes. Licenses replaces the content without resizing the dialog and blurs the same photo underneath. Includes version/build, project links and the offline license reader, including native runtime notices in packaged desktop builds. Close with X, Escape or the backdrop; initial focus is neutral. Back to About restores focus to Licenses.',
       },
     },
   },

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { prepareRawExport, verifyRawTiff } from '../tests/photo-workflow.mjs';
 
 function readTiff(file: Buffer) {
   expect(file.toString('ascii', 0, 2)).toBe('II');
@@ -39,6 +40,18 @@ function readZip(file: Buffer) {
   expect(file.readUInt32LE(offset)).toBe(0x02014b50);
   return output;
 }
+
+test('decodes a RAW without an embedded preview and saves a rotated 16-bit TIFF', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const exportButton = await prepareRawExport(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    exportButton.click(),
+  ]);
+  verifyRawTiff(await readFile(await download.path()));
+});
 
 test('exports a cropped 16-bit TIFF and preserves individual frame settings in ZIP', async ({
   page,

@@ -75,9 +75,8 @@ test('photo actions while reviewing a roll', async ({ page }) => {
 
 test('about and project branding', async ({ page }) => {
   await page.goto('/');
-  await page
-    .getByRole('button', { name: 'About FrameLab', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'FrameLab', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'About FrameLab' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await shot(page, 'about');
 });

@@ -1,3 +1,4 @@
+import { AppMenu } from '@/components/layout/app-menu';
 import {
   type useFrameEdits,
   defaultCrop,
@@ -39,7 +40,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ChartNoAxesCombined,
+  ChartNoAxesColumn,
   Check,
   CircleAlert,
   Contrast,
@@ -198,6 +199,7 @@ export function NegativeWorkspace({
   showPhotoFeedback,
   zoomHost,
   historyHost,
+  editMenuHost,
   presetToolbarHost,
   loading = false,
   loadingLabel,
@@ -229,6 +231,7 @@ export function NegativeWorkspace({
   ) => ReactNode;
   zoomHost?: HTMLElement | null;
   historyHost?: HTMLElement | null;
+  editMenuHost?: HTMLElement | null;
   presetToolbarHost?: HTMLElement | null;
   loading?: boolean;
   loadingLabel?: string;
@@ -1107,6 +1110,31 @@ export function NegativeWorkspace({
           }}
         />
       )}
+      {editMenuHost &&
+        createPortal(
+          <AppMenu
+            label="Edit"
+            items={[
+              {
+                label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
+                disabled: historyDisabled || !canUndo,
+                onSelect: () => restoreHistory('undo'),
+              },
+              {
+                label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
+                disabled: historyDisabled || !canRedo,
+                onSelect: () => restoreHistory('redo'),
+              },
+              {
+                label: 'Clear all edits…',
+                disabled: !canClearEdits,
+                separatorBefore: true,
+                onSelect: onClearEdits,
+              },
+            ]}
+          />,
+          editMenuHost,
+        )}
       {historyHost &&
         createPortal(
           <HistoryControls
@@ -1133,18 +1161,16 @@ export function NegativeWorkspace({
                 onZoom={navigation.zoom}
               />
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<ChartNoAxesCombined aria-hidden="true" />}
+            <IconButton
+              label="Histogram RGB"
               aria-controls={histogramId}
               aria-pressed={histogramVisible && !!photo}
               disabled={!photo}
-              className="whitespace-nowrap aria-pressed:bg-tone-hover"
+              className="aria-pressed:bg-tone-hover"
               onClick={() => setHistogramVisible((visible) => !visible)}
             >
-              Histogram RGB
-            </Button>
+              <ChartNoAxesColumn aria-hidden="true" />
+            </IconButton>
           </div>,
           zoomHost,
         )}

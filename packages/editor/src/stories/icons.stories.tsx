@@ -109,7 +109,7 @@ const customIcons: IconEntry[] = [
   {
     name: 'FrameLabLogo',
     Icon: FrameLabLogo,
-    usage: 'Full brand wordmark in the application header.',
+    usage: 'Official icon and wordmark in About and the empty photo canvas.',
   },
   {
     name: 'PhotoIcon',

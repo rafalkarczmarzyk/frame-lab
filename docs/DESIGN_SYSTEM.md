@@ -87,7 +87,8 @@ Nie wykrywaj platformy przez user agent ani API Electrona we wspólnym UI.
 Usługi zapisu i pamięci udostępnia osobno `lib/platform.ts`.
 
 macOS używa `MacOSTitleBar` z natywnymi przyciskami; tylko pasek okna jest
-obszarem przeciągania. Web otwiera About przez logo/przycisk, desktop przez menu.
+obszarem przeciągania. W webie osobna belka nad narzędziami grupuje polecenia
+w menu FrameLab, File, Edit i View. About oraz Settings są w menu FrameLab.
 Wspólny `AboutSplash` i czytnik licencji zachowują geometrię, neutralny fokus
 na otwarciu i powrót fokusu po zamknięciu. Szczegóły pokazują stories
 `Sidebar & panels/AppHeader` i `Screens/AboutFrameLab`.

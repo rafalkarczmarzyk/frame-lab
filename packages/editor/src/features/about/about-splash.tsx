@@ -14,6 +14,7 @@ import { GitHubMark } from '@/components/brand/github-mark';
 import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import splashPhoto from '@/assets/about-jay.jpg';
 
 /** Shared web and desktop About dialog with local license notices. */
 export function AboutSplash({ onClose }: { onClose: () => void }) {
@@ -142,17 +143,18 @@ export function AboutSplash({ onClose }: { onClose: () => void }) {
           <IconButton
             tooltip="Close About FrameLab"
             label="Close about FrameLab"
+            className="text-photo-overlay-ink hover:bg-transparent"
             onClick={onClose}
           >
             <X aria-hidden="true" />
           </IconButton>
         </div>
         <img
-          src="/images/start-screen-bird.jpg"
-          alt="Blue tit perched on a garden fence"
+          src={splashPhoto}
+          alt=""
           width={2560}
-          height={1706}
-          className="pointer-events-none absolute -right-[58%] -top-[32%] -z-20 h-[170%] w-[170%] max-w-none object-cover object-center"
+          height={2137}
+          className="pointer-events-none absolute inset-0 -z-20 h-full w-full max-w-none object-cover object-[center_30%] sm:w-[112%] sm:object-[center_55%]"
         />
         <section
           aria-hidden={legal || undefined}
@@ -171,13 +173,14 @@ export function AboutSplash({ onClose }: { onClose: () => void }) {
               id={!legal ? title : undefined}
               className="font-display text-[44px] font-semibold leading-tight"
             >
-              Color film negatives
+              Bring it out.
             </h1>
             <p
               id={!legal ? description : undefined}
               className="max-w-xs text-sm leading-6"
             >
-              Import and inspect scans of your color negatives.
+              Develop color film scans, refine the tones, and export your
+              positives.
             </p>
             <p className="flex items-center gap-2 text-xs text-content-secondary">
               <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
@@ -234,8 +237,8 @@ export function AboutSplash({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <p id={description} className="text-sm text-content-secondary">
-              FrameLab code: GPL-3.0-or-later. No warranty. Included
-              photographs and artwork have separate terms.
+              FrameLab code: GPL-3.0-or-later. No warranty. Included photographs
+              and artwork have separate terms.
             </p>
             <a
               href={sourceUrl}

@@ -2,10 +2,19 @@
 
 ## Unreleased
 
+## [0.1.2-beta] - 2026-12-05
+
 ### Fixed
 
 - Replace the original film-frame icon with the FrameLab monogram throughout the app.
-- Bundle LibRaw and its runtime files in every desktop package and verify their presence during packaging so RAW import works out of the box.
+- Bundle LibRaw with the desktop app, including the Visual C++ runtime required by the portable executable and the codec libraries required by AppImage.
+
+### Changed
+
+- Group application commands in a separate web menu bar above the editing tools.
+- Use the official FrameLab icon and wordmark on the empty photo canvas and About screen.
+- Update the About screen with a new photograph and tagline.
+- Free up space on the toolbar by showing the histogram as an icon with a tooltip.
 
 ## [0.1.1-beta] - 2026-12-04
 

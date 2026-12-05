@@ -34,6 +34,41 @@ export async function choosePhotos(page, files) {
   await dialog.setFiles(files);
 }
 
+export async function prepareRawExport(page) {
+  const name = 'synthetic-cfa.dng';
+  await page.getByLabel(pickerLabel).setInputFiles(fixture(name));
+  await expect(preview(page, name)).toBeVisible();
+  const rotate = page.getByRole('button', { name: 'Rotate left 90°' });
+  if (!(await rotate.isVisible()))
+    await page.locator('details[data-section="orientation"] > summary').click();
+  await rotate.click();
+  const format = page.getByRole('radio', { name: 'TIFF 16-bit' });
+  if (!(await format.isVisible()))
+    await page.locator('details[data-section="export"] > summary').click();
+  await format.click();
+  const button = page.getByRole('button', { name: 'Export TIFF', exact: true });
+  await expect(button).toBeEnabled();
+  return button;
+}
+
+export function verifyRawTiff(bytes) {
+  expect(bytes.toString('ascii', 0, 2)).toBe('II');
+  expect(bytes.readUInt16LE(2)).toBe(42);
+  const directory = bytes.readUInt32LE(4);
+  const tags = new Map();
+  for (let index = 0; index < bytes.readUInt16LE(directory); index++) {
+    const entry = directory + 2 + index * 12;
+    tags.set(bytes.readUInt16LE(entry), bytes.readUInt32LE(entry + 8));
+  }
+  // The source is 128 × 96, with no embedded preview.
+  expect(tags.get(256)).toBe(96);
+  expect(tags.get(257)).toBe(128);
+  const bits = tags.get(258);
+  expect([0, 2, 4].map((offset) => bytes.readUInt16LE(bits + offset))).toEqual([
+    16, 16, 16,
+  ]);
+}
+
 export async function checkPhotoWorkflow(page, resize) {
   const exportAction = page.getByRole('button', {
     name: 'Export JPG',

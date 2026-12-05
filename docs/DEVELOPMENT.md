@@ -28,13 +28,13 @@ use `--with-deps`. Browser tests serve the production bundle. Run desktop and
 browser suites sequentially. Review visual changes before accepting references.
 See [visual scenarios](UI_VISUAL_TESTS.md).
 
-The browser export scenario checks TIFF dimensions, bit depth and XMP in a
-single download and in a roll ZIP. Verify RAW import and export with the same
-real RAW samples in each desktop package and the web build. Switch frames
-while detail is loading, cancel a roll export, then save again. Launch the
-actual DMG-installed app, portable EXE, and AppImage when checking packages.
-The current package smoke checks cover startup and JPEG import. Record RAW
-verification separately for each package.
+The release checks decode a synthetic DNG without an embedded preview, rotate
+it, and check the dimensions and bit depth of the TIFF saved by the web build
+and packaged desktop app. The desktop check launches the app from the DMG,
+the AppImage, and the unpacked Windows payload. A separate check opens and
+edits the DNG from the portable EXE. For manual acceptance, repeat the full
+import, edit, save and reopen flow with real RAW samples on each target,
+including on Windows without a separately installed Visual C++ runtime.
 
 `apps/web` and `apps/desktop` mount the editor in `packages/editor`;
 `packages/core` holds shared models and platform-independent logic.
@@ -49,9 +49,13 @@ uses `com.framelab.desktop.dev`. Electron profile data lives in
 
 The desktop launcher and packaging scripts cache the pinned LibRaw tools
 under `release/native-tools`. macOS and Windows use verified upstream binary
-archives. Linux uses a verified source archive and requires a C++ compiler,
-make, pkg-config, and JPEG and Little CMS development libraries for decoder
-and color profile support. FrameLab uses `raw-identify` for RAW dimensions.
+archives. The Windows packaging host needs the x64 Visual C++ Redistributable
+component from Visual Studio. The build copies its runtime DLLs next to the
+LibRaw executables. Linux uses a verified source archive and requires a C++
+compiler, make, pkg-config, the JPEG, Little CMS and zlib development
+libraries, and patchelf. The AppImage bundles the linked codec libraries
+and uses the host's Linux system and compiler runtime libraries. FrameLab
+uses `raw-identify` for RAW dimensions.
 The macOS launcher can fall back to the system decoder for Canon CR3 previews.
 
 Browser RAW decoding uses the worker and WebAssembly assets from `libraw-wasm`.

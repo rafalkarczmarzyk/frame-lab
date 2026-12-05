@@ -4,27 +4,23 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { build, Platform, Arch } from 'electron-builder';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { stageDesktopLegal } from './stage-desktop-legal.mjs';
 import { verifyPackagedLegal } from './verify-packaged-legal.mjs';
 import { configureDesktopTools } from './tools-desktop.mjs';
 import { desktopLibRawDirectory } from './desktop-libraw.mjs';
+import {
+  stageLibRawRuntime,
+  verifyLibRawRuntime,
+} from './stage-libraw-runtime.mjs';
 
 // Isolated staging avoids packaging workspace dependencies or stale local builds.
 const stage = await mkdtemp(join(tmpdir(), 'framelab-dist-'));
 const root = process.cwd();
 const useComposer =
   process.platform === 'darwin' && (await configureDesktopTools());
-const libraw = await desktopLibRawDirectory();
+const librawSource = await desktopLibRawDirectory();
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 const electron = JSON.parse(
   await readFile('node_modules/electron/package.json', 'utf8'),
@@ -40,6 +36,8 @@ const arch = process.platform === 'darwin' ? Arch.arm64 : Arch.x64;
 await rm('release/ci', { recursive: true, force: true });
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage, { recursive: true });
+const libraw = join(stage, 'libraw-runtime');
+await stageLibRawRuntime(librawSource, libraw);
 for (const file of [
   'main.cjs',
   'window-geometry.cjs',
@@ -104,14 +102,7 @@ await build({
           ? `${context.appOutDir}/FrameLab.app/Contents/Resources`
           : `${context.appOutDir}/resources`;
       verifyPackagedLegal(resources);
-      for (const name of await readdir(libraw)) {
-        const [source, packaged] = await Promise.all([
-          readFile(join(libraw, name)),
-          readFile(join(resources, 'libraw', name)),
-        ]);
-        if (!source.equals(packaged))
-          throw Error(`Packaged LibRaw file differs: ${name}`);
-      }
+      await verifyLibRawRuntime(libraw, join(resources, 'libraw'));
     },
     npmRebuild: false,
     artifactName: 'FrameLab-${version}-${os}-${arch}.${ext}',

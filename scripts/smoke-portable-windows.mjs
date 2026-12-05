@@ -10,6 +10,7 @@ import {
   landscapeName,
   pickerLabel,
   preview,
+  prepareRawExport,
 } from '../tests/photo-workflow.mjs';
 
 if (process.platform !== 'win32')
@@ -69,6 +70,7 @@ try {
   await expect(
     page.getByRole('button', { name: 'Export JPG', exact: true }),
   ).toBeEnabled();
+  await prepareRawExport(page);
 } finally {
   await browser?.close();
   if (child.pid) {

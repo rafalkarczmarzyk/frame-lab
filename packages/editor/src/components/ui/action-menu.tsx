@@ -27,7 +27,9 @@ export function ActionMenu({
   label,
   items,
   triggerIcon,
+  triggerContent,
   triggerClassName,
+  align = 'end',
   disabled,
   triggerAppearance,
   tooltip = label,
@@ -35,7 +37,9 @@ export function ActionMenu({
   label: string;
   tooltip?: string;
   triggerIcon?: ReactNode;
+  triggerContent?: ReactNode;
   triggerClassName?: string;
+  align?: 'start' | 'end';
   disabled?: boolean;
   triggerAppearance?: Pick<
     ComponentProps<typeof Button>,
@@ -63,7 +67,7 @@ export function ActionMenu({
         left: Math.max(
           8,
           Math.min(
-            box.right - bounds.width,
+            align === 'start' ? box.left : box.right - bounds.width,
             window.innerWidth - bounds.width - 8,
           ),
         ),
@@ -93,7 +97,7 @@ export function ActionMenu({
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };
-  }, [open]);
+  }, [align, open]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent | FocusEvent) => {
@@ -114,7 +118,7 @@ export function ActionMenu({
   const Trigger = triggerAppearance ? Button : IconButton;
   return (
     <>
-      <Tooltip content={tooltip} disabled={open}>
+      <Tooltip content={tooltip} disabled={open || !tooltip}>
         <Trigger
           {...triggerAppearance}
           ref={trigger}
@@ -143,7 +147,7 @@ export function ActionMenu({
             setOpen(true);
           }}
         >
-          {triggerIcon ?? <Ellipsis />}
+          {triggerContent ?? triggerIcon ?? <Ellipsis />}
         </Trigger>
       </Tooltip>
       {open &&

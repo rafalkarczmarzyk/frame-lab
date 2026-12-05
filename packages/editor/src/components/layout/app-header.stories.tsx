@@ -1,15 +1,17 @@
 import type { ZoomSetting } from '@/features/photo/navigator-state';
 import { PhotoZoomSlider } from '@/features/photo/photo-zoom-slider';
 import { HistoryControls } from '@/features/photo/history-controls';
-import { ChartNoAxesCombined, Download } from 'lucide-react';
+import { ChartNoAxesColumn, Download } from 'lucide-react';
 import { PhotoActions } from '@/features/photo/photo-actions';
 import { expect, userEvent, within } from 'storybook/test';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { AppHeader } from './app-header';
+import { AppMenu } from './app-menu';
 import { PlatformProvider } from '../platform-provider';
 import type { Platform } from '@/lib/platform-context';
 import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
 import { PresetControls } from '@/features/presets/preset-controls';
 import { configurePlatform, platform as currentPlatform } from '@/lib/platform';
 import { builtinPresets } from '@/domain/builtin-presets';
@@ -28,6 +30,7 @@ function HeaderPreview({
   const [zoomSetting, setZoomSetting] = useState<ZoomSetting>(1);
   const [hasPhoto, setHasPhoto] = useState(true);
   const [histogramVisible, setHistogramVisible] = useState(false);
+  const [filmRollVisible, setFilmRollVisible] = useState(true);
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState(() =>
     structuredClone(builtinPresets[0]!.layout),
@@ -39,6 +42,28 @@ function HeaderPreview({
         className="min-h-96 bg-workspace-base text-content-primary"
       >
         <AppHeader
+          fileMenuItems={[
+            { label: 'Open photos…', onSelect: () => setHasPhoto(true) },
+          ]}
+          editMenu={
+            <AppMenu
+              label="Edit"
+              items={[
+                {
+                  label: 'Undo',
+                  disabled: layout.containers.length > 0,
+                  onSelect: () =>
+                    setLayout(structuredClone(builtinPresets[0]!.layout)),
+                },
+              ]}
+            />
+          }
+          viewMenuItems={[
+            {
+              label: filmRollVisible ? 'Hide Film Roll' : 'Show Film Roll',
+              onSelect: () => setFilmRollVisible(!filmRollVisible),
+            },
+          ]}
           presetAction={
             <div
               id="preset-actions"
@@ -60,17 +85,15 @@ function HeaderPreview({
                   onZoom={setZoomSetting}
                 />
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<ChartNoAxesCombined aria-hidden="true" />}
+              <IconButton
+                label="Histogram RGB"
                 aria-pressed={histogramVisible && hasPhoto}
                 disabled={!hasPhoto}
-                className="whitespace-nowrap aria-pressed:bg-tone-hover"
+                className="aria-pressed:bg-tone-hover"
                 onClick={() => setHistogramVisible((visible) => !visible)}
               >
-                Histogram RGB
-              </Button>
+                <ChartNoAxesColumn aria-hidden="true" />
+              </IconButton>
             </div>
           }
           historyAction={
@@ -137,11 +160,13 @@ export const About: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole('button', { name: /^About$/ }),
+      await canvas.findByRole('button', { name: /^FrameLab$/ }),
     );
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog'),
-    ).toBeVisible();
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await page.findByRole('menuitem', { name: 'About FrameLab' }),
+    );
+    await expect(await page.findByRole('dialog')).toBeVisible();
   },
 };
 /** No toolbar logo; About is opened from the native FrameLab menu in Electron. */

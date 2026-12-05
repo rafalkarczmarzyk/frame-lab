@@ -87,7 +87,10 @@ export default function App() {
       unsubscribe();
     };
   }, [updates]);
-  const showFilmRoll = useConfigurationValue('showFilmRoll', true);
+  const desktopFilmRollVisible = useConfigurationValue('showFilmRoll', true);
+  const [webFilmRollVisible, setWebFilmRollVisible] = useState(true);
+  const showFilmRoll = isWeb ? webFilmRollVisible : desktopFilmRollVisible;
+  const [editMenuHost, setEditMenuHost] = useState<HTMLDivElement | null>(null);
   const [presetToolbarHost, setPresetToolbarHost] =
     useState<HTMLDivElement | null>(null);
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
@@ -465,6 +468,59 @@ export default function App() {
         }}
       />
       <AppHeader
+        fileMenuItems={
+          isWeb
+            ? [
+                {
+                  label: 'Open photos…',
+                  disabled: loading || !!batch || actions.busy,
+                  onSelect: () => input.current?.click(),
+                },
+                {
+                  label: 'Save edits',
+                  disabled: !actions.canEdit,
+                  onSelect: () => void actions.requestSave(),
+                },
+                {
+                  label: 'Save all edits',
+                  disabled: !actions.hasDirty || !actions.canEdit,
+                  onSelect: () => void actions.requestSave(true),
+                },
+                {
+                  label: 'Import edits…',
+                  disabled: !actions.canEdit,
+                  onSelect: requestEditImport,
+                },
+                {
+                  label: 'Download edits…',
+                  disabled: !actions.canEdit,
+                  onSelect: () => void actions.download(),
+                },
+                {
+                  label: 'Export…',
+                  disabled: !photo || loading || !!batch,
+                  separatorBefore: true,
+                  onSelect: () =>
+                    document
+                      .querySelector<HTMLButtonElement>(
+                        '#export-actions [data-export-live] button:first-of-type',
+                      )
+                      ?.click(),
+                },
+              ]
+            : undefined
+        }
+        editMenu={isWeb && <div ref={setEditMenuHost} className="contents" />}
+        viewMenuItems={
+          isWeb
+            ? [
+                {
+                  label: showFilmRoll ? 'Hide Film Roll' : 'Show Film Roll',
+                  onSelect: () => setWebFilmRollVisible(!showFilmRoll),
+                },
+              ]
+            : undefined
+        }
         zoomAction={<div ref={setZoomHost} />}
         historyAction={<div ref={setHistoryHost} />}
         photoAction={
@@ -536,7 +592,11 @@ export default function App() {
         ref={input}
         type="file"
         multiple
-        accept={platform().decodeRawPhoto ? undefined : 'image/jpeg,image/png,.jpg,.jpeg,.png'}
+        accept={
+          platform().decodeRawPhoto
+            ? undefined
+            : 'image/jpeg,image/png,.jpg,.jpeg,.png'
+        }
         aria-label="Choose photos"
         className="hidden"
         onChange={(event) => {
@@ -599,6 +659,7 @@ export default function App() {
             detailLoading={detailLoading}
             zoomHost={zoomHost}
             historyHost={historyHost}
+            editMenuHost={editMenuHost}
             presetToolbarHost={presetToolbarHost}
             thumbnail={activeFrame?.thumbnailUrl}
             orientation={edits.orientations.get(session.activeId ?? '')}

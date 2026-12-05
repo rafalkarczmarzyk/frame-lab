@@ -1,5 +1,4 @@
 import { SettingsDialog } from '@/features/settings/settings-dialog';
-import { Tooltip } from '@/components/ui/tooltip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { platform as platformServices } from '@/lib/platform';
 import { useConfigurationValue } from '@/hooks/use-configuration-value';
@@ -7,10 +6,11 @@ import { usePlatform } from '@/hooks/use-platform';
 import { MacOSTitleBar } from './macos-title-bar';
 import { cn } from '@/lib/utils';
 import { AboutSplash } from '@/features/about/about-splash';
-import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
 import { readBrowserTheme, saveBrowserTheme } from '@/lib/appearance';
 import { defaultDesktopConfig } from '../../../../core/src/desktop-config';
-import { Button } from '@/components/ui/button';
+import type { ActionMenuItem } from '@/components/ui/action-menu';
+import { AppMenu } from './app-menu';
+import frameLabIcon from '@/assets/graphics/framelab-brand-icon.png';
 
 export function AppHeader({
   children,
@@ -18,12 +18,18 @@ export function AppHeader({
   presetAction,
   historyAction,
   zoomAction,
+  fileMenuItems,
+  editMenu,
+  viewMenuItems,
 }: {
   children?: ReactNode;
   photoAction?: ReactNode;
   presetAction?: ReactNode;
   historyAction?: ReactNode;
   zoomAction?: ReactNode;
+  fileMenuItems?: readonly ActionMenuItem[];
+  editMenu?: ReactNode;
+  viewMenuItems?: readonly ActionMenuItem[];
 }) {
   const [aboutOpen, setAboutOpen] = useState(
     () => platformServices().startupAbout?.show ?? false,
@@ -72,6 +78,24 @@ export function AppHeader({
         />
       )}
       {isMacOS && <MacOSTitleBar />}
+      {isWeb && (
+        <nav
+          aria-label="Application menu"
+          className="flex shrink-0 items-center gap-1 border-b border-border-subtle bg-header-base px-3 py-1 text-content-primary sm:px-5"
+        >
+          <AppMenu
+            label="FrameLab"
+            icon={<img src={frameLabIcon} alt="" className="size-4" />}
+            items={[
+              { label: 'About FrameLab', onSelect: () => setAboutOpen(true) },
+              { label: 'Settings…', onSelect: () => setSettingsOpen(true) },
+            ]}
+          />
+          {fileMenuItems && <AppMenu label="File" items={fileMenuItems} />}
+          {editMenu}
+          {viewMenuItems && <AppMenu label="View" items={viewMenuItems} />}
+        </nav>
+      )}
       <header
         data-platform={platform}
         className={cn(
@@ -79,37 +103,6 @@ export function AppHeader({
           isWeb ? 'min-h-12 px-3 sm:px-5' : 'p-1.5',
         )}
       >
-        {isWeb && (
-          <div className="flex shrink-0 items-center gap-1">
-            <Tooltip content="About FrameLab">
-              <button
-                type="button"
-                aria-label="About FrameLab"
-                className="control-button control-height inline-flex min-w-10 shrink-0 items-center justify-center px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring"
-                onClick={() => setAboutOpen(true)}
-              >
-                <span className="inline-flex shrink-0 items-center">
-                  <FrameLabLogo className="hidden h-[22px] w-auto sm:block" />
-                  <FrameLabLogo compact className="size-[22px] sm:hidden" />
-                </span>
-              </button>
-            </Tooltip>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setAboutOpen(true)}
-            >
-              About
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSettingsOpen(true)}
-            >
-              Settings
-            </Button>
-          </div>
-        )}
         {aboutOpen && <AboutSplash onClose={() => setAboutOpen(false)} />}
         {(photoAction || historyAction) && (
           <div className="flex shrink-0 items-center gap-1">

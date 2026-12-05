@@ -31,7 +31,7 @@ The software license does **not** grant rights to photographs or other artwork.
   Primer Octicons, MIT license; see `licenses/third-party/octicons-LICENSE.txt`.
   Its notice is included in build-generated third-party notices.
 - Other artwork and brand assets outside the font directory, including `canon.svg`,
-  FrameLab and inherited FrameNote logo/icon files, `film-tabletop.png`, `rt.png` and custom vector artwork:
+  FrameLab and inherited FrameNote logo/icon files, `rt.png` and custom vector artwork:
   excluded from the blanket software license. No additional rights are granted
   here; their ownership and redistribution terms have not been established by
   this licensing task. Existing third-party rights and trademarks remain intact.
@@ -63,6 +63,9 @@ Desktop bundles include LibRaw's `dcraw_emu` and `raw-identify` tools in their
 pinned upstream URL. The macOS and Windows binaries come from LibRaw's
 archives, and Linux tools are built from the pinned source archive. Include
 the corresponding source when preparing downloadable desktop releases.
+The same directory includes the Microsoft Visual C++ runtime provenance in
+Windows packages, and the distribution copyright notices for the bundled
+JPEG, Little CMS and zlib libraries in Linux packages.
 
 `licenses/third-party/react-remove-scroll-bar-LICENSE.txt` supplies the MIT text
 for react-remove-scroll-bar 2.3.8, whose npm package omits a LICENSE file.

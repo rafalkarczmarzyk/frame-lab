@@ -42,7 +42,11 @@ gotowych artefaktów i zakresu dekoderów pozostaje otwarty.
 - Lokalna poprawka dołącza do każdej paczki komplet narzędzi LibRaw i ich
   plików towarzyszących przygotowanych dla danego systemu. Po spakowaniu
   aplikacji skrypt porównuje zawartość dołączonych plików z przygotowanym
-  zestawem. Gotowe artefakty wymagają prób importu i eksportu.
+  zestawem. Windows portable zawiera trzy biblioteki Visual C++ wymagane
+  przez binaria LibRaw. AppImage zawiera wykryte biblioteki kodeków JPEG,
+  Little CMS i zlib. Lokalnie potwierdzono identyfikację i dekodowanie
+  syntetycznego DNG przez LibRaw. Próby gotowych artefaktów oraz pełny
+  zapis z przenośnego EXE na czystym Windowsie pozostają otwarte.
 - Desktop używa LibRaw 0.22.3, a web LibRaw 0.22.1 w WebAssembly. Wspólny komplet
   opcjonalnych dekoderów i obsługa większych RAW-ów pozostają do potwierdzenia.
   Dotychczasowe limity wejścia to 100 MB i 50 MP. Web wymaga nagłówków COOP i COEP.

@@ -476,6 +476,7 @@
   --color-content-primary: var(--content-primary);
   --color-content-secondary: var(--content-secondary);
   --color-content-muted: var(--content-muted);
+  --color-photo-overlay-ink: var(--color-light-ink);
   --color-icon-muted: var(--icon-muted);
   --color-label: var(--label);
   --color-border-subtle: var(--border-subtle);
