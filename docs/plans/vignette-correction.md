@@ -1,7 +1,7 @@
 # Korekcja winietowania
 
-**Stan:** model, zapis, renderowanie i interfejs zaimplementowane.
-Implementacja etapami z lokalnym commitem po każdym etapie.
+**Stan:** implementacja zakończona, ręczny odbiór otwarty.
+Etapy implementacji zapisane w osobnych lokalnych commitach.
 
 Korekcja winiety obiektywu użytego do naświetlenia filmu ma odnosić się do
 środka pierwotnej klatki także po zmianie kadru eksportowego. Kalibracja
@@ -56,12 +56,14 @@ to `0.2.0-beta` ze względu na nową funkcję edytora. Zapis planu nie zmienia w
 
 ## Kryteria odbioru
 
-| AC    | Zachowanie                                                                                                  | Weryfikacja                                                           | Wynik    |
-| ----- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------- |
-| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                              | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie. | Oczekuje |
-| AC-02 | Przekątne wskazują środek, a okręgi pokazują aktualne promienie korekcji.                                   | Zmienić geometrię i suwaki oraz przełączyć widoczność prowadnic.      | Oczekuje |
-| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.       | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej. | Oczekuje |
-| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz. | Otworzyć nowy i starszy zapis w desktopie oraz webie.                 | Oczekuje |
+| AC    | Zachowanie                                                                                                  | Weryfikacja                                                           | Wynik                     |
+| ----- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
+| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                              | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie. | Ręczny odbiór niewykonany |
+| AC-02 | Przekątne wskazują środek, a okręgi pokazują aktualne promienie korekcji.                                   | Zmienić geometrię i suwaki oraz przełączyć widoczność prowadnic.      | Ręczny odbiór niewykonany |
+| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.       | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej. | Ręczny odbiór niewykonany |
+| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz. | Otworzyć nowy i starszy zapis w desktopie oraz webie.                 | Ręczny odbiór niewykonany |
 
-Kolejność prac po zleceniu implementacji obejmuje wspólny model i renderowanie,
-następnie sidebar i nakładkę oraz ręczny odbiór podglądu, eksportu i zapisu.
+Przeszły `pnpm typecheck`, `pnpm lint`, `pnpm check:tokens`, `pnpm build`,
+`pnpm desktop:compile` i `pnpm build-storybook`. Próba otwarcia lokalnego Storybooka do ręcznej
+weryfikacji zatrzymała się na braku dostępu do interfejsu przeglądarki.
+Gotowe pakiety i testy automatyczne pozostają nieweryfikowane.
