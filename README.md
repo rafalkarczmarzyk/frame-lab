@@ -35,6 +35,43 @@ The web and Electron apps share the same editor.
 - Switch between frames in a film roll and save per-photo edits in portable `.framelab` files.
 - Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full roll as a ZIP.
 
+## Image processing pipeline
+
+The diagram follows render order. Controls from one sidebar section can act
+at multiple points. Export decodes the original at full resolution and runs the
+same color conversion as the preview before applying output geometry.
+
+```mermaid
+flowchart TD
+    source["Import RAW, JPEG or PNG"] --> decode["Decode and prepare scan pixels<br/>LibRaw for RAW · image decoder for JPEG/PNG"]
+    decode --> process{"Inversion mode"}
+    process -->|"Color negative"| calibration["Inversion · calibrate the scan<br/>Auto or sampled film base · Analysis area · neutral spots"]
+    calibration --> invert["Inversion · convert to linear positive<br/>Reference Exponent · Red Ratio · Blue Ratio"]
+    invert --> balance["Color · apply Temperature and Tint<br/>and neutral gains from Inversion"]
+    balance --> exposure["Tone · apply Exposure"]
+    exposure --> levels["Input Levels · normalize luminance<br/>Auto or manual black and white points"]
+    levels --> vignette["Vignette Correction · apply radial gain<br/>Frame bounds · Amount · Start Radius · Full Strength Radius"]
+    vignette --> gamma["Input Levels · apply midtone gamma"]
+    gamma --> shoulder["Map highlights and limit chroma"]
+    shoulder --> saturation["Color · apply Saturation"]
+    saturation --> tone["Tone · apply Contrast, Highlights,<br/>Shadows, Whites and Blacks"]
+    tone --> colorByTone["Color by tone · apply shadow and highlight<br/>Temperature and Tint"]
+    colorByTone --> srgb["Encode developed pixels in sRGB"]
+    process -->|"None"| scan["Render the scan without inversion"]
+    srgb --> orientation["Orientation · quarter turns and flips"]
+    scan --> orientation
+    orientation --> crop["Crop · selection, aspect ratio and angle"]
+    crop --> preview["Preview"]
+    crop --> export{"Export settings · file format"}
+    metadata["Metadata · optional camera, lens, film,<br/>author, date and time"] -.-> export
+    export --> tiff["16-bit TIFF · compression"]
+    export --> png["8-bit PNG"]
+    export --> jpeg["8-bit JPEG · quality"]
+    tiff --> output["Single file or one image per frame in a ZIP"]
+    png --> output
+    jpeg --> output
+```
+
 ## Quick start
 
 [Open FrameLab in your browser](https://framelabapp.netlify.app/) and choose
