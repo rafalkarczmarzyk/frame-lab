@@ -30,6 +30,7 @@
 - Keep the other vignette radius fixed when moving either guide or sidebar slider.
 - Enable modules that receive pasted settings and clear stale sample markers when the pasted color balance changes.
 - Match the preview background in JPEG and TIFF exports of transparent scans and preserve transparency in PNG.
+- Match the orientation of embedded previews to portrait RAWs and preserve their aspect ratio in the workspace.
 
 ## [0.1.2-beta] - 2026-12-05
 

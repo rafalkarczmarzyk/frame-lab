@@ -1,4 +1,7 @@
-import { readRawEmbeddedPreview } from './raw-embedded-preview';
+import {
+  readRawEmbeddedPreview,
+  type RawEmbeddedPreview,
+} from './raw-embedded-preview';
 import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
@@ -52,7 +55,7 @@ export async function renderPhotoExport({
   signal.throwIfAborted();
   let linearPpm: ArrayBuffer | undefined;
   let previewPpm: ArrayBuffer | undefined;
-  let embeddedReference: File | undefined;
+  let embeddedReference: RawEmbeddedPreview | undefined;
   if (isRawSource(file)) {
     const decode = platform().decodeRawPhotoLinearFull;
     if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');

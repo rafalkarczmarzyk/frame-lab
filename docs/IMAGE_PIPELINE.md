@@ -22,7 +22,10 @@ retain their coordinates and use the module's automatic or neutral fallback.
 For RAW frames, a readable embedded raster provides an immediate preview
 while the RAW renders. In the split preview, the embedded raster is on the left
 and RAW with only **RAW Decoder** settings and sRGB display encoding is on
-the right. Both sides use the same crop, orientation, and zoom. In the normal
+the right. Both sides use the same crop, orientation, and zoom. FrameLab
+applies a missing RAW quarter-turn to the embedded raster before preview and
+matching. If the aspect ratios differ, the canvas center-crops the embedded
+raster to the RAW bounds while preserving its proportions. In the normal
 pipeline, **RAW Decoder** applies matching and baseline exposure before
 negative calibration, inversion, and other edits. The decoder can match midtone brightness
 to a verified embedded preview and add a separate manual **Baseline Exposure**.

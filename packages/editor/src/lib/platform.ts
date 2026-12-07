@@ -14,6 +14,12 @@ export type UpdateCheckResult =
   | { status: 'available'; release: AvailableUpdate }
   | { status: 'current' | 'error' };
 
+export interface RawPhotoInfo {
+  width: number;
+  height: number;
+  flip?: number;
+}
+
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
   photoEdits?: DesktopPhotoEdits;
@@ -24,9 +30,7 @@ export interface PlatformServices {
     respondToClose(allow: boolean): void;
     updateMenu(state: { active: boolean; dirty: boolean }): void;
   };
-  identifyRaw?: (
-    bytes: ArrayBuffer,
-  ) => Promise<{ width: number; height: number } | undefined>;
+  identifyRaw?: (bytes: ArrayBuffer) => Promise<RawPhotoInfo | undefined>;
   extractRawPreview?: (bytes: ArrayBuffer) => Promise<Blob | undefined>;
   decodeRawPhoto?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
   decodeRawPhotoLinear?: (

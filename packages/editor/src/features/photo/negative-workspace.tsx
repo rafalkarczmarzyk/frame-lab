@@ -470,7 +470,7 @@ export function NegativeWorkspace({
       .then(async (reference) => {
         if (!active) return;
         if (!reference) throw Error('The embedded preview is unavailable.');
-        bitmap = await createImageBitmap(reference);
+        bitmap = await createImageBitmap(reference.image);
         if (active) setComparisonBitmap({ file: rawFile, image: bitmap });
         else bitmap.close();
       })
@@ -987,19 +987,52 @@ export function NegativeWorkspace({
     !editingVignette
       ? embeddedJpeg
       : undefined;
-  const renderSource = (source: CanvasImageSource | undefined) => (
-    <Group x={width / 2} y={height / 2} scaleX={orientation.mirrored ? -1 : 1}>
-      <Group rotation={orientation.quarterTurns * 90}>
-        <CanvasImage
-          image={source}
-          x={-sourceDimensions.width / 2}
-          y={-sourceDimensions.height / 2}
-          width={sourceDimensions.width}
-          height={sourceDimensions.height}
-        />
+  const renderSource = (
+    source: CanvasImageSource | undefined,
+    embedded = false,
+  ) => {
+    const { width: sourceWidth, height: sourceHeight } = sourceDimensions;
+    let crop:
+      { x: number; y: number; width: number; height: number } | undefined;
+    if (
+      embedded &&
+      (source instanceof ImageBitmap || source instanceof HTMLImageElement)
+    ) {
+      const imageWidth =
+        source instanceof HTMLImageElement ? source.naturalWidth : source.width;
+      const imageHeight =
+        source instanceof HTMLImageElement
+          ? source.naturalHeight
+          : source.height;
+      const aspect = sourceWidth / sourceHeight;
+      const cropWidth = Math.min(imageWidth, imageHeight * aspect);
+      const cropHeight = Math.min(imageHeight, imageWidth / aspect);
+      crop = {
+        x: (imageWidth - cropWidth) / 2,
+        y: (imageHeight - cropHeight) / 2,
+        width: cropWidth,
+        height: cropHeight,
+      };
+    }
+    return (
+      <Group
+        x={width / 2}
+        y={height / 2}
+        scaleX={orientation.mirrored ? -1 : 1}
+      >
+        <Group rotation={orientation.quarterTurns * 90}>
+          <CanvasImage
+            image={source}
+            x={-sourceWidth / 2}
+            y={-sourceHeight / 2}
+            width={sourceWidth}
+            height={sourceHeight}
+            crop={crop}
+          />
+        </Group>
       </Group>
-    </Group>
-  );
+    );
+  };
   const displayScale = scale;
   const displayX = x;
   const displayY = y;
@@ -1550,6 +1583,7 @@ export function NegativeWorkspace({
                         )}
                         {renderSource(
                           compareImage ? comparisonRaw?.image : displayImage,
+                          !compareImage && !positive && !!photo.embeddedPreview,
                         )}
                       </Group>
                       {compareImage && (
@@ -1568,7 +1602,7 @@ export function NegativeWorkspace({
                               />
                             )}
                             <Group {...imageTransform}>
-                              {renderSource(compareImage)}
+                              {renderSource(compareImage, true)}
                             </Group>
                           </Group>
                         </>

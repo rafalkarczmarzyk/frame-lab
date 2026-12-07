@@ -57,7 +57,7 @@ flowchart TD
     decode["<div style='text-align:left'><b>Decode</b><br/>Read the scan pixels.<br/><br/>• LibRaw for camera RAW<br/>• Image decoder for JPEG and PNG</div>"]
     enabled{"Negative Conversion enabled?"}
     rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Apply optional embedded preview matching before calibration and editing.<br/><br/>• Match Embedded Preview: brightness, contrast and color<br/>• Baseline Exposure</div>"]
-    cameraJpeg["<div style='text-align:left'><b>Embedded raster preview</b><br/>Show immediately, provide the matching reference, and support a split comparison in the preview.</div>"]
+    cameraJpeg["<div style='text-align:left'><b>Embedded raster preview</b><br/>Align to the RAW orientation, show immediately, and supply the matching and split comparison reference.</div>"]
     rawCompare["<div style='text-align:left'><b>RAW comparison preview</b><br/>Encode RAW Decoder output to sRGB and use the same orientation and crop as the embedded preview.</div>"]
     calibration["<div style='text-align:left'><b>Negative Conversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base, analysis area and neutral spots resampled from saved coordinates</div>"]
     invert["<div style='text-align:left'><b>Negative Conversion</b><br/>Convert the scan to a linear positive.<br/><br/>• Reference Exponent<br/>• Red Ratio<br/>• Blue Ratio</div>"]

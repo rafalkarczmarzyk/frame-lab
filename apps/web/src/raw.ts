@@ -86,7 +86,7 @@ export const webRaw: Pick<
       const width = rotated ? metadata.height : metadata.width;
       const height = rotated ? metadata.width : metadata.height;
       validateImageSize(width, height);
-      return { width, height };
+      return { width, height, flip: metadata.flip };
     }),
   extractRawPreview: (bytes) =>
     withRaw(bytes, {}, async (raw) => {

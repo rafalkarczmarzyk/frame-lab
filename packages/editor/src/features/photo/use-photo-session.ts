@@ -9,7 +9,7 @@ import {
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
 import { createPhotoEditStorage } from './photo-edit-storage';
 import { photoThumbnail } from './photo-thumbnail';
-import { readRawEmbeddedPreview } from './raw-embedded-preview';
+import { readRawEmbeddedPreview, readRawInfo } from './raw-embedded-preview';
 import { imageType } from './metadata';
 import { validateFileSize } from './limits';
 import { platform } from '@/lib/platform';
@@ -30,17 +30,13 @@ async function loadEmbeddedPreview(
   if (!platform().decodeRawPhoto) return;
   const reference = await readRawEmbeddedPreview(file);
   if (!reference) return;
-  const loaded = await loadPhoto(reference, { preview: false }).catch(
+  const loaded = await loadPhoto(reference.image, { preview: false }).catch(
     () => undefined,
   );
   if (!loaded) return;
   let rawDimensions = knownDimensions;
   if (identifyDimensions && !rawDimensions) {
-    try {
-      rawDimensions = await platform().identifyRaw?.(await file.arrayBuffer());
-    } catch {
-      // The full decoder can still open RAW files when identification fails.
-    }
+    rawDimensions = await readRawInfo(file);
     if (!rawDimensions) {
       loaded.dispose();
       return;
@@ -50,7 +46,7 @@ async function loadEmbeddedPreview(
   return {
     ...loaded,
     embeddedPreview: true,
-    embeddedPreviewType: reference.type,
+    embeddedPreviewType: reference.sourceType,
     rawDimensions,
     sourceFile: file,
     document: {

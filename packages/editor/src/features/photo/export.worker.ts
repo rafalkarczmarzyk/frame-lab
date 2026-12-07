@@ -1,5 +1,8 @@
 import { applyRawDecoder } from '../../../../core/src/raw-preview-match';
-import { matchRawEmbeddedPreview } from './raw-embedded-preview';
+import {
+  matchRawEmbeddedPreview,
+  type RawEmbeddedPreview,
+} from './raw-embedded-preview';
 import { embedRasterXmp } from '../../lib/embed-raster-xmp';
 import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import {
@@ -25,7 +28,7 @@ type Input = {
   file?: File;
   linearPpm?: ArrayBuffer;
   previewPpm?: ArrayBuffer;
-  embeddedReference?: File;
+  embeddedReference?: RawEmbeddedPreview;
   format: Format;
   quality: number;
   compression: TiffCompression;

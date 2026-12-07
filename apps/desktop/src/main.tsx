@@ -14,6 +14,7 @@ import {
   configurePlatform,
   type UpdateCheckResult,
   type PlatformServices,
+  type RawPhotoInfo,
 } from '../../../packages/editor/src/lib/platform';
 import { mountEditor } from '../../../packages/editor/src/mount';
 import { getDesktopPlatform } from './platform.mts';
@@ -34,9 +35,7 @@ declare global {
       };
       photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
       rawAvailable(): Promise<boolean>;
-      identifyRaw(
-        bytes: ArrayBuffer,
-      ): Promise<{ width: number; height: number } | undefined>;
+      identifyRaw(bytes: ArrayBuffer): Promise<RawPhotoInfo | undefined>;
       extractRawPreview(
         bytes: ArrayBuffer,
       ): Promise<

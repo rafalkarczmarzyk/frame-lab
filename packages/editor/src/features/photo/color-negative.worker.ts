@@ -2,7 +2,10 @@ import {
   applyRawDecoder,
   type RawPreviewMatch,
 } from '../../../../core/src/raw-preview-match';
-import { matchRawEmbeddedPreview } from './raw-embedded-preview';
+import {
+  matchRawEmbeddedPreview,
+  type RawEmbeddedPreview,
+} from './raw-embedded-preview';
 import {
   adjustmentAnalysis,
   analysisLevels,
@@ -23,7 +26,7 @@ import {
 export type NegativeWorkerInput =
   | (({ linearPpm: ArrayBuffer } | { file: File }) & {
       histogramMode?: HistogramMode;
-      embeddedReference?: File;
+      embeddedReference?: RawEmbeddedPreview;
     })
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
@@ -119,7 +122,7 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         dimensions: { width, height },
         scanHistogram,
         rawMatch,
-        embeddedPreviewType: data.embeddedReference?.type,
+        embeddedPreviewType: data.embeddedReference?.sourceType,
       } satisfies NegativeWorkerResult);
       return;
     }

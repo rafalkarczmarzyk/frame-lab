@@ -207,7 +207,8 @@ app.whenReady().then(async () => {
           width * height > 50_000_000
         )
           return undefined;
-        return { width, height };
+        const flip = /^Image flip:\s+([0-7])\s*$/mu.exec(stdout);
+        return { width, height, flip: flip ? Number(flip[1]) : undefined };
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
