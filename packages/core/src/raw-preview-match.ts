@@ -6,17 +6,20 @@ export interface LinearRawImage {
   height: number;
 }
 
-export type RawSamplePair = { raw: Rgb; jpeg: Rgb };
+type RawSamplePair = { raw: Rgb; jpeg: Rgb };
 type TonePoint = { input: number; output: number };
+type ColorMatch = { redGain: number; blueGain: number; saturation: number };
 export type RawPreviewMatch = {
   exposure: number;
   contrast?: readonly TonePoint[];
+  color?: ColorMatch;
 };
 
 export interface RawDecoderSettings {
   matchEmbeddedJpeg: boolean;
   matchBrightness: boolean;
   matchContrast: boolean;
+  matchColor: boolean;
   baselineExposure: number;
 }
 
@@ -24,6 +27,7 @@ export const defaultRawDecoder: RawDecoderSettings = {
   matchEmbeddedJpeg: true,
   matchBrightness: true,
   matchContrast: false,
+  matchColor: false,
   baselineExposure: 0,
 };
 
@@ -32,7 +36,7 @@ export const rawBaselineRange = { min: -4, max: 4, step: 0.05 };
 export function usesRawJpegReference(settings: RawDecoderSettings) {
   return (
     settings.matchEmbeddedJpeg &&
-    (settings.matchBrightness || settings.matchContrast)
+    (settings.matchBrightness || settings.matchContrast || settings.matchColor)
   );
 }
 
@@ -40,7 +44,7 @@ const gridSize = 24;
 const midtoneFloor = 0.015;
 const highlightLimit = 0.92;
 
-export function linearLuminance([red, green, blue]: Rgb) {
+function linearLuminance([red, green, blue]: Rgb) {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
@@ -96,7 +100,7 @@ function correlation(samples: readonly RawSamplePair[]) {
   return (xy - (x * y) / count) / Math.sqrt(varianceX * varianceY);
 }
 
-export function pairedRawSamples(raw: LinearRawImage, jpeg: LinearRawImage) {
+function pairedRawSamples(raw: LinearRawImage, jpeg: LinearRawImage) {
   let best: RawSamplePair[] | undefined;
   let bestScore = 0.85;
   for (let turns = 0; turns < 4; turns++) {
@@ -125,7 +129,7 @@ export function pairedRawSamples(raw: LinearRawImage, jpeg: LinearRawImage) {
   return best;
 }
 
-export function median(values: number[]) {
+function median(values: number[]) {
   values.sort((a, b) => a - b);
   const mid = Math.floor(values.length / 2);
   return (values[mid]! + values[Math.floor((values.length - 1) / 2)]!) / 2;
@@ -199,6 +203,97 @@ export function prepareRawContrast(match: RawPreviewMatch | undefined) {
     table[Math.min(size, Math.round(sourceLight * scale * size))] ?? 1;
 }
 
+function chroma(rgb: Rgb): Rgb {
+  const light = linearLuminance(rgb);
+  return [rgb[0] / light - 1, rgb[1] / light - 1, rgb[2] / light - 1];
+}
+
+function withColorGains(raw: Rgb, redGain: number, blueGain: number): Rgb {
+  return [raw[0] * redGain, raw[1], raw[2] * blueGain];
+}
+
+function estimateColor(pairs: readonly RawSamplePair[]) {
+  const eligible = pairs.filter(
+    ({ raw, jpeg }) =>
+      Math.min(...raw, ...jpeg) >= 0.012 &&
+      Math.max(...raw, ...jpeg) < highlightLimit,
+  );
+  const training = eligible.filter((_, index) => index % 5 !== 0);
+  const validation = eligible.filter((_, index) => index % 5 === 0);
+  if (training.length < 48 || validation.length < 24) return;
+  const neutral = ({ jpeg }: RawSamplePair) =>
+    Math.max(...chroma(jpeg).map(Math.abs)) < 0.16;
+  const neutralTraining = training.filter(neutral);
+  const calibration = neutralTraining.length >= 16 ? neutralTraining : training;
+  const gain = (channel: 0 | 2) => {
+    const shift = median(
+      calibration.map(({ raw, jpeg }) =>
+        Math.log2(jpeg[channel] / jpeg[1] / (raw[channel] / raw[1])),
+      ),
+    );
+    return 2 ** Math.max(-0.65, Math.min(0.65, shift));
+  };
+
+  function candidate(redGain: number, blueGain: number): ColorMatch {
+    const ratios = training.flatMap(({ raw, jpeg }) => {
+      const from = chroma(withColorGains(raw, redGain, blueGain));
+      const to = chroma(jpeg);
+      const energy = from.reduce((sum, channel) => sum + channel ** 2, 0);
+      if (energy < 0.035) return [];
+      const projection = from.reduce(
+        (sum, channel, index) => sum + channel * to[index]!,
+        0,
+      );
+      return projection > 0 ? [projection / energy] : [];
+    });
+    const saturation =
+      ratios.length >= 24 ? Math.max(0.65, Math.min(1.45, median(ratios))) : 1;
+    return { redGain, blueGain, saturation };
+  }
+
+  const loss = (samples: RawSamplePair[], correction: ColorMatch) =>
+    median(
+      samples.map(({ raw, jpeg }) => {
+        const from = chroma(
+          withColorGains(raw, correction.redGain, correction.blueGain),
+        );
+        const to = chroma(jpeg);
+        return from.reduce(
+          (sum, channel, index) =>
+            sum + Math.abs(channel * correction.saturation - to[index]!),
+          0,
+        );
+      }),
+    );
+  const identity = { redGain: 1, blueGain: 1, saturation: 1 };
+  const neutralValidation = validation.filter(neutral);
+  const neutralBaseline =
+    neutralValidation.length >= 8
+      ? loss(neutralValidation, identity)
+      : undefined;
+  let bestLoss = loss(validation, identity) * 0.9;
+  let best: ColorMatch | undefined;
+  const redGain = gain(0);
+  const blueGain = gain(2);
+  for (const match of [
+    candidate(1, 1),
+    { redGain, blueGain, saturation: 1 },
+    candidate(redGain, blueGain),
+  ]) {
+    if (
+      neutralBaseline !== undefined &&
+      loss(neutralValidation, match) > neutralBaseline + 0.015
+    )
+      continue;
+    const error = loss(validation, match);
+    if (error < bestLoss) {
+      bestLoss = error;
+      best = match;
+    }
+  }
+  return best;
+}
+
 export function estimateRawPreviewMatch(
   raw: LinearRawImage,
   jpeg: LinearRawImage,
@@ -222,5 +317,9 @@ export function estimateRawPreviewMatch(
     median(offsets.map((ev) => Math.abs(ev - exposure))) > 0.85
   )
     return;
-  return { exposure, contrast: estimateContrast(pairs, exposure) };
+  return {
+    exposure,
+    contrast: estimateContrast(pairs, exposure),
+    color: estimateColor(pairs),
+  };
 }

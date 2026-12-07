@@ -2114,6 +2114,7 @@ export function NegativeWorkspace({
                   [
                     ['matchBrightness', 'Brightness'],
                     ['matchContrast', 'Contrast'],
+                    ['matchColor', 'Color'],
                   ] as const
                 ).map(([field, label]) => (
                   <label
@@ -2159,6 +2160,11 @@ export function NegativeWorkspace({
                           <span className="block">
                             No reliable contrast match
                           </span>
+                        )}
+                      {previewPositive.rawMatch &&
+                        rawDecoder.matchColor &&
+                        !previewPositive.rawMatch.color && (
+                          <span className="block">No reliable color match</span>
                         )}
                     </p>
                   )}

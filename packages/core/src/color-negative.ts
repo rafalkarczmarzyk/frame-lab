@@ -707,6 +707,10 @@ function render(
     bypassInversion && rawDecoder.matchEmbeddedJpeg && rawDecoder.matchContrast
       ? prepareRawContrast(adjustments.rawMatch)
       : undefined;
+  const rawColor =
+    bypassInversion && rawDecoder.matchEmbeddedJpeg && rawDecoder.matchColor
+      ? adjustments.rawMatch?.color
+      : undefined;
   const automatic = bypassInversion
     ? { pivot: 1, ...linearScanLevels }
     : (adjustmentAnalysis(adjustments) ?? {
@@ -766,22 +770,43 @@ function render(
           (0.2126 * sourceRed + 0.7152 * sourceGreen + 0.0722 * sourceBlue) /
             65_535,
         ) ?? 1);
-      const r =
-        (bypassInversion
-          ? (sourceRed / 65_535) * sourceGain
-          : (red[sourceRed] ?? 0)) *
-        gainRed *
-        (adjustments.neutralGains?.[0] ?? 1);
-      const g =
-        (bypassInversion
-          ? (sourceGreen / 65_535) * sourceGain
-          : (green[sourceGreen] ?? 0)) * gainGreen;
-      const b =
-        (bypassInversion
-          ? (sourceBlue / 65_535) * sourceGain
-          : (blue[sourceBlue] ?? 0)) *
-        gainBlue *
-        (adjustments.neutralGains?.[1] ?? 1);
+      let baseRed = bypassInversion
+        ? (sourceRed / 65_535) * sourceGain
+        : (red[sourceRed] ?? 0);
+      let baseGreen = bypassInversion
+        ? (sourceGreen / 65_535) * sourceGain
+        : (green[sourceGreen] ?? 0);
+      let baseBlue = bypassInversion
+        ? (sourceBlue / 65_535) * sourceGain
+        : (blue[sourceBlue] ?? 0);
+      if (rawColor) {
+        const light = 0.2126 * baseRed + 0.7152 * baseGreen + 0.0722 * baseBlue;
+        const matchedRed = baseRed * rawColor.redGain;
+        const matchedBlue = baseBlue * rawColor.blueGain;
+        const matchedLight =
+          0.2126 * matchedRed + 0.7152 * baseGreen + 0.0722 * matchedBlue;
+        const scale = matchedLight > 0 ? light / matchedLight : 0;
+        const lowest = Math.min(matchedRed, baseGreen, matchedBlue) * scale;
+        const saturation =
+          lowest < light
+            ? Math.min(rawColor.saturation, light / (light - lowest))
+            : rawColor.saturation;
+        baseRed = Math.max(
+          0,
+          light + (matchedRed * scale - light) * saturation,
+        );
+        baseGreen = Math.max(
+          0,
+          light + (baseGreen * scale - light) * saturation,
+        );
+        baseBlue = Math.max(
+          0,
+          light + (matchedBlue * scale - light) * saturation,
+        );
+      }
+      const r = baseRed * gainRed * (adjustments.neutralGains?.[0] ?? 1);
+      const g = baseGreen * gainGreen;
+      const b = baseBlue * gainBlue * (adjustments.neutralGains?.[1] ?? 1);
       const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const inputLight = luminance * exposure;
       if (

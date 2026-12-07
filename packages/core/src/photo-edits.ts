@@ -39,6 +39,7 @@ const adjustments = colorSettingsSchema.extend({
       matchEmbeddedJpeg: z.boolean().default(true),
       matchBrightness: z.boolean(),
       matchContrast: z.boolean().default(false),
+      matchColor: z.boolean().default(false),
       baselineExposure: z
         .number()
         .min(rawBaselineRange.min)

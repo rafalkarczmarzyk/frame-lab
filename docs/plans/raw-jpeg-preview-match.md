@@ -1,9 +1,10 @@
 # Dopasowanie RAW do podglądu aparatu
 
-**Stan:** odniesienie, dopasowanie EV i opcjonalna krzywa kontrastu wdrożone w podglądzie i eksporcie. Użytkownik
+**Stan:** automatyczna jasność oraz opcjonalne dopasowanie kontrastu i koloru wdrożone w podglądzie i eksporcie. Użytkownik
 zlecił implementację etapami z osobnym commitem po każdym etapie.
 Adapter odniesienia obsługuje obecnie osadzony JPEG w Canon CR3.
-Ręczny odbiór i dobór próbek pozostają otwarte.
+Ręczny odbiór i dobór próbek pozostają otwarte. Jasność jest domyślnie
+aktywna, a kontrast i kolor można włączyć niezależnie.
 
 ## Zachowanie
 
@@ -58,8 +59,7 @@ wynik dopasowania.
 Desktop i web mają wspólną estymację i renderowanie. Adaptery dekoderów
 ustalają pochodzenie szybkiego podglądu. Przewidywany zapis `.framelab` to
 opcjonalne ustawienia RAW zapisujące wybór Auto, wyłączenie lub ręczną
-wartość. Strategię utrwalenia obliczonego dopasowania i jego wersjonowania
-ustalić przed zmianą schematu, żeby ponowne otwarcie odtwarzało wynik.
+wartość. Współczynniki Auto są ponownie estymowane z tego samego źródła i osadzonego JPEG-a podczas otwarcia.
 Presety koloru pozostają osobnym formatem. Obecna wersja to `0.1.2-beta`,
 a prognoza nowej funkcji to wydanie minor, `0.2.0-beta` przy obecnej bazie.
 
@@ -73,5 +73,7 @@ a prognoza nowej funkcji to wydanie minor, `0.2.0-beta` przy obecnej bazie.
 | AC-04 | Negative Conversion korzysta z liniowego wejścia bez dopasowania JPEG.                                      | Przełączyć konwersję na skanie RAW i porównać histogram Scan oraz wynik eksportu.     |
 | AC-05 | Krzywa i korekta koloru zmniejszają różnice względem JPEG-a po dopasowaniu EV.                              | Na uzgodnionych próbkach porównać jasność, kontrast, odcienie neutralne i klipowanie. |
 
-Kryteria są otwarte. Tolerancje i próbki odniesienia należy ustalić podczas
-pierwszego etapu, przed przyjęciem dopasowania kontrastu lub koloru.
+Kryteria ręczne są otwarte. Repozytorium zawiera syntetyczny DNG bez
+referencji JPEG, a nie zawiera przykładowego Canon CR3. Przeszły TypeScript,
+lint oraz build webowy i kompilacja desktopu. Ręczne porównanie tonów i barw
+na zdjęciach referencyjnych pozostaje do odbioru.

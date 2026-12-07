@@ -18,6 +18,10 @@ Negative Conversion is off, **RAW Decoder** can match midtone brightness
 to a verified camera JPEG and add a separate manual **Baseline Exposure**.
 Its optional **Contrast** fits a monotonic luminance curve after estimating
 the exposure offset and rejects curves that fail to improve held-out samples.
+**Color** estimates bounded channel gains and saturation. It compares the
+result on held-out patches and avoids worsening neutral color when enough
+neutral samples are available. Brightness is enabled by default, while
+Contrast and Color can be enabled independently.
 The working-resolution RAW determines the match used at all output sizes.
 Missing or unreliable references contribute 0 EV. The **Scan** histogram
 continues to measure before this adjustment.
@@ -58,6 +62,10 @@ an explicit switch change, later setting edits preserve that switch state.
 Pasting settings enables every module targeted by the paste.
 
 ## Storage and compatibility
+
+RAW Decoder saves the selected matching controls and manual baseline EV.
+Automatic coefficients are derived again from the same source and verified
+embedded reference when the frame opens.
 
 Version 1 of the `.framelab` edit format stores per-frame settings, source-space
 geometry, optional vignette values and optional disabled module IDs. Metadata
