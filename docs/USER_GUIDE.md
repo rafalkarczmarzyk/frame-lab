@@ -32,8 +32,9 @@ photo.
 
 ## Matching the camera RAW preview
 
-For RAW files, open **RAW Decoder**. **Match Embedded JPEG Brightness**
-estimates a brightness shift from a reliable embedded camera JPEG.
+For RAW files, open **RAW Decoder**. **Match Embedded JPEG** enables the selected **Brightness** and **Contrast**
+corrections from a reliable embedded camera JPEG. Contrast is optional and
+uses a curve only when the fit improves the comparison.
 **Baseline Exposure** adds a manual offset to the RAW before the regular
 editing tools. The same settings apply to preview and export. Negative
 Conversion bypasses these settings.

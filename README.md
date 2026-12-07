@@ -56,7 +56,7 @@ flowchart TD
     source["<div style='text-align:left'><b>Import</b><br/>Open a scan from disk.<br/><br/>• Camera RAW<br/>• JPEG or PNG</div>"]
     decode["<div style='text-align:left'><b>Decode</b><br/>Read the scan pixels.<br/><br/>• LibRaw for camera RAW<br/>• Image decoder for JPEG and PNG</div>"]
     enabled{"Negative Conversion enabled?"}
-    rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Adjust RAW brightness when conversion is off.<br/><br/>• Match Embedded JPEG Brightness<br/>• Baseline Exposure</div>"]
+    rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Match the camera preview when conversion is off.<br/><br/>• Match Embedded JPEG<br/>• Brightness · Contrast<br/>• Baseline Exposure</div>"]
     cameraJpeg["<div style='text-align:left'><b>Embedded JPEG</b><br/>Show immediately and supply a brightness reference when available.</div>"]
     calibration["<div style='text-align:left'><b>Negative Conversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base: Auto or sample<br/>• Analysis area<br/>• Neutral spots</div>"]
     invert["<div style='text-align:left'><b>Negative Conversion</b><br/>Convert the scan to a linear positive.<br/><br/>• Reference Exponent<br/>• Red Ratio<br/>• Blue Ratio</div>"]

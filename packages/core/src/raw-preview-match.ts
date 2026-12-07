@@ -7,19 +7,34 @@ export interface LinearRawImage {
 }
 
 export type RawSamplePair = { raw: Rgb; jpeg: Rgb };
-export type RawPreviewMatch = { exposure: number };
+type TonePoint = { input: number; output: number };
+export type RawPreviewMatch = {
+  exposure: number;
+  contrast?: readonly TonePoint[];
+};
 
 export interface RawDecoderSettings {
+  matchEmbeddedJpeg: boolean;
   matchBrightness: boolean;
+  matchContrast: boolean;
   baselineExposure: number;
 }
 
 export const defaultRawDecoder: RawDecoderSettings = {
+  matchEmbeddedJpeg: true,
   matchBrightness: true,
+  matchContrast: false,
   baselineExposure: 0,
 };
 
 export const rawBaselineRange = { min: -4, max: 4, step: 0.05 };
+
+export function usesRawJpegReference(settings: RawDecoderSettings) {
+  return (
+    settings.matchEmbeddedJpeg &&
+    (settings.matchBrightness || settings.matchContrast)
+  );
+}
 
 const gridSize = 24;
 const midtoneFloor = 0.015;
@@ -116,6 +131,74 @@ export function median(values: number[]) {
   return (values[mid]! + values[Math.floor((values.length - 1) / 2)]!) / 2;
 }
 
+function mapTone(points: readonly TonePoint[], light: number) {
+  if (light <= 0 || light >= 1) return light;
+  const right = points.findIndex(({ input }) => input >= light);
+  const a = points[right - 1]!;
+  const b = points[right]!;
+  const fraction = (light - a.input) / (b.input - a.input);
+  return a.output + fraction * (b.output - a.output);
+}
+
+function estimateContrast(pairs: readonly RawSamplePair[], exposure: number) {
+  const scale = 2 ** exposure;
+  const bins: TonePoint[][] = Array.from({ length: 10 }, () => []);
+  const validation: TonePoint[] = [];
+  for (const [index, pair] of pairs.entries()) {
+    const input = linearLuminance(pair.raw) * scale;
+    const output = linearLuminance(pair.jpeg);
+    if (
+      input < 0.008 ||
+      input > 0.95 ||
+      output < 0.004 ||
+      Math.max(...pair.raw, ...pair.jpeg) >= highlightLimit
+    )
+      continue;
+    const sample = { input, output };
+    if (index % 5 === 0) validation.push(sample);
+    else bins[Math.floor(input * bins.length)]!.push(sample);
+  }
+
+  const points: TonePoint[] = [{ input: 0, output: 0 }];
+  for (const bin of bins) {
+    if (bin.length < 8) continue;
+    const input = median(bin.map((sample) => sample.input));
+    const output = median(bin.map((sample) => sample.output));
+    points.push({
+      input,
+      output: Math.max(
+        points.at(-1)!.output,
+        input * 0.55,
+        Math.min(output, input * 1.8, 0.98),
+      ),
+    });
+  }
+  if (points.length < 4 || validation.length < 24) return;
+  points.push({ input: 1, output: 1 });
+  const loss = (sample: TonePoint, corrected: number) =>
+    Math.abs(Math.log2(corrected / sample.output));
+  const baseline = median(
+    validation.map((sample) => loss(sample, sample.input)),
+  );
+  const fitted = median(
+    validation.map((sample) => loss(sample, mapTone(points, sample.input))),
+  );
+  return fitted < baseline * 0.9 ? points : undefined;
+}
+
+export function prepareRawContrast(match: RawPreviewMatch | undefined) {
+  if (!match?.contrast) return undefined;
+  const points = match.contrast;
+  const size = 1024;
+  const scale = 2 ** match.exposure;
+  const table = Float64Array.from({ length: size + 1 }, (_, index) => {
+    const light = index / size;
+    return index === 0 ? 1 : mapTone(points, light) / light;
+  });
+  return (sourceLight: number) =>
+    table[Math.min(size, Math.round(sourceLight * scale * size))] ?? 1;
+}
+
 export function estimateRawPreviewMatch(
   raw: LinearRawImage,
   jpeg: LinearRawImage,
@@ -139,5 +222,5 @@ export function estimateRawPreviewMatch(
     median(offsets.map((ev) => Math.abs(ev - exposure))) > 0.85
   )
     return;
-  return { exposure };
+  return { exposure, contrast: estimateContrast(pairs, exposure) };
 }

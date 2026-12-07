@@ -1,5 +1,8 @@
 import { readRawJpegReference } from './raw-jpeg-reference';
-import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
+import {
+  defaultRawDecoder,
+  usesRawJpegReference,
+} from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
@@ -61,7 +64,7 @@ export async function renderPhotoExport({
       signal.throwIfAborted();
       const reference =
         adjustments.bypassInversion &&
-        (adjustments.rawDecoder ?? defaultRawDecoder).matchBrightness
+        usesRawJpegReference(adjustments.rawDecoder ?? defaultRawDecoder)
           ? await readRawJpegReference(file)
           : undefined;
       const needAuto =

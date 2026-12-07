@@ -2099,24 +2099,67 @@ export function NegativeWorkspace({
             >
               <div className="space-y-2">
                 <Switch
-                  label="Match Embedded JPEG Brightness"
-                  checked={rawDecoder.matchBrightness}
+                  label="Match Embedded JPEG"
+                  checked={rawDecoder.matchEmbeddedJpeg}
                   disabled={disabled || negativeConversion}
-                  onCheckedChange={(matchBrightness) =>
+                  onCheckedChange={(matchEmbeddedJpeg) =>
                     adjust(
-                      { rawDecoder: { ...rawDecoder, matchBrightness } },
+                      { rawDecoder: { ...rawDecoder, matchEmbeddedJpeg } },
                       documentKey,
-                      'Match RAW brightness',
+                      'Match embedded JPEG',
                     )
                   }
                 />
-                {rawDecoder.matchBrightness &&
+                {(
+                  [
+                    ['matchBrightness', 'Brightness'],
+                    ['matchContrast', 'Contrast'],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="flex items-center gap-2 text-xs"
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-accent-color focus-visible:outline-2 focus-visible:outline-input-focus-ring"
+                      checked={rawDecoder[field]}
+                      disabled={
+                        disabled ||
+                        negativeConversion ||
+                        !rawDecoder.matchEmbeddedJpeg
+                      }
+                      onChange={(event) =>
+                        adjust(
+                          {
+                            rawDecoder: {
+                              ...rawDecoder,
+                              [field]: event.currentTarget.checked,
+                            },
+                          },
+                          documentKey,
+                          `Match RAW ${label.toLowerCase()}`,
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+                {rawDecoder.matchEmbeddedJpeg &&
                   !negativeConversion &&
                   previewPositive && (
                     <p className="text-xs text-content-secondary">
                       {previewPositive.rawMatch
-                        ? `Auto: ${previewPositive.rawMatch.exposure.toFixed(2)} EV`
+                        ? rawDecoder.matchBrightness &&
+                          `Auto brightness: ${previewPositive.rawMatch.exposure.toFixed(2)} EV`
                         : 'No matching embedded JPEG'}
+                      {previewPositive.rawMatch &&
+                        rawDecoder.matchContrast &&
+                        !previewPositive.rawMatch.contrast && (
+                          <span className="block">
+                            No reliable contrast match
+                          </span>
+                        )}
                     </p>
                   )}
                 <p className="text-xs">Baseline Exposure</p>

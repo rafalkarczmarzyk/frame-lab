@@ -16,6 +16,8 @@ preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 For RAW frames, the embedded JPEG provides an immediate preview. When
 Negative Conversion is off, **RAW Decoder** can match midtone brightness
 to a verified camera JPEG and add a separate manual **Baseline Exposure**.
+Its optional **Contrast** fits a monotonic luminance curve after estimating
+the exposure offset and rejects curves that fail to improve held-out samples.
 The working-resolution RAW determines the match used at all output sizes.
 Missing or unreliable references contribute 0 EV. The **Scan** histogram
 continues to measure before this adjustment.

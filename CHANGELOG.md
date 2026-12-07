@@ -4,7 +4,7 @@
 
 ### Added
 
-- Match RAW preview and export brightness to an embedded Canon CR3 preview, with a manual baseline exposure control.
+- Match RAW preview and export brightness and contrast to an embedded Canon CR3 preview, with a manual baseline exposure control.
 
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.
 

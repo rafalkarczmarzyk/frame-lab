@@ -1,5 +1,6 @@
 import {
   defaultRawDecoder,
+  prepareRawContrast,
   type RawDecoderSettings,
   type RawPreviewMatch,
 } from './raw-preview-match';
@@ -698,10 +699,14 @@ function render(
   const rawExposure = bypassInversion
     ? 2 **
       (rawDecoder.baselineExposure +
-        (rawDecoder.matchBrightness
+        (rawDecoder.matchEmbeddedJpeg && rawDecoder.matchBrightness
           ? (adjustments.rawMatch?.exposure ?? 0)
           : 0))
     : 1;
+  const rawContrast =
+    bypassInversion && rawDecoder.matchEmbeddedJpeg && rawDecoder.matchContrast
+      ? prepareRawContrast(adjustments.rawMatch)
+      : undefined;
   const automatic = bypassInversion
     ? { pivot: 1, ...linearScanLevels }
     : (adjustmentAnalysis(adjustments) ?? {
@@ -755,19 +760,25 @@ function render(
       const sourceRed = rgb[i] ?? 0;
       const sourceGreen = rgb[i + 1] ?? 0;
       const sourceBlue = rgb[i + 2] ?? 0;
+      const sourceGain =
+        rawExposure *
+        (rawContrast?.(
+          (0.2126 * sourceRed + 0.7152 * sourceGreen + 0.0722 * sourceBlue) /
+            65_535,
+        ) ?? 1);
       const r =
         (bypassInversion
-          ? (sourceRed / 65_535) * rawExposure
+          ? (sourceRed / 65_535) * sourceGain
           : (red[sourceRed] ?? 0)) *
         gainRed *
         (adjustments.neutralGains?.[0] ?? 1);
       const g =
         (bypassInversion
-          ? (sourceGreen / 65_535) * rawExposure
+          ? (sourceGreen / 65_535) * sourceGain
           : (green[sourceGreen] ?? 0)) * gainGreen;
       const b =
         (bypassInversion
-          ? (sourceBlue / 65_535) * rawExposure
+          ? (sourceBlue / 65_535) * sourceGain
           : (blue[sourceBlue] ?? 0)) *
         gainBlue *
         (adjustments.neutralGains?.[1] ?? 1);

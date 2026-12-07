@@ -36,7 +36,9 @@ const analysis = z.strictObject({
 const adjustments = colorSettingsSchema.extend({
   rawDecoder: z
     .strictObject({
+      matchEmbeddedJpeg: z.boolean().default(true),
       matchBrightness: z.boolean(),
+      matchContrast: z.boolean().default(false),
       baselineExposure: z
         .number()
         .min(rawBaselineRange.min)
