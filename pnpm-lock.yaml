@@ -177,6 +177,9 @@ importers:
       '@framelab/core':
         specifier: workspace:*
         version: link:../core
+      '@noble/hashes':
+        specifier: 1.8.0
+        version: 1.8.0
 
 packages:
 

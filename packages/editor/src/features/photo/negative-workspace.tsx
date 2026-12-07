@@ -1436,7 +1436,7 @@ export function NegativeWorkspace({
               'Sample color',
             );
           }}
-          className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
+          className={`relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0 ${compareImage ? 'select-none' : ''}`}
         >
           {(neutralPicker
             ? neutralPicker.first
@@ -1654,6 +1654,7 @@ export function NegativeWorkspace({
                   }}
                   onPointerDown={(event) => {
                     if (event.button !== 0 || !event.isPrimary) return;
+                    event.preventDefault();
                     event.stopPropagation();
                     event.currentTarget.setPointerCapture(event.pointerId);
                     setDraggingComparison(true);

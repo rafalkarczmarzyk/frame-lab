@@ -24,6 +24,9 @@
 
 ### Fixed
 
+- Prevent text selection while dragging the RAW comparison divider.
+- Allow JPG and PNG import over LAN HTTP and explain the secure-origin requirement for web RAW import.
+
 - Preserve inversion calibration when Input Levels is disabled.
 - Use the preview calibration source for full-resolution RAW previews and exports.
 

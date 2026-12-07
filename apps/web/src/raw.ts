@@ -2,7 +2,10 @@ import { encodePreviewBitmap } from '../../../packages/editor/src/features/photo
 import type LibRaw from 'libraw-wasm';
 import type { LibRawSettings } from 'libraw-wasm';
 import type { PlatformServices } from '../../../packages/editor/src/lib/platform';
-import { validateImageSize } from '../../../packages/editor/src/features/photo/limits';
+import {
+  RawDecoderUnavailableError,
+  validateImageSize,
+} from '../../../packages/editor/src/features/photo/limits';
 
 async function withRaw<T>(
   bytes: ArrayBuffer,
@@ -10,8 +13,14 @@ async function withRaw<T>(
   read: (raw: LibRaw) => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (!globalThis.isSecureContext)
+    throw new RawDecoderUnavailableError(
+      'Open FrameLab over HTTPS or at localhost to import RAW photos.',
+    );
   if (!globalThis.crossOriginIsolated)
-    throw Error('RAW decoding requires cross-origin isolation on this site.');
+    throw new RawDecoderUnavailableError(
+      'RAW import requires cross-origin isolation. Serve FrameLab with the COOP and COEP headers.',
+    );
   const cancel = AbortSignal.any(
     signal
       ? [signal, AbortSignal.timeout(120_000)]

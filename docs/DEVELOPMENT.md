@@ -65,7 +65,9 @@ The public web app is hosted on [Netlify](https://framelabapp.netlify.app/).
 Serve the web build over HTTPS (or localhost) with
 `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp` on the app and worker responses.
-Vite supplies these headers for development and preview. Netlify reads them
+Accessing the development server by a LAN IP over plain HTTP supports JPG and
+PNG, while RAW requires HTTPS or the local loopback origin. Vite supplies these
+headers for development and preview. Netlify reads them
 from `public/_headers`, which Vite copies to the web build root. On other
 hosts, configure the same headers for browser RAW support. The current web decoder embeds
 LibRaw 0.22.1; desktop uses 0.22.3.

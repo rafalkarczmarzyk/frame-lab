@@ -73,11 +73,17 @@ export function createPhotoEditStorage(
   const fingerprint = () =>
     (hashed ??= source
       .arrayBuffer()
-      .then((bytes) => crypto.subtle.digest('SHA-256', bytes))
+      .then(async (bytes) => {
+        if (globalThis.crypto?.subtle) {
+          return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        }
+        // Web Crypto is unavailable over plain HTTP on a LAN. Keep the same
+        // fingerprint so an edit file can still reopen on a secure origin.
+        const { sha256 } = await import('@noble/hashes/sha256');
+        return sha256(new Uint8Array(bytes));
+      })
       .then((hash) =>
-        Array.from(new Uint8Array(hash), (byte) =>
-          byte.toString(16).padStart(2, '0'),
-        ).join(''),
+        Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join(''),
       ));
   const serialize = async (edits: FrameEdits) =>
     JSON.stringify(

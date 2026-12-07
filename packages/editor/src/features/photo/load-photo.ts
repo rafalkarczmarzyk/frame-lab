@@ -1,4 +1,9 @@
-import { PhotoLimitError, validateFileSize, validateImageSize } from './limits';
+import {
+  RawDecoderUnavailableError,
+  PhotoLimitError,
+  validateFileSize,
+  validateImageSize,
+} from './limits';
 import {
   createPhotoDocument,
   type PhotoDocument,
@@ -47,6 +52,7 @@ export async function loadPhoto(
     try {
       displayBytes = await decodeRawPhoto(bytes);
     } catch (error) {
+      if (error instanceof RawDecoderUnavailableError) throw error;
       throw new Error(
         'This RAW file could not be decoded. It may be damaged or use an unsupported camera or compression mode.',
         {
