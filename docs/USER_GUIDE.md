@@ -44,7 +44,8 @@ it reaches the selected amount. Radii are percentages of the distance from
 the frame center to a corner. The defaults are 50% and 100%. Turn on **Show
 Guides** to see the center and the two labeled rings. Drag the turquoise
 **Start Radius** or the yellow **Full Strength Radius** ring on the photo.
-Drag the diagonal slider between them to change **Amount**.
+Drag the diagonal slider between them to change **Amount**. Its label shows
+the current value in EV.
 
 The correction follows the original frame through crop, rotation and flips,
 including in exported images. Saving photo edits preserves the bounds and

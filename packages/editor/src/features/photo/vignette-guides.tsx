@@ -111,6 +111,11 @@ export function VignetteGuides({
   });
   const start = diagonalPoint(startRadius);
   const end = diagonalPoint(fullStrengthRadius);
+  const amountLabel = {
+    x: (start.x + end.x) / 2 + diagonal.y * 14,
+    y: (start.y + end.y) / 2 - diagonal.x * 14,
+  };
+  const formattedAmount = `${amount.toFixed(2)} EV`;
   const amountMax = vignetteRange.amount.max;
   const thumb = diagonalPoint(
     startRadius + ((fullStrengthRadius - startRadius) * amount) / amountMax,
@@ -270,7 +275,7 @@ export function VignetteGuides({
             className="cursor-pointer"
             onPointerDown={(event) => startDrag(event, 'amount')}
           >
-            <title>{`Amount ${amount.toFixed(2)} EV`}</title>
+            <title>{`Amount ${formattedAmount}`}</title>
             <line
               x1={start.x}
               y1={start.y}
@@ -316,6 +321,23 @@ export function VignetteGuides({
               strokeWidth={1.5}
               className="cursor-grab"
             />
+            <text
+              x={amountLabel.x}
+              y={amountLabel.y}
+              textAnchor={diagonal.y < 0 ? 'end' : 'start'}
+              dominantBaseline="central"
+              fill="var(--color-caption-white)"
+              stroke="var(--color-caption-black)"
+              strokeWidth={2}
+              paintOrder="stroke"
+              pointerEvents="none"
+              className="text-xs font-medium"
+            >
+              <tspan>Amount</tspan>
+              <tspan dx={6} fill="var(--vignette-full-guide)">
+                {formattedAmount}
+              </tspan>
+            </text>
           </g>
         )}
         <path
