@@ -2,6 +2,7 @@ import { Contrast, Palette } from 'lucide-react';
 
 export const adjustmentSections = [
   {
+    module: 'color',
     title: 'Color',
     icon: Palette,
     controls: [
@@ -11,6 +12,7 @@ export const adjustmentSections = [
     ],
   },
   {
+    module: 'color-by-tone',
     title: 'Color by tone',
     icon: Palette,
     controls: [
@@ -21,6 +23,7 @@ export const adjustmentSections = [
     ],
   },
   {
+    module: 'tone',
     title: 'Tone',
     icon: Contrast,
     controls: [

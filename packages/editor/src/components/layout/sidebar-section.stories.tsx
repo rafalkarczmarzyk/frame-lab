@@ -119,3 +119,27 @@ export const WithIcon: Story = { args: { icon: <Type /> } };
 export const ContainerInspector: Story = {
   args: { title: 'Layer', surface: 'container' },
 };
+
+export const WithModuleSwitch: Story = {
+  render: function ModuleSwitchStory() {
+    const [enabled, setEnabled] = useState(true);
+    const [exposure, setExposure] = useState(0);
+    return (
+      <SidebarSection
+        id="story-module"
+        title="Tone"
+        defaultOpen={false}
+        moduleSwitch={{ checked: enabled, onCheckedChange: setEnabled }}
+      >
+        <NumberField
+          label="Exposure"
+          value={exposure}
+          min={-4}
+          max={4}
+          step={0.05}
+          onValueChange={setExposure}
+        />
+      </SidebarSection>
+    );
+  },
+};

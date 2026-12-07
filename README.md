@@ -39,7 +39,10 @@ The web and Electron apps share the same editor.
 
 The diagram follows render order. Controls from one sidebar section can act
 at multiple points. Export decodes the original at full resolution and runs the
-same color conversion as the preview before applying output geometry.
+same color conversion as the preview before applying output geometry. Sidebar
+switches bypass a module's adjustments while retaining its settings. Inversion
+off selects the **None** branch, and disabling **Input Levels** uses automatic
+black and white points with neutral gamma.
 
 ```mermaid
 flowchart TD

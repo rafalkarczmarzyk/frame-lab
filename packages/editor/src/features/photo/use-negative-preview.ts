@@ -70,9 +70,12 @@ export function useNegativePreview(
   const fullHasCurrentBase =
     fullPositive && hasCurrentCalibration(fullPositive.adjustments);
   const positive =
-    previewHasCurrentBase && !fullHasCurrentBase
-      ? previewPositive
-      : (fullPositive ?? previewPositive);
+    fullPositive?.adjustments === adjustments
+      ? fullPositive
+      : previewPositive?.adjustments === adjustments ||
+          (previewHasCurrentBase && !fullHasCurrentBase)
+        ? previewPositive
+        : (fullPositive ?? previewPositive);
   const rawDetailPending =
     invert && needsRawDetail && !!conversion && !fullResult;
   return {

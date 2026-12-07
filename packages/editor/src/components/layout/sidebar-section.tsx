@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { Switch } from '../ui/switch';
 
 interface SidebarSectionProps {
   id: string;
@@ -20,6 +21,12 @@ interface SidebarSectionProps {
   children: ReactNode;
   surface?: 'default' | 'container';
   contentPadding?: 'default' | 'none';
+  moduleSwitch?: {
+    checked: boolean;
+    onCheckedChange(checked: boolean): void;
+    disabled?: boolean;
+    disableContents?: boolean;
+  };
 }
 
 /** Native details gives keyboard access and keeps editor controls mounted. */
@@ -35,11 +42,13 @@ export function SidebarSection({
   children,
   surface = 'default',
   contentPadding = 'default',
+  moduleSwitch,
 }: SidebarSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const Root = collapsible ? 'details' : 'section';
   const Heading = collapsible ? 'summary' : 'div';
-  return (
+  const hasSwitch = !!moduleSwitch && !hideHeading;
+  const section = (
     <Root
       data-section={id}
       aria-label={hideHeading ? title : undefined}
@@ -52,7 +61,7 @@ export function SidebarSection({
     >
       {!hideHeading && (
         <Heading
-          className={`control-disclosure flex ${collapsible ? 'cursor-pointer' : ''} list-none items-center gap-3 px-4 py-3.5 text-xs font-semibold [&::-webkit-details-marker]:hidden`}
+          className={`control-disclosure flex ${collapsible ? 'cursor-pointer' : ''} list-none items-center gap-3 px-4 py-3.5 ${hasSwitch && !collapsible ? 'pr-20' : ''} text-xs font-semibold [&::-webkit-details-marker]:hidden`}
         >
           {icon && (
             <span
@@ -85,6 +94,7 @@ export function SidebarSection({
               </span>
             )}
           </span>
+          {hasSwitch && collapsible && <span className="w-11 shrink-0" />}
           {collapsible && (
             <ChevronDown
               aria-hidden="true"
@@ -102,8 +112,28 @@ export function SidebarSection({
               : 'px-4 pt-2 pb-4'
         }
       >
-        {children}
+        {moduleSwitch?.disableContents !== false && moduleSwitch ? (
+          <fieldset className="min-w-0" disabled={!moduleSwitch.checked}>
+            {children}
+          </fieldset>
+        ) : (
+          children
+        )}
       </div>
     </Root>
+  );
+  if (!hasSwitch || !moduleSwitch) return section;
+  return (
+    <div className="relative flow-root">
+      <Switch
+        label={`${title} enabled`}
+        checked={moduleSwitch.checked}
+        disabled={moduleSwitch.disabled}
+        onCheckedChange={moduleSwitch.onCheckedChange}
+        hideLabel
+        className={`absolute z-10 top-[27px] ${collapsible ? 'right-[54px]' : 'right-7'}`}
+      />
+      {section}
+    </div>
   );
 }

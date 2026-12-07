@@ -28,6 +28,7 @@ import {
   type CropPreviewAnchor,
 } from './crop-preview';
 import { CropOverlay } from './crop-overlay';
+import type { PhotoModule } from '../../../../core/src/photo-modules';
 import { VignetteGuides, type VignetteControl } from './vignette-guides';
 import {
   vignetteRange,
@@ -291,6 +292,10 @@ export function NegativeWorkspace({
     setProcess,
     processes,
     frameAdjustments,
+    renderAdjustmentsByFrame,
+    renderAdjustments,
+    disabledModules,
+    setModuleEnabled,
     adjustments,
     samplePoints,
     crops,
@@ -423,7 +428,7 @@ export function NegativeWorkspace({
     photo,
     exportPhotos,
     invert,
-    adjustments,
+    renderAdjustments,
     histogramVisible,
   );
   const { filmBase, referenceExponent } = adjustments;
@@ -911,6 +916,28 @@ export function NegativeWorkspace({
     return () => window.removeEventListener('keydown', cancel);
   }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
+  const changeProcess = (next: 'none' | 'color-negative') => {
+    if (next === process) return;
+    cancelArea();
+    setVignetteDraft(undefined);
+    setProcess(next);
+    setColorPicker(null);
+    cancelFilmBasePicker();
+    cancelNeutralPicker();
+  };
+  const moduleSwitchDisabled =
+    disabled || !!editingCrop || !!editingArea || !!editingVignette;
+  const moduleSwitch = (id: PhotoModule, title: string) => ({
+    checked: !disabledModules?.includes(id),
+    disabled: moduleSwitchDisabled,
+    onCheckedChange: (enabled: boolean) => {
+      cancelFilmBasePicker();
+      cancelNeutralPicker();
+      setColorPicker(null);
+      setModuleEnabled(id, enabled, title);
+    },
+  });
+
   const displaySize = output;
   const areaViewKey = `analysis-area:${documentKey}`;
   const boundsViewKey = `frame-bounds:${documentKey}`;
@@ -1054,11 +1081,12 @@ export function NegativeWorkspace({
     alphaMatte,
     invert,
     processes,
-    frameAdjustments,
+    frameAdjustments: renderAdjustmentsByFrame,
     crops,
     activeSource: invert ? previewPositive?.image : overviewSource,
     activeReady: invert
-      ? previewPositive?.adjustments === adjustments && !previewPositive.draft
+      ? previewPositive?.adjustments === renderAdjustments &&
+        !previewPositive.draft
       : !!overviewSource,
     activeFailed: !!conversion && 'error' in conversion,
   });
@@ -1261,7 +1289,7 @@ export function NegativeWorkspace({
                 void exportCurrent({
                   file: exportFile,
                   invert,
-                  adjustments,
+                  adjustments: renderAdjustments,
                   orientation,
                   crop,
                   metadata: analogMetadata.enabled ? analogMetadata : undefined,
@@ -1282,7 +1310,7 @@ export function NegativeWorkspace({
                       invertByFrame: processes,
                       quality: jpegQuality,
                       compression: tiffCompression,
-                      adjustments: frameAdjustments,
+                      adjustments: renderAdjustmentsByFrame,
                       crops,
                       metadataByFrame,
                     }),
@@ -1692,7 +1720,7 @@ export function NegativeWorkspace({
                   !activeColorPicker &&
                   !neutralPicker &&
                   (editingVignette ||
-                    (showVignetteGuides && adjustments.vignette)) && (
+                    (showVignetteGuides && renderAdjustments.vignette)) && (
                     <VignetteGuides
                       key={documentKey}
                       correction={displayedVignette}
@@ -1896,6 +1924,7 @@ export function NegativeWorkspace({
             <SidebarSection
               id="orientation"
               title="Orientation"
+              moduleSwitch={moduleSwitch('orientation', 'Orientation')}
               iconTone="position"
               icon={<RotateCw />}
             >
@@ -1963,6 +1992,7 @@ export function NegativeWorkspace({
             <SidebarSection
               id="crop"
               title="Crop"
+              moduleSwitch={moduleSwitch('crop', 'Crop')}
               iconTone="sizing"
               icon={<Crop />}
               defaultOpen={false}
@@ -2064,6 +2094,13 @@ export function NegativeWorkspace({
           <SidebarSection
             id="process"
             title="Inversion"
+            moduleSwitch={{
+              checked: invert,
+              disabled: moduleSwitchDisabled,
+              disableContents: false,
+              onCheckedChange: (enabled) =>
+                changeProcess(enabled ? 'color-negative' : 'none'),
+            }}
             icon={<Lightbulb />}
             iconTone="primary"
           >
@@ -2073,13 +2110,8 @@ export function NegativeWorkspace({
                 options={processOptions}
                 value={process}
                 onValueChange={(next) => {
-                  if (next === process) return;
-                  cancelArea();
-                  setVignetteDraft(undefined);
                   if (next === 'none' || next === 'color-negative')
-                    setProcess(next);
-                  setColorPicker(null);
-                  cancelFilmBasePicker();
+                    changeProcess(next);
                 }}
               />
               {photo &&
@@ -2360,6 +2392,7 @@ export function NegativeWorkspace({
             <SidebarSection
               id="tonal-range"
               title="Input Levels"
+              moduleSwitch={moduleSwitch('input-levels', 'Input Levels')}
               iconTone="typography"
               icon={<Contrast />}
             >
@@ -2507,6 +2540,7 @@ export function NegativeWorkspace({
             <SidebarSection
               id="vignette-correction"
               title="Vignette Correction"
+              moduleSwitch={moduleSwitch('vignette', 'Vignette Correction')}
               icon={<Aperture />}
               iconTone="position"
               defaultOpen={false}
@@ -2615,113 +2649,116 @@ export function NegativeWorkspace({
           )}
           {photo &&
             invert &&
-            adjustmentSections.map(({ title, icon: Icon, controls }) => (
-              <SidebarSection
-                key={title}
-                id={title.toLowerCase().replaceAll(' ', '-')}
-                title={title}
-                defaultOpen={title !== 'Color by tone'}
-                iconTone={title === 'Tone' ? 'typography' : 'caption'}
-                icon={<Icon />}
-              >
-                {title === 'Color' && (
-                  <div className="mb-3 space-y-2">
-                    <div className="flex flex-wrap gap-2">
-                      {(
-                        [
-                          ['neutral', 'Pick neutral'],
-                          ['skin-tone', 'Pick skin tone'],
-                        ] as const
-                      ).map(([mode, label]) => (
-                        <div key={mode} className="flex items-center gap-2">
-                          <IconButton
-                            label={label}
-                            tooltip={
-                              mode === 'skin-tone'
-                                ? 'Sample an evenly lit area of skin.'
-                                : 'Sample a neutral gray area with visible detail.'
-                            }
-                            className={pickerButtonClassName}
-                            aria-pressed={activeColorPicker === mode}
-                            disabled={
-                              !positive || !!editingArea || !!editingVignette
-                            }
-                            onClick={() => {
-                              cancelFilmBasePicker();
-                              cancelNeutralPicker();
+            adjustmentSections.map(
+              ({ module, title, icon: Icon, controls }) => (
+                <SidebarSection
+                  key={title}
+                  id={title.toLowerCase().replaceAll(' ', '-')}
+                  title={title}
+                  moduleSwitch={moduleSwitch(module, title)}
+                  defaultOpen={title !== 'Color by tone'}
+                  iconTone={title === 'Tone' ? 'typography' : 'caption'}
+                  icon={<Icon />}
+                >
+                  {title === 'Color' && (
+                    <div className="mb-3 space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          [
+                            ['neutral', 'Pick neutral'],
+                            ['skin-tone', 'Pick skin tone'],
+                          ] as const
+                        ).map(([mode, label]) => (
+                          <div key={mode} className="flex items-center gap-2">
+                            <IconButton
+                              label={label}
+                              tooltip={
+                                mode === 'skin-tone'
+                                  ? 'Sample an evenly lit area of skin.'
+                                  : 'Sample a neutral gray area with visible detail.'
+                              }
+                              className={pickerButtonClassName}
+                              aria-pressed={activeColorPicker === mode}
+                              disabled={
+                                !positive || !!editingArea || !!editingVignette
+                              }
+                              onClick={() => {
+                                cancelFilmBasePicker();
+                                cancelNeutralPicker();
 
-                              setColorPicker(
-                                activeColorPicker === mode
-                                  ? null
-                                  : { documentKey, mode },
-                              );
-                            }}
-                          >
-                            {activeColorPicker !== mode && (
-                              <Pipette aria-hidden="true" />
-                            )}
-                          </IconButton>
-                          <span className="text-xs">{label}</span>
-                        </div>
-                      ))}
+                                setColorPicker(
+                                  activeColorPicker === mode
+                                    ? null
+                                    : { documentKey, mode },
+                                );
+                              }}
+                            >
+                              {activeColorPicker !== mode && (
+                                <Pipette aria-hidden="true" />
+                              )}
+                            </IconButton>
+                            <span className="text-xs">{label}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-                {controls.map(([field, label]) => {
-                  const exposure = field === 'exposure';
-                  const value = adjustments[field];
-                  const formatted = `${value > 0 ? '+' : ''}${exposure ? value.toFixed(2) : value}${exposure ? ' EV' : ''}`;
-                  return (
-                    <div key={field}>
-                      <p className="text-xs">{label}</p>
-                      <RangeField
-                        label={label}
-                        interaction={editInteraction(label)}
-                        valueText={formatted}
-                        unit={exposure ? 'EV' : undefined}
-                        resetValue={defaultNegativeAdjustments[field]}
-                        value={value}
-                        min={exposure ? -4 : -100}
-                        max={exposure ? 4 : 100}
-                        step={exposure ? 0.05 : 1}
-                        onValueChange={(next) => adjust({ [field]: next })}
-                      />
-                    </div>
-                  );
-                })}
-                <div className="mt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    icon={<RotateCcw aria-hidden="true" />}
-                    aria-label={`Reset ${title.toLowerCase()} adjustments`}
-                    disabled={
-                      !(
-                        title === 'Color' &&
-                        (samplePoints?.neutral || samplePoints?.['skin-tone'])
-                      ) &&
-                      controls.every(
-                        ([field]) =>
-                          adjustments[field] ===
-                          defaultNegativeAdjustments[field],
-                      )
-                    }
-                    onClick={() =>
-                      adjust(
-                        Object.fromEntries(
-                          controls.map(([field]) => [
-                            field,
+                  )}
+                  {controls.map(([field, label]) => {
+                    const exposure = field === 'exposure';
+                    const value = adjustments[field];
+                    const formatted = `${value > 0 ? '+' : ''}${exposure ? value.toFixed(2) : value}${exposure ? ' EV' : ''}`;
+                    return (
+                      <div key={field}>
+                        <p className="text-xs">{label}</p>
+                        <RangeField
+                          label={label}
+                          interaction={editInteraction(label)}
+                          valueText={formatted}
+                          unit={exposure ? 'EV' : undefined}
+                          resetValue={defaultNegativeAdjustments[field]}
+                          value={value}
+                          min={exposure ? -4 : -100}
+                          max={exposure ? 4 : 100}
+                          step={exposure ? 0.05 : 1}
+                          onValueChange={(next) => adjust({ [field]: next })}
+                        />
+                      </div>
+                    );
+                  })}
+                  <div className="mt-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      icon={<RotateCcw aria-hidden="true" />}
+                      aria-label={`Reset ${title.toLowerCase()} adjustments`}
+                      disabled={
+                        !(
+                          title === 'Color' &&
+                          (samplePoints?.neutral || samplePoints?.['skin-tone'])
+                        ) &&
+                        controls.every(
+                          ([field]) =>
+                            adjustments[field] ===
                             defaultNegativeAdjustments[field],
-                          ]),
-                        ),
-                      )
-                    }
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </SidebarSection>
-            ))}
+                        )
+                      }
+                      onClick={() =>
+                        adjust(
+                          Object.fromEntries(
+                            controls.map(([field]) => [
+                              field,
+                              defaultNegativeAdjustments[field],
+                            ]),
+                          ),
+                        )
+                      }
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </SidebarSection>
+              ),
+            )}
           {photo && (
             <SidebarSection
               id="metadata"
@@ -2729,13 +2766,12 @@ export function NegativeWorkspace({
               icon={<Tags />}
               iconTone="caption"
               defaultOpen={false}
+              moduleSwitch={{
+                checked: analogMetadata.enabled,
+                disabled: moduleSwitchDisabled,
+                onCheckedChange: (enabled) => updateAnalogMetadata({ enabled }),
+              }}
             >
-              <Switch
-                label="Override metadata"
-                checked={analogMetadata.enabled}
-                disabled={loading || exporting}
-                onCheckedChange={(enabled) => updateAnalogMetadata({ enabled })}
-              />
               {analogMetadata.enabled && (
                 <div className="mt-3 space-y-3">
                   {analogMetadataFields.map(([key, label]) => (

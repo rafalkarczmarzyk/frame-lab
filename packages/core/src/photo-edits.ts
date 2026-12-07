@@ -3,6 +3,7 @@ import { colorSettingsSchema } from './color-presets';
 import { midtoneGammaRange } from './color-negative';
 import { cropOverscan } from './frame-crop';
 import { vignetteRange } from './vignette';
+import { photoModules } from './photo-modules';
 
 const unit = z.number().min(0).max(1);
 const rgb = z.tuple([z.number(), z.number(), z.number()]);
@@ -77,6 +78,10 @@ const editFileSchema = z.strictObject({
   }),
   edits: z.strictObject({
     process: z.enum(['color-negative', 'none']),
+    disabledModules: z
+      .array(z.enum(photoModules))
+      .max(photoModules.length)
+      .optional(),
     adjustments,
     crop: frameCrop.extend({
       proportion: z.string().regex(/^(?:free|original|[1-9]\d*:[1-9]\d*)$/u),

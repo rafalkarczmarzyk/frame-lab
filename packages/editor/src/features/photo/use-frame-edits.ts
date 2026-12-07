@@ -5,6 +5,11 @@ import {
   type NegativeAdjustments,
   type NeutralPoint,
 } from '../../../../core/src/color-negative';
+import {
+  enabledAdjustments,
+  photoModules,
+  type PhotoModule,
+} from '../../../../core/src/photo-modules';
 import { fullCrop, type CropRect } from '../../../../core/src/frame-crop';
 import { platform } from '@/lib/platform';
 import {
@@ -43,6 +48,7 @@ const defaultAnalogMetadata: AnalogMetadata = {
 type SingleSampleMode = ColorPickerMode | 'film-base';
 
 export type FrameEdits = {
+  disabledModules?: PhotoModule[];
   samplePoints?: Partial<Record<SingleSampleMode, NeutralPoint>>;
   adjustments?: NegativeAdjustments;
   crop?: CropSettings;
@@ -51,6 +57,9 @@ export type FrameEdits = {
   orientation?: PhotoOrientation;
   process?: 'color-negative' | 'none';
 };
+
+// A frame snapshot is immutable and is shared by preview, thumbnails and export.
+const renderSettings = new WeakMap<FrameEdits, NegativeAdjustments>();
 
 const emptyStatus: HistoryStatus = {
   canUndo: false,
@@ -79,6 +88,9 @@ export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
   const { samplePoints } = frame;
   return {
     process: frame.process ?? 'color-negative',
+    ...(frame.disabledModules?.length
+      ? { disabledModules: frame.disabledModules }
+      : {}),
     adjustments: frame.adjustments ?? defaultNegativeAdjustments,
     crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
     orientation: frame.orientation ?? originalOrientation,
@@ -211,19 +223,30 @@ export function useFrameEdits(
 
   const exportEdits = useMemo(() => {
     const frameAdjustments = new Map<string, NegativeAdjustments>();
+    const renderAdjustmentsByFrame = new Map<string, NegativeAdjustments>();
     const crops = new Map<string, CropSettings>();
     const processes = new Map<string, NonNullable<FrameEdits['process']>>();
     const orientations = new Map<string, PhotoOrientation>();
     const metadataByFrame = new Map<string, AnalogMetadata>();
     for (const [id, frame] of new Map([...(initialFrames ?? []), ...frames])) {
       if (frame.adjustments) frameAdjustments.set(id, frame.adjustments);
-      if (frame.crop) crops.set(id, frame.crop);
+      if (frame.adjustments || frame.disabledModules?.length) {
+        const rendered =
+          renderSettings.get(frame) ??
+          enabledAdjustments(frame.adjustments, frame.disabledModules);
+        renderSettings.set(frame, rendered);
+        renderAdjustmentsByFrame.set(id, rendered);
+      }
+      if (frame.crop && !frame.disabledModules?.includes('crop'))
+        crops.set(id, frame.crop);
       if (frame.process) processes.set(id, frame.process);
-      if (frame.orientation) orientations.set(id, frame.orientation);
+      if (frame.orientation && !frame.disabledModules?.includes('orientation'))
+        orientations.set(id, frame.orientation);
       if (frame.metadata) metadataByFrame.set(id, frame.metadata);
     }
     return {
       frameAdjustments,
+      renderAdjustmentsByFrame,
       crops,
       metadataByFrame,
       processes,
@@ -276,8 +299,29 @@ export function useFrameEdits(
       update(activeKey, 'Change inversion', (frame) => ({ ...frame, process }));
     },
     adjustments,
+    renderAdjustments:
+      exportEdits.renderAdjustmentsByFrame.get(activeKey) ?? adjustments,
+    disabledModules: active?.disabledModules,
+    setModuleEnabled(id: PhotoModule, enabled: boolean, title: string) {
+      finish();
+      update(
+        activeKey,
+        `${enabled ? 'Enable' : 'Disable'} ${title}`,
+        (frame) => {
+          const disabled = new Set(frame.disabledModules);
+          if (enabled) disabled.delete(id);
+          else disabled.add(id);
+          return {
+            ...frame,
+            disabledModules: disabled.size
+              ? photoModules.filter((module) => disabled.has(module))
+              : undefined,
+          };
+        },
+      );
+    },
     samplePoints: active?.samplePoints,
-    crop: active?.crop ?? defaultCrop,
+    crop: exportEdits.crops.get(activeKey) ?? defaultCrop,
     analogMetadata: active?.metadata ?? defaultAnalogMetadata,
     presetId: active?.presetId,
     historyStatus: history.has(activeKey)

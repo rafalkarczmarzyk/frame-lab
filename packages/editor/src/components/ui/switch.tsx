@@ -9,6 +9,7 @@ export interface SwitchProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  hideLabel?: boolean;
 }
 
 /** Controlled, keyboard-accessible switch with a shared glass material. */
@@ -20,6 +21,7 @@ export function Switch({
   disabled,
   id,
   className,
+  hideLabel = false,
 }: SwitchProps) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
@@ -27,11 +29,13 @@ export function Switch({
   return (
     <div
       className={cn(
-        'flex items-start justify-between gap-4 text-xs',
+        hideLabel
+          ? 'inline-flex'
+          : 'flex items-start justify-between gap-4 text-xs',
         className,
       )}
     >
-      <div className="min-w-0">
+      <div className={hideLabel ? 'sr-only' : 'min-w-0'}>
         <label
           htmlFor={controlId}
           className={cn(

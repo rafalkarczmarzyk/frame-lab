@@ -30,6 +30,17 @@ its rule-of-thirds grid. Select **Done** to keep the crop you see inside
 the frame. In **Analysis area**, the outline rotates over the stationary
 photo.
 
+## Bypassing a processing module
+
+Use a switch next to a module name to temporarily bypass its edits for the
+current frame. The settings return when you re-enable the module. The current
+switch states apply to preview and export and are saved with the frame edits.
+
+Switching off **Inversion** selects **None**, which shows the scan without
+color and tone corrections. **Input Levels** off uses automatic black and
+white points and neutral gamma. **Metadata** controls optional metadata in
+exported files.
+
 ## Correcting vignetting
 
 Open **Vignette Correction** on an inverted photo and select **Set Frame
