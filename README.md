@@ -40,22 +40,25 @@ The web and Electron apps share the same editor.
 The diagram follows render order. Controls from one sidebar section can act
 at multiple points. Export decodes the original at full resolution and runs the
 same color conversion as the preview before applying output geometry. Sidebar
-switches bypass a module's adjustments while retaining its settings. Inversion
-off selects the **None** branch, and disabling **Input Levels** uses automatic
-black and white points with neutral gamma.
+switches bypass a module's adjustments while retaining its settings. Turning
+off **Inversion** with **Color Negative** selected feeds the linear scan to the
+remaining modules. Disabling **Input Levels** uses automatic black and white
+points with neutral gamma.
 
 ```mermaid
 flowchart TD
     source["Import RAW, JPEG or PNG"] --> decode["Decode and prepare scan pixels<br/>LibRaw for RAW · image decoder for JPEG/PNG"]
     decode --> process{"Inversion mode"}
-    process -->|"Color negative"| calibration["Inversion · calibrate the scan<br/>Auto or sampled film base · Analysis area · neutral spots"]
+    process -->|"Color negative"| enabled{"Inversion module enabled?"}
+    enabled -->|"On"| calibration["Inversion · calibrate the scan<br/>Auto or sampled film base · Analysis area · neutral spots"]
     calibration --> invert["Inversion · convert to linear positive<br/>Reference Exponent · Red Ratio · Blue Ratio"]
-    invert --> balance["Color · apply Temperature and Tint<br/>and neutral gains from Inversion"]
+    invert --> balance["Apply Temperature and Tint from Color<br/>and neutral gains when Inversion is on"]
+    enabled -->|"Off"| balance
     balance --> exposure["Tone · apply Exposure"]
     exposure --> levels["Input Levels · normalize luminance<br/>Auto or manual black and white points"]
     levels --> vignette["Vignette Correction · apply radial gain<br/>Frame bounds · Amount · Start Radius · Full Strength Radius"]
     vignette --> gamma["Input Levels · apply midtone gamma"]
-    gamma --> shoulder["Map highlights and limit chroma"]
+    gamma --> shoulder["Map luminance and limit chroma"]
     shoulder --> saturation["Color · apply Saturation"]
     saturation --> tone["Tone · apply Contrast, Highlights,<br/>Shadows, Whites and Blacks"]
     tone --> colorByTone["Color by tone · apply shadow and highlight<br/>Temperature and Tint"]

@@ -25,7 +25,6 @@ interface SidebarSectionProps {
     checked: boolean;
     onCheckedChange(checked: boolean): void;
     disabled?: boolean;
-    disableContents?: boolean;
   };
 }
 
@@ -112,7 +111,7 @@ export function SidebarSection({
               : 'px-4 pt-2 pb-4'
         }
       >
-        {moduleSwitch?.disableContents !== false && moduleSwitch ? (
+        {moduleSwitch ? (
           <fieldset className="min-w-0" disabled={!moduleSwitch.checked}>
             {children}
           </fieldset>

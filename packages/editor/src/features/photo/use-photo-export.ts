@@ -50,7 +50,11 @@ export function usePhotoExport(
       signal.throwIfAborted();
       await platform().saveFile(
         blob,
-        photoExportName(frame.file.name, format, frame.invert),
+        photoExportName(
+          frame.file.name,
+          format,
+          (frame.invert ?? true) && !frame.adjustments.bypassInversion,
+        ),
       );
     } catch (cause) {
       if (!signal.aborted)

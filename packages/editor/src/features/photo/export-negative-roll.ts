@@ -44,6 +44,8 @@ export async function exportNegativeRoll(
     const invert = options.invertByFrame
       ? options.invertByFrame.get(photo.id) !== 'none'
       : options.invert;
+    const adjustments: NegativeAdjustments =
+      options.adjustments.get(photo.id) ?? defaultNegativeAdjustments;
     try {
       const blob = await renderPhotoExport({
         file: photo.file,
@@ -51,8 +53,7 @@ export async function exportNegativeRoll(
         format: options.format,
         quality: options.quality / 100,
         compression: options.compression,
-        adjustments:
-          options.adjustments.get(photo.id) ?? defaultNegativeAdjustments,
+        adjustments,
         orientation: photo.orientation ?? { quarterTurns: 0, mirrored: false },
         crop: options.crops.get(photo.id),
         metadata: options.metadataByFrame.get(photo.id),
@@ -61,7 +62,11 @@ export async function exportNegativeRoll(
       signal.throwIfAborted();
       await zip.add(
         uniqueExportName(
-          photoExportName(photo.file.name, options.format, invert),
+          photoExportName(
+            photo.file.name,
+            options.format,
+            (invert ?? true) && !adjustments.bypassInversion,
+          ),
           names,
         ),
         blob,

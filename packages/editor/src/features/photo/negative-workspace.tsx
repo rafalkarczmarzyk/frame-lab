@@ -86,6 +86,7 @@ import {
   defaultAnalysisArea,
   adjustmentAnalysis,
   effectiveTonalRange,
+  linearScanLevels,
   minimumTonalSpan,
   decodeInputLevel,
   encodeInputLevel,
@@ -300,6 +301,8 @@ export function NegativeWorkspace({
     samplePoints,
     crops,
     crop,
+    savedCrop,
+    savedOrientation,
     setCrop,
     analogMetadata,
     metadataByFrame,
@@ -321,7 +324,7 @@ export function NegativeWorkspace({
     commit: commitEdit,
     cancel: cancelEdit,
   });
-  const flips = orientationFlips(orientation);
+  const flips = orientationFlips(savedOrientation);
   const orientPhoto = (action: OrientationAction) => {
     const label =
       action === 'reset'
@@ -478,11 +481,12 @@ export function NegativeWorkspace({
     window.addEventListener('keydown', cancel);
     return () => window.removeEventListener('keydown', cancel);
   }, [neutralPicker, cancelNeutralPicker]);
-  const automaticLevels =
-    adjustmentAnalysis(adjustments) ??
-    (previewPositive?.adjustments.filmBase === adjustments.filmBase
-      ? previewPositive?.defaultAnalysis
-      : undefined);
+  const automaticLevels = renderAdjustments.bypassInversion
+    ? linearScanLevels
+    : (adjustmentAnalysis(adjustments) ??
+      (previewPositive?.adjustments.filmBase === adjustments.filmBase
+        ? previewPositive?.defaultAnalysis
+        : undefined));
   const tonalRange =
     automaticLevels && effectiveTonalRange(automaticLevels, adjustments);
   const midtoneGamma = adjustments.midtoneGamma ?? 1;
@@ -1800,6 +1804,7 @@ export function NegativeWorkspace({
             positive={previewPositive?.positiveHistogram}
             hasPhoto={!!photo}
             inverted={invert}
+            scanEdits={!!renderAdjustments.bypassInversion}
             error={
               conversion && 'error' in conversion ? conversion.error : undefined
             }
@@ -1977,7 +1982,7 @@ export function NegativeWorkspace({
                     !!editingVignette ||
                     !activePhotoId ||
                     loading ||
-                    (!orientation.quarterTurns &&
+                    (!savedOrientation.quarterTurns &&
                       !flips.horizontal &&
                       !flips.vertical)
                   }
@@ -2000,11 +2005,11 @@ export function NegativeWorkspace({
               <Select
                 aria-label="Crop aspect ratio"
                 options={cropRatios}
-                value={(editingCrop ?? crop).proportion}
+                value={(editingCrop ?? savedCrop).proportion}
                 disabled={disabled || !!editingArea || !!editingVignette}
                 onValueChange={(proportion) =>
                   changeCropRatio({
-                    ...(editingCrop ?? crop),
+                    ...(editingCrop ?? savedCrop),
                     proportion,
                     swapped: false,
                   })
@@ -2018,7 +2023,7 @@ export function NegativeWorkspace({
                   max={45}
                   step={0.1}
                   value={
-                    (editingCrop ?? crop).angle *
+                    (editingCrop ?? savedCrop).angle *
                     (orientation.mirrored ? -1 : 1)
                   }
                   disabled={disabled || !!editingArea || !!editingVignette}
@@ -2069,7 +2074,7 @@ export function NegativeWorkspace({
                     onClick={() => {
                       cancelNeutralPicker();
                       setColorPicker(null);
-                      setCropDraft({ ...crop, key: documentKey });
+                      setCropDraft({ ...savedCrop, key: documentKey });
                     }}
                   >
                     Edit crop
@@ -2094,13 +2099,7 @@ export function NegativeWorkspace({
           <SidebarSection
             id="process"
             title="Inversion"
-            moduleSwitch={{
-              checked: invert,
-              disabled: moduleSwitchDisabled,
-              disableContents: false,
-              onCheckedChange: (enabled) =>
-                changeProcess(enabled ? 'color-negative' : 'none'),
-            }}
+            moduleSwitch={moduleSwitch('inversion', 'Inversion')}
             icon={<Lightbulb />}
             iconTone="primary"
           >
@@ -2772,64 +2771,58 @@ export function NegativeWorkspace({
                 onCheckedChange: (enabled) => updateAnalogMetadata({ enabled }),
               }}
             >
-              {analogMetadata.enabled && (
-                <div className="mt-3 space-y-3">
-                  {analogMetadataFields.map(([key, label]) => (
-                    <MetadataSuggestionField
-                      key={key}
-                      field={key}
-                      label={label}
-                      value={analogMetadata[key]}
+              <div className="mt-3 space-y-3">
+                {analogMetadataFields.map(([key, label]) => (
+                  <MetadataSuggestionField
+                    key={key}
+                    field={key}
+                    label={label}
+                    value={analogMetadata[key]}
+                    disabled={loading || exporting}
+                    onEditStart={() => beginEdit(`Edit ${label.toLowerCase()}`)}
+                    onEditEnd={commitEdit}
+                    onChange={(value) => updateAnalogMetadata({ [key]: value })}
+                  />
+                ))}
+                {nominalIso !== undefined && (
+                  <p className="text-xs text-content-secondary">
+                    ISO {nominalIso}
+                  </p>
+                )}
+                <Field label="Date and time taken">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      type="datetime-local"
+                      value={analogMetadata.capturedAt}
                       disabled={loading || exporting}
-                      onEditStart={() =>
-                        beginEdit(`Edit ${label.toLowerCase()}`)
-                      }
-                      onEditEnd={commitEdit}
-                      onChange={(value) =>
-                        updateAnalogMetadata({ [key]: value })
+                      onFocus={() => beginEdit('Edit date and time')}
+                      onBlur={commitEdit}
+                      onChange={(event) =>
+                        updateAnalogMetadata({
+                          capturedAt: event.currentTarget.value,
+                        })
                       }
                     />
-                  ))}
-                  {nominalIso !== undefined && (
-                    <p className="text-xs text-content-secondary">
-                      ISO {nominalIso}
-                    </p>
                   )}
-                  <Field label="Date and time taken">
-                    {(id) => (
-                      <Input
-                        id={id}
-                        type="datetime-local"
-                        value={analogMetadata.capturedAt}
-                        disabled={loading || exporting}
-                        onFocus={() => beginEdit('Edit date and time')}
-                        onBlur={commitEdit}
-                        onChange={(event) =>
-                          updateAnalogMetadata({
-                            capturedAt: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    )}
-                  </Field>
-                  <Field label="Author">
-                    {(id) => (
-                      <Input
-                        id={id}
-                        value={analogMetadata.author}
-                        disabled={loading || exporting}
-                        onFocus={() => beginEdit('Edit author')}
-                        onBlur={commitEdit}
-                        onChange={(event) =>
-                          updateAnalogMetadata({
-                            author: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    )}
-                  </Field>
-                </div>
-              )}
+                </Field>
+                <Field label="Author">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      value={analogMetadata.author}
+                      disabled={loading || exporting}
+                      onFocus={() => beginEdit('Edit author')}
+                      onBlur={commitEdit}
+                      onChange={(event) =>
+                        updateAnalogMetadata({
+                          author: event.currentTarget.value,
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+              </div>
             </SidebarSection>
           )}
           <SidebarSection

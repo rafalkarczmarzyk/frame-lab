@@ -322,6 +322,8 @@ export function useFrameEdits(
     },
     samplePoints: active?.samplePoints,
     crop: exportEdits.crops.get(activeKey) ?? defaultCrop,
+    savedCrop: active?.crop ?? defaultCrop,
+    savedOrientation: active?.orientation ?? originalOrientation,
     analogMetadata: active?.metadata ?? defaultAnalogMetadata,
     presetId: active?.presetId,
     historyStatus: history.has(activeKey)

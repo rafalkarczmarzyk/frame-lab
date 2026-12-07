@@ -112,6 +112,7 @@ export type NegativeAdjustments = Omit<
     whitePoint?: number;
     midtoneGamma?: number;
     vignette?: VignetteCorrection;
+    bypassInversion?: boolean;
   };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -403,6 +404,8 @@ export function adjustmentAnalysis(adjustments: NegativeAdjustments) {
   );
 }
 
+export const linearScanLevels = { black: 0, white: 1 };
+
 export function effectiveTonalRange(
   automatic: Pick<AnalysisLevels, 'black' | 'white'>,
   {
@@ -573,11 +576,14 @@ function render(
   channels: 3 | 4,
   measureTonalInput = false,
 ) {
-  const automatic = adjustmentAnalysis(adjustments) ?? {
-    pivot: framePivot,
-    black: frameBlack,
-    white: frameWhite,
-  };
+  const { bypassInversion } = adjustments;
+  const automatic = bypassInversion
+    ? { pivot: 1, ...linearScanLevels }
+    : (adjustmentAnalysis(adjustments) ?? {
+        pivot: framePivot,
+        black: frameBlack,
+        white: frameWhite,
+      });
   const { pivot } = automatic;
   const { black, white } = effectiveTonalRange(automatic, adjustments);
   const exposure = 2 ** adjustments.exposure;
@@ -595,24 +601,26 @@ function render(
   const gamma = adjustments.midtoneGamma ?? 1;
   const vignetteGain = prepareVignette(adjustments.vignette, width, height);
   const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
-  const display = curves.map((curve, channel) => {
-    const ratio = ratios[channel]!;
-    if (ratio !== 1)
-      return Float64Array.from(
-        curve,
-        (_, value) =>
-          invertChannel(
-            value,
-            filmBase[channel]!,
-            channelPowers[channel]! * ratio * exponent,
-          ) * pivotScale,
-      );
-    if (exponent === 1) return curve;
-    return Float64Array.from(
-      curve,
-      (value) => Math.expm1(Math.log1p(value) * exponent) * pivotScale,
-    );
-  });
+  const display = bypassInversion
+    ? curves
+    : curves.map((curve, channel) => {
+        const ratio = ratios[channel]!;
+        if (ratio !== 1)
+          return Float64Array.from(
+            curve,
+            (_, value) =>
+              invertChannel(
+                value,
+                filmBase[channel]!,
+                channelPowers[channel]! * ratio * exponent,
+              ) * pivotScale,
+          );
+        if (exponent === 1) return curve;
+        return Float64Array.from(
+          curve,
+          (value) => Math.expm1(Math.log1p(value) * exponent) * pivotScale,
+        );
+      });
   const tableSize = 4096;
   const tone = Float32Array.from({ length: tableSize }, (_, index) => {
     const light = index / (tableSize - 1);
@@ -670,13 +678,18 @@ function render(
     for (let x = 0; x < width; x += step, j += channels) {
       const pixel = y * width + x;
       const i = pixel * 3;
+      const sourceRed = rgb[i] ?? 0;
+      const sourceGreen = rgb[i + 1] ?? 0;
+      const sourceBlue = rgb[i + 2] ?? 0;
       const r =
-        (red[rgb[i] ?? 0] ?? 0) *
+        (bypassInversion ? sourceRed / 65_535 : (red[sourceRed] ?? 0)) *
         gainRed *
         (adjustments.neutralGains?.[0] ?? 1);
-      const g = (green[rgb[i + 1] ?? 0] ?? 0) * gainGreen;
+      const g =
+        (bypassInversion ? sourceGreen / 65_535 : (green[sourceGreen] ?? 0)) *
+        gainGreen;
       const b =
-        (blue[rgb[i + 2] ?? 0] ?? 0) *
+        (bypassInversion ? sourceBlue / 65_535 : (blue[sourceBlue] ?? 0)) *
         gainBlue *
         (adjustments.neutralGains?.[1] ?? 1);
       const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -701,7 +714,11 @@ function render(
       const shaped =
         gamma === 1 || normalized >= 1 ? normalized : normalized ** (1 / gamma);
       // Map luminance once for all channels, with a continuous highlight shoulder.
-      const light = shaped <= 0.7 ? shaped : 1 - 0.09 / (shaped - 0.4);
+      const light = bypassInversion
+        ? Math.min(1, shaped)
+        : shaped <= 0.7
+          ? shaped
+          : 1 - 0.09 / (shaped - 0.4);
       const scale = luminance > 0 ? light / luminance : 0;
       const peak = Math.max(r, g, b) * scale - light;
       const chroma = peak > 1 - light ? (1 - light) / peak : 1;

@@ -4,6 +4,7 @@ import {
 } from './color-negative';
 
 export const photoModules = [
+  'inversion',
   'orientation',
   'crop',
   'input-levels',
@@ -16,6 +17,7 @@ export const photoModules = [
 export type PhotoModule = (typeof photoModules)[number];
 
 const neutralSettings = {
+  inversion: { bypassInversion: true, neutralGains: undefined },
   'input-levels': {
     blackPoint: undefined,
     whitePoint: undefined,

@@ -36,9 +36,11 @@ Use a switch next to a module name to temporarily bypass its edits for the
 current frame. The settings return when you re-enable the module. The current
 switch states apply to preview and export and are saved with the frame edits.
 
-Switching off **Inversion** selects **None**, which shows the scan without
-color and tone corrections. **Input Levels** off uses automatic black and
-white points and neutral gamma. **Metadata** controls optional metadata in
+Switching off **Inversion** keeps the selected conversion and its values.
+With **Color Negative** selected, the other enabled modules work on the
+unconverted scan. Selecting **None** in the conversion control bypasses the
+color and tone pipeline. **Input Levels** off uses automatic black and white
+points and neutral gamma. **Metadata** controls optional metadata in
 exported files.
 
 ## Correcting vignetting

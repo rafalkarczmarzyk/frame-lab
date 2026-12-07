@@ -10,6 +10,10 @@ const sources = [
   { value: 'scan', label: 'Scan' },
   { value: 'positive', label: 'Positive' },
 ] as const;
+const scanEditSources = [
+  sources[0],
+  { value: 'positive', label: 'Edited scan' },
+] as const;
 const channels = [
   { name: 'Red', stroke: 'stroke-histogram-red' },
   { name: 'Green', stroke: 'stroke-histogram-green' },
@@ -26,12 +30,14 @@ export function PhotoHistogram({
   positive,
   hasPhoto,
   inverted,
+  scanEdits = false,
   error,
 }: {
   scan?: Histogram;
   positive?: Histogram;
   hasPhoto: boolean;
   inverted: boolean;
+  scanEdits?: boolean;
   error?: string;
 }) {
   const [preferredSource, setPreferredSource] = useState<'scan' | 'positive'>(
@@ -51,7 +57,7 @@ export function PhotoHistogram({
         className="pointer-events-auto"
         label="Histogram source"
         value={source}
-        options={sources}
+        options={scanEdits ? scanEditSources : sources}
         onValueChange={setPreferredSource}
         disabled={!hasPhoto || !inverted}
       />
@@ -63,7 +69,9 @@ export function PhotoHistogram({
             aria-label={
               source === 'scan'
                 ? 'Linear scan RGB histogram'
-                : 'Positive RGB histogram'
+                : scanEdits
+                  ? 'Edited scan RGB histogram'
+                  : 'Positive RGB histogram'
             }
             className="block h-auto max-h-40 w-full rounded-lg"
           >

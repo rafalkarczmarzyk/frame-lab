@@ -64,7 +64,8 @@ export function useNegativePreview(
     rendered.blackPoint === adjustments.blackPoint &&
     rendered.whitePoint === adjustments.whitePoint &&
     rendered.midtoneGamma === adjustments.midtoneGamma &&
-    rendered.vignette === adjustments.vignette;
+    rendered.vignette === adjustments.vignette &&
+    rendered.bypassInversion === adjustments.bypassInversion;
   const previewHasCurrentBase =
     previewPositive && hasCurrentCalibration(previewPositive.adjustments);
   const fullHasCurrentBase =
