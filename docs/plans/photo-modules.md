@@ -6,7 +6,9 @@ przełączników zaimplementowane. Odbiór działania w aplikacji otwarty.
 Przełączniki przy nazwach modułów pozwalają porównywać obraz z korektą i bez
 niej. Stan jest przypisany do klatki, zapisywany i uwzględniany w podglądzie
 oraz eksporcie. Wyłączenie zachowuje wartości ustawień i wybraną konwersję.
-Nowa klatka zaczyna z wyłączonym **Negative Conversion**. Przełącznik
+Nowa klatka zaczyna z wyłączonymi modułami. Pierwsza zmiana włącza
+nieużywany moduł, także po zapisaniu próbki lub zmianie metadanych.
+Ręczne wyłączenie zachowuje stan również po zmianie ustawień. Przełącznik
 steruje działaniem konwersji, a **Conversion Type** wybiera jej algorytm.
 Wyłączenie przekazuje liniowy skan do pozostałych modułów. **Input Levels** wraca do automatycznych punktów
 i neutralnej gammy. **Metadata** steruje opcjonalnymi danymi eksportu.
@@ -14,7 +16,8 @@ Diagram Mermaid w README pokazuje kolejność operacji i parametry.
 
 Wersja pozostaje `0.1.2-beta`. Prognoza to `0.2.0-beta` razem z korekcją
 winietowania. Wersja formatu `.framelab` pozostaje bez zmian. Nowe zapisy zawierają listę wyłączonych modułów. Brak listy oznacza włączone
-moduły. Format przyjmuje wyłącznie konwersję Color Negative.
+moduły. Opcjonalna lista automatycznego włączenia zapamiętuje nieużywane moduły.
+Format przyjmuje wyłącznie konwersję Color Negative.
 
 | AC    | Zachowanie                                                                          | Weryfikacja                                                                                                                                |
 | ----- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -40,11 +40,20 @@ exposure and before normalization.
 PNG preserves source alpha. JPEG and TIFF composite transparent source pixels
 over white. Crop padding outside the source remains black in all three formats.
 
+## Default module states
+
+A new frame starts with every module off. The first changed setting activates
+its adjustment module. Crop activates when a changed crop is applied.
+The first applied sample or metadata edit can also activate its module. After
+an explicit switch change, later setting edits preserve that switch state.
+Pasting settings enables every module targeted by the paste.
+
 ## Storage and compatibility
 
 Version 1 of the `.framelab` edit format stores per-frame settings, source-space
 geometry, optional vignette values and optional disabled module IDs. Metadata
-has its own enabled flag. New saves include the disabled module list. A missing list means all modules
+has its own enabled flag. New saves include the disabled module list. An optional auto-enable list
+records which disabled modules can still activate on first edit. A missing list means all modules
 in that list are enabled by default. Metadata uses its separate flag. The
 conversion value is Color Negative. Readers that predate an optional field
 can reject it. Color presets

@@ -16,6 +16,9 @@ export const photoModules = [
 
 export type PhotoModule = (typeof photoModules)[number];
 
+export const autoEnablePhotoModules = [...photoModules, 'metadata'] as const;
+export type AutoEnablePhotoModule = (typeof autoEnablePhotoModules)[number];
+
 const neutralSettings = {
   inversion: { bypassInversion: true, neutralGains: undefined },
   'input-levels': {

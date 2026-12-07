@@ -6,9 +6,11 @@ import {
   type NeutralPoint,
 } from '../../../../core/src/color-negative';
 import {
+  autoEnablePhotoModules,
   enabledAdjustments,
   photoModules,
   type PhotoModule,
+  type AutoEnablePhotoModule,
 } from '../../../../core/src/photo-modules';
 import { fullCrop, type CropRect } from '../../../../core/src/frame-crop';
 import { platform } from '@/lib/platform';
@@ -50,6 +52,7 @@ type SingleSampleMode = ColorPickerMode | 'film-base';
 
 export type FrameEdits = {
   disabledModules?: PhotoModule[];
+  autoEnableModules?: AutoEnablePhotoModule[];
   samplePoints?: Partial<Record<SingleSampleMode, NeutralPoint>>;
   adjustments?: NegativeAdjustments;
   crop?: CropSettings;
@@ -68,13 +71,46 @@ const emptyStatus: HistoryStatus = {
   truncated: false,
 };
 export const emptyFrame: FrameEdits = {
-  disabledModules: ['inversion'],
+  disabledModules: [...photoModules],
+  autoEnableModules: [...autoEnablePhotoModules],
   adjustments: defaultNegativeAdjustments,
   crop: defaultCrop,
   metadata: defaultAnalogMetadata,
   orientation: originalOrientation,
   process: 'color-negative',
 };
+
+function enableOnFirstEdit(
+  frame: FrameEdits,
+  changed: readonly AutoEnablePhotoModule[],
+) {
+  const autoEnable = frame.autoEnableModules;
+  if (!autoEnable?.some((module) => changed.includes(module))) return frame;
+  const activated = new Set<AutoEnablePhotoModule>(
+    autoEnable.filter((module) => changed.includes(module)),
+  );
+  const autoEnableModules = autoEnable.filter(
+    (module) => !activated.has(module),
+  );
+  const disabledModules = frame.disabledModules?.filter(
+    (module) => !activated.has(module),
+  );
+  return {
+    ...frame,
+    autoEnableModules: autoEnableModules?.length
+      ? autoEnableModules
+      : undefined,
+    disabledModules: disabledModules?.length ? disabledModules : undefined,
+    ...(activated.has('metadata')
+      ? {
+          metadata: {
+            ...(frame.metadata ?? defaultAnalogMetadata),
+            enabled: true,
+          },
+        }
+      : {}),
+  };
+}
 
 function clearColorSamples(points: NonNullable<FrameEdits['samplePoints']>) {
   delete points.neutral;
@@ -96,6 +132,9 @@ export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
   return {
     process: frame.process ?? 'color-negative',
     disabledModules: frame.disabledModules ?? [],
+    ...(frame.autoEnableModules?.length
+      ? { autoEnableModules: frame.autoEnableModules }
+      : {}),
     adjustments: frame.adjustments ?? defaultNegativeAdjustments,
     crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
     orientation: frame.orientation ?? originalOrientation,
@@ -299,7 +338,11 @@ export function useFrameEdits(
     process: active?.process ?? 'color-negative',
     setProcess(process: NonNullable<FrameEdits['process']>) {
       finish();
-      update(activeKey, 'Change inversion', (frame) => ({ ...frame, process }));
+      update(activeKey, 'Change conversion type', (frame) =>
+        (frame.process ?? 'color-negative') === process
+          ? frame
+          : enableOnFirstEdit({ ...frame, process }, ['inversion']),
+      );
     },
     adjustments,
     renderAdjustments:
@@ -314,8 +357,14 @@ export function useFrameEdits(
           const disabled = new Set(frame.disabledModules);
           if (enabled) disabled.delete(id);
           else disabled.add(id);
+          const autoEnableModules = frame.autoEnableModules?.filter(
+            (module) => module !== id,
+          );
           return {
             ...frame,
+            autoEnableModules: autoEnableModules?.length
+              ? autoEnableModules
+              : undefined,
             disabledModules: disabled.size
               ? photoModules.filter((module) => disabled.has(module))
               : undefined,
@@ -350,7 +399,7 @@ export function useFrameEdits(
     cancelEdit: () => finish(true),
     pasteSettings(key: string, settings: Partial<ColorSettings>) {
       finish();
-      const modules = new Set<PhotoModule>();
+      const modules = new Set<AutoEnablePhotoModule>();
       if (conversionControls.some(([field]) => Object.hasOwn(settings, field)))
         modules.add('inversion');
       for (const { module, controls } of adjustmentSections) {
@@ -365,14 +414,23 @@ export function useFrameEdits(
           (module) => !modules.has(module),
         );
         const disabledModules = disabled?.length ? disabled : undefined;
+        const untouched = frame.autoEnableModules?.filter(
+          (module) => !modules.has(module),
+        );
+        const autoEnableModules = untouched?.length ? untouched : undefined;
+        const next = {
+          ...frame,
+          adjustments,
+          disabledModules,
+          autoEnableModules,
+        };
         const colorChanged =
           previous.temperature !== adjustments.temperature ||
           previous.tint !== adjustments.tint;
-        if (!colorChanged || !frame.samplePoints)
-          return { ...frame, adjustments, disabledModules };
+        if (!colorChanged || !frame.samplePoints) return next;
         const samplePoints = { ...frame.samplePoints };
         clearColorSamples(samplePoints);
-        return { ...frame, adjustments, disabledModules, samplePoints };
+        return { ...next, samplePoints };
       });
     },
     adjust(
@@ -383,7 +441,8 @@ export function useFrameEdits(
       sample?: { mode: SingleSampleMode; point: NeutralPoint },
     ) {
       update(key, label, (frame) => {
-        const previous = frame.adjustments ?? defaultNegativeAdjustments;
+        const previous: NegativeAdjustments =
+          frame.adjustments ?? defaultNegativeAdjustments;
         const clearsCalibration =
           Object.hasOwn(patch, 'filmBase') || presetId !== undefined;
         const adjustments = {
@@ -420,16 +479,54 @@ export function useFrameEdits(
           ...(samplePoints ? { samplePoints } : {}),
           ...(presetId === undefined ? {} : { presetId }),
         };
-        return JSON.stringify(frame) === JSON.stringify(next) ? frame : next;
+        const changed: PhotoModule[] = [];
+        for (const { module, controls } of adjustmentSections)
+          if (
+            controls.some(([field]) => previous[field] !== adjustments[field])
+          )
+            changed.push(module);
+        if (
+          previous.blackPoint !== adjustments.blackPoint ||
+          previous.whitePoint !== adjustments.whitePoint ||
+          previous.midtoneGamma !== adjustments.midtoneGamma
+        )
+          changed.push('input-levels');
+        if (
+          conversionControls.some(
+            ([field]) => previous[field] !== adjustments[field],
+          ) ||
+          previous.filmBase !== adjustments.filmBase ||
+          previous.areaAnalysis !== adjustments.areaAnalysis ||
+          previous.neutralAnalysis !== adjustments.neutralAnalysis ||
+          previous.neutralGains !== adjustments.neutralGains ||
+          sample?.mode === 'film-base'
+        )
+          changed.push('inversion');
+        if (sample && sample.mode !== 'film-base') changed.push('color');
+        if (previous.vignette !== adjustments.vignette)
+          changed.push('vignette');
+        return enableOnFirstEdit(next, changed);
       });
     },
     updateAnalogMetadata(patch: Partial<AnalogMetadata>) {
+      const explicitSwitch = Object.hasOwn(patch, 'enabled');
+      if (explicitSwitch) finish();
       update(activeKey, 'Edit metadata', (frame) => {
         const previous = frame.metadata ?? defaultAnalogMetadata;
         const metadata = { ...previous, ...patch };
+        if (explicitSwitch) {
+          const untouched = frame.autoEnableModules?.filter(
+            (module) => module !== 'metadata',
+          );
+          return {
+            ...frame,
+            metadata,
+            autoEnableModules: untouched?.length ? untouched : undefined,
+          };
+        }
         return JSON.stringify(previous) === JSON.stringify(metadata)
           ? frame
-          : { ...frame, metadata };
+          : enableOnFirstEdit({ ...frame, metadata }, ['metadata']);
       });
     },
     setCrop(crop: CropSettings) {
@@ -438,7 +535,7 @@ export function useFrameEdits(
         JSON.stringify(cropSettings(frame.crop ?? defaultCrop)) ===
         JSON.stringify(settings)
           ? frame
-          : { ...frame, crop: settings },
+          : enableOnFirstEdit({ ...frame, crop: settings }, ['crop']),
       );
     },
     orient(orientation: PhotoOrientation, label: string) {
@@ -453,7 +550,9 @@ export function useFrameEdits(
       )
         return;
       finish();
-      update(activeKey, label, (frame) => ({ ...frame, orientation }));
+      update(activeKey, label, (frame) =>
+        enableOnFirstEdit({ ...frame, orientation }, ['orientation']),
+      );
     },
     selectPreset(presetId: string) {
       if (liveKeys && !liveKeys.includes(activeKey)) return;

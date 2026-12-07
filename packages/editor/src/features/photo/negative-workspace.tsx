@@ -329,7 +329,7 @@ export function NegativeWorkspace({
         : action === 'left' || action === 'right'
           ? 'Rotate'
           : 'Flip';
-    orient(changeOrientation(orientation, action), label);
+    orient(changeOrientation(savedOrientation, action), label);
   };
   const [colorPicker, setColorPicker] = useState<{
     documentKey: string;
@@ -347,8 +347,7 @@ export function NegativeWorkspace({
     setFilmBasePicker(null);
     cancelFullAreaRequest();
   }, [cancelFullAreaRequest]);
-  const pickingFilmBase =
-    negativeConversion && !!photo && filmBasePicker === documentKey;
+  const pickingFilmBase = !!photo && filmBasePicker === documentKey;
   useLayoutEffect(() => {
     return () => {
       filmBaseRequest.current++;
@@ -646,9 +645,7 @@ export function NegativeWorkspace({
     pending?: boolean;
   }>();
   const editingArea =
-    negativeConversion && !loading && areaDraft?.scope === areaScope
-      ? areaDraft
-      : undefined;
+    !loading && areaDraft?.scope === areaScope ? areaDraft : undefined;
   const areaRequest = useRef(0);
   const invalidateAreaRequest = useCallback(() => {
     areaRequest.current++;
@@ -880,7 +877,7 @@ export function NegativeWorkspace({
     : undefined;
   const rotateCropDraft = (angle: number) => {
     setCropDraft({
-      ...(editingCrop ?? crop),
+      ...(editingCrop ?? savedCrop),
       key: documentKey,
       angle: angle * (orientation.mirrored ? -1 : 1),
       previewAnchor: draftPreview && {
@@ -933,6 +930,7 @@ export function NegativeWorkspace({
     disabled || !!editingCrop || !!editingArea || !!editingVignette;
   const moduleSwitch = (id: PhotoModule, title: string) => ({
     checked: !disabledModules?.includes(id),
+    editableWhenOff: true,
     disabled: moduleSwitchDisabled,
     onCheckedChange: (enabled: boolean) => {
       cancelFilmBasePicker();
@@ -2354,7 +2352,9 @@ export function NegativeWorkspace({
                 <p role="status" className="text-xs text-content-secondary">
                   {conversion && 'error' in conversion
                     ? conversion.error
-                    : 'Converting negative…'}
+                    : negativeConversion
+                      ? 'Converting negative…'
+                      : 'Preparing preview…'}
                 </p>
               )}
               {photo && (
@@ -2614,7 +2614,6 @@ export function NegativeWorkspace({
                         resetValue={defaultVignette[field]}
                         disabled={
                           disabled ||
-                          !adjustments.vignette ||
                           !!editingVignette ||
                           !!editingCrop ||
                           !!editingArea
@@ -2633,10 +2632,13 @@ export function NegativeWorkspace({
                 <Switch
                   label="Show Guides"
                   checked={showVignetteGuides}
-                  onCheckedChange={setShowVignetteGuides}
+                  onCheckedChange={(visible) => {
+                    if (visible && !adjustments.vignette)
+                      adjust({ vignette }, documentKey, 'Show vignette guides');
+                    setShowVignetteGuides(visible);
+                  }}
                   disabled={
                     disabled ||
-                    !adjustments.vignette ||
                     !!editingVignette ||
                     !!editingCrop ||
                     !!editingArea
@@ -2765,6 +2767,7 @@ export function NegativeWorkspace({
               defaultOpen={false}
               moduleSwitch={{
                 checked: analogMetadata.enabled,
+                editableWhenOff: true,
                 disabled: moduleSwitchDisabled,
                 onCheckedChange: (enabled) => updateAnalogMetadata({ enabled }),
               }}

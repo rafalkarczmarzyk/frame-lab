@@ -32,9 +32,14 @@ photo.
 
 ## Bypassing a processing module
 
-Use a switch next to a module name to temporarily bypass its edits for the
-current frame. The settings return when you re-enable the module. The current
-switch states apply to preview and export and are saved with the frame edits.
+New photos start with all modules off. The first edit or applied sample turns
+on its module. Crop turns on when you apply a changed crop. Opening a picker
+without applying a sample leaves the switch as it was.
+
+Turning off a module after use preserves its settings. You can continue
+editing the correction while it is off and use the header switch to restore
+its effect. Switch states apply to preview and export and are saved with the
+frame edits.
 
 New photos open with **Negative Conversion** off. Enable it for a negative
 and choose **Color Negative** under **Conversion Type**. Turning the module

@@ -12,7 +12,7 @@
 ### Changed
 
 - Place Tone between Color and Color by tone in the sidebar.
-- Open new frames with Negative Conversion off and choose the algorithm under Conversion Type. Saved edits record disabled modules. Files without that list open with those modules enabled.
+- Start new frames with modules off. The first edit or applied sample enables an unused module. A manual switch change preserves the chosen state during later edits. Choose the negative conversion algorithm under Conversion Type. Saved edits record disabled modules. Files without that list open with those modules enabled.
 - Rebalance the Emulsion theme palette for clearer separation between sidebar sections and control groups.
 
 ### Fixed
