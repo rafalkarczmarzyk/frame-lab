@@ -1,6 +1,9 @@
 import { embedRasterXmp } from '../../lib/embed-raster-xmp';
 import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
-import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
+import {
+  orientedCropGeometry,
+  type FrameCrop,
+} from '../../../../core/src/frame-crop';
 import {
   adjustmentAnalysis,
   analysisLevels,
@@ -9,11 +12,7 @@ import {
   renderColorNegative16,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import {
-  orientPoint,
-  orientedSize,
-  type PhotoOrientation,
-} from '../../../../core/src/photo-orientation';
+import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import { readLinearPpm, readRaster } from './read-negative-source';
 import { encodeTiff16, type TiffCompression } from './export-tiff';
 
@@ -75,29 +74,21 @@ function exportGeometry(
   orientation: PhotoOrientation,
   crop?: FrameCrop,
 ) {
-  const size = orientedSize({ width, height }, orientation);
-  const rect =
-    crop && mapCrop(crop.rect, (point) => orientPoint(point, orientation));
-  const angle =
-    ((crop?.angle ?? 0) * (orientation.mirrored ? -1 : 1) * Math.PI) / 180;
-  const outputWidth = Math.max(1, Math.round(size.width * (rect?.width ?? 1)));
-  const outputHeight = Math.max(
-    1,
-    Math.round(size.height * (rect?.height ?? 1)),
-  );
-  const left = size.width * (rect?.x ?? 0);
-  const top = size.height * (rect?.y ?? 0);
+  const geometry = orientedCropGeometry({ width, height }, orientation, crop);
+  const angle = (geometry.angle * Math.PI) / 180;
+  const outputWidth = Math.max(1, Math.round(geometry.width));
+  const outputHeight = Math.max(1, Math.round(geometry.height));
   return {
     width: outputWidth,
     height: outputHeight,
     angle,
     centerX: angle
-      ? left + (size.width * (rect?.width ?? 1)) / 2
-      : Math.round(left) + outputWidth / 2,
+      ? geometry.centerX
+      : Math.round(geometry.left) + outputWidth / 2,
     centerY: angle
-      ? top + (size.height * (rect?.height ?? 1)) / 2
-      : Math.round(top) + outputHeight / 2,
-    size,
+      ? geometry.centerY
+      : Math.round(geometry.top) + outputHeight / 2,
+    size: geometry.size,
   };
 }
 

@@ -18,7 +18,7 @@ preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 | Module              | Settings and effect                                                                                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inversion           | Film base, Analysis area and neutral spots establish calibration. Reference Exponent and Red/Blue Ratios shape the linear positive. With this module off, Color Negative passes linear scan values to the remaining modules. The separate None process skips color and tone processing. |
-| Input Levels        | Automatic or manual black/white points normalize luminance. Midtone gamma (neutral at 1) shapes the result after vignette gain. Bypassing the module uses Auto and neutral gamma with the same inversion calibration.                                                                                                                                                         |
+| Input Levels        | Automatic or manual black/white points normalize luminance. Midtone gamma (neutral at 1) shapes the result after vignette gain. Bypassing the module uses Auto and neutral gamma with the same inversion calibration.                                                                   |
 | Vignette Correction | The exposed frame bounds define a center and corner radius in source coordinates. Amount (0–4 EV) sets full gain. Start and full-strength radii are percentages of that corner radius. The gain is applied after black/white normalization and before gamma.                            |
 | Color               | Temperature and Tint affect channel gains before luminance measurement. Saturation affects chroma after luminance mapping.                                                                                                                                                              |
 | Tone                | Exposure scales luminance before black/white normalization. Contrast, Highlights, Shadows, Whites and Blacks shape the later tonal response.                                                                                                                                            |
@@ -28,8 +28,11 @@ preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 | Metadata            | Optional camera, lens, film, author and capture date are embedded as export metadata.                                                                                                                                                                                                   |
 | Export              | TIFF uses 16-bit RGB and optional ZIP compression. PNG and JPEG use 8-bit output. JPEG has a quality setting. A roll exports one file per frame in a ZIP.                                                                                                                               |
 
-The render loop converts edited pixels to sRGB before the output geometry
-is applied. The RGB histogram reads decoded linear pixels for **Scan** and
+The renderer prepares inversion and output transfer curves, color gains, and
+tone controls before a single pass through the pixels. It converts the result
+to sRGB before applying output geometry. The viewport, navigator and export
+share the source-to-oriented crop calculation. Export rounds dimensions to
+whole pixels and keeps straight crops aligned to the pixel grid. The RGB histogram reads decoded linear pixels for **Scan** and
 rendered sRGB pixels for **Positive** or **Edited scan**, before orientation
 or crop. The histogram in **Input Levels** instead measures luminance after
 exposure and before normalization.

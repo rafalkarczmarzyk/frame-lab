@@ -1,6 +1,6 @@
 # Refaktor pipeline’u zdjęcia
 
-**Stan:** dokumentacja, niezależność Input Levels i wspólne wejście kalibracji wdrożone. Użytkownik zlecił wszystkie etapy
+**Stan:** dokumentacja, niezależność Input Levels wspólne wejście kalibracji, wydzielone przygotowanie korekt i wspólna geometria wdrożone. Użytkownik zlecił wszystkie etapy
 i osobny lokalny commit po każdym etapie.
 
 Zakres wspólnego edytora web i desktop obejmuje niezależność modułów,

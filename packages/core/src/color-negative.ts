@@ -578,6 +578,96 @@ export function renderColorNegative16(
   return { rgb: pixels as Uint16Array<ArrayBuffer>, ...size };
 }
 
+const tableSize = 4096;
+
+function prepareInversion(
+  curves: CalibratedFrame['curves'],
+  filmBase: FilmBase,
+  pivot: number,
+  adjustments: NegativeAdjustments,
+) {
+  const exponent = adjustments.referenceExponent ?? 1;
+  // Scale all three inversion powers together and preserve the neutral pivot.
+  const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
+  const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
+  return curves.map((curve, channel) => {
+    const ratio = ratios[channel]!;
+    if (ratio !== 1)
+      return Float64Array.from(
+        curve,
+        (_, value) =>
+          invertChannel(
+            value,
+            filmBase[channel]!,
+            channelPowers[channel]! * ratio * exponent,
+          ) * pivotScale,
+      );
+    if (exponent === 1) return curve;
+    return Float64Array.from(
+      curve,
+      (value) => Math.expm1(Math.log1p(value) * exponent) * pivotScale,
+    );
+  });
+}
+
+function prepareColor(adjustments: NegativeAdjustments) {
+  const temperature = adjustments.temperature / 100;
+  const tint = adjustments.tint / 100;
+  const gains = [
+    2 ** (0.65 * temperature + 0.25 * tint),
+    2 ** (-0.5 * tint),
+    2 ** (-0.65 * temperature + 0.25 * tint),
+  ];
+  const saturation = 1 + adjustments.saturation / 100;
+  const shadowTemperature = (adjustments.shadowTemperature * saturation) / 100;
+  const shadowTint = (adjustments.shadowTint * saturation) / 100;
+  const highlightTemperature =
+    (adjustments.highlightTemperature * saturation) / 100;
+  const highlightTint = (adjustments.highlightTint * saturation) / 100;
+  const hasTonalBalance =
+    shadowTemperature !== 0 ||
+    shadowTint !== 0 ||
+    highlightTemperature !== 0 ||
+    highlightTint !== 0;
+  return {
+    gains,
+    saturation,
+    shadowTemperature,
+    shadowTint,
+    highlightTemperature,
+    highlightTint,
+    hasTonalBalance,
+  };
+}
+
+function prepareToneCurve(adjustments: NegativeAdjustments) {
+  return Float32Array.from({ length: tableSize }, (_, index) => {
+    const light = index / (tableSize - 1);
+    const dark = 1 - light;
+    return (
+      (adjustments.contrast * 2.5 * light * dark * (2 * light - 1) +
+        adjustments.highlights * light ** 2 * dark +
+        adjustments.shadows * light * dark ** 2 +
+        adjustments.whites * 0.24 * light ** 3 +
+        adjustments.blacks * 0.15 * dark ** 3) /
+      100
+    );
+  });
+}
+
+function prepareOutputTransfer(bitDepth: 8 | 16) {
+  const maxValue = bitDepth === 8 ? 255 : 65_535;
+  return Uint16Array.from({ length: tableSize }, (_, index) => {
+    const linear = index / (tableSize - 1);
+    return Math.round(
+      maxValue *
+        (linear <= 0.0031308
+          ? 12.92 * linear
+          : 1.055 * linear ** (1 / 2.4) - 0.055),
+    );
+  });
+}
+
 function render(
   {
     rgb,
@@ -607,74 +697,23 @@ function render(
   const { pivot } = automatic;
   const { black, white } = effectiveTonalRange(automatic, adjustments);
   const exposure = 2 ** adjustments.exposure;
-  const temperature = adjustments.temperature / 100;
-  const tint = adjustments.tint / 100;
-  const gains = [
-    2 ** (0.65 * temperature + 0.25 * tint),
-    2 ** (-0.5 * tint),
-    2 ** (-0.65 * temperature + 0.25 * tint),
-  ];
-  const exponent = adjustments.referenceExponent ?? 1;
-  // Scale all three inversion powers together and preserve the neutral pivot.
-  const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
   const range = white - black;
   const gamma = adjustments.midtoneGamma ?? 1;
   const vignetteGain = prepareVignette(adjustments.vignette, width, height);
-  const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
   const display = bypassInversion
     ? curves
-    : curves.map((curve, channel) => {
-        const ratio = ratios[channel]!;
-        if (ratio !== 1)
-          return Float64Array.from(
-            curve,
-            (_, value) =>
-              invertChannel(
-                value,
-                filmBase[channel]!,
-                channelPowers[channel]! * ratio * exponent,
-              ) * pivotScale,
-          );
-        if (exponent === 1) return curve;
-        return Float64Array.from(
-          curve,
-          (value) => Math.expm1(Math.log1p(value) * exponent) * pivotScale,
-        );
-      });
-  const tableSize = 4096;
-  const tone = Float32Array.from({ length: tableSize }, (_, index) => {
-    const light = index / (tableSize - 1);
-    const dark = 1 - light;
-    return (
-      (adjustments.contrast * 2.5 * light * dark * (2 * light - 1) +
-        adjustments.highlights * light ** 2 * dark +
-        adjustments.shadows * light * dark ** 2 +
-        adjustments.whites * 0.24 * light ** 3 +
-        adjustments.blacks * 0.15 * dark ** 3) /
-      100
-    );
-  });
-  const maxValue = bitDepth === 8 ? 255 : 65_535;
-  const srgb = Uint16Array.from({ length: tableSize }, (_, index) => {
-    const linear = index / (tableSize - 1);
-    return Math.round(
-      maxValue *
-        (linear <= 0.0031308
-          ? 12.92 * linear
-          : 1.055 * linear ** (1 / 2.4) - 0.055),
-    );
-  });
-  const saturation = 1 + adjustments.saturation / 100;
-  const shadowTemperature = (adjustments.shadowTemperature * saturation) / 100;
-  const shadowTint = (adjustments.shadowTint * saturation) / 100;
-  const highlightTemperature =
-    (adjustments.highlightTemperature * saturation) / 100;
-  const highlightTint = (adjustments.highlightTint * saturation) / 100;
-  const hasTonalBalance =
-    shadowTemperature !== 0 ||
-    shadowTint !== 0 ||
-    highlightTemperature !== 0 ||
-    highlightTint !== 0;
+    : prepareInversion(curves, filmBase, pivot, adjustments);
+  const tone = prepareToneCurve(adjustments);
+  const srgb = prepareOutputTransfer(bitDepth);
+  const {
+    gains,
+    saturation,
+    shadowTemperature,
+    shadowTint,
+    highlightTemperature,
+    highlightTint,
+    hasTonalBalance,
+  } = prepareColor(adjustments);
   const toDisplay = (linear: number) =>
     srgb[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
   const outWidth = Math.ceil(width / step);

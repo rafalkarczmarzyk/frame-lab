@@ -18,6 +18,7 @@ import { RangeSlider } from '@/components/ui/range-slider';
 import {
   fullCrop,
   mapCrop,
+  orientedCropGeometry,
   type CropRect,
   type FrameCrop,
 } from '../../../../core/src/frame-crop';
@@ -840,9 +841,9 @@ export function NegativeWorkspace({
       angle: vignetteBounds.angle * (orientation.mirrored ? -1 : 1),
     },
   };
-  const selectedRect = useMemo(
-    () => mapCrop(crop.rect, (point) => orientPoint(point, orientation)),
-    [crop.rect, orientation],
+  const cropGeometry = useMemo(
+    () => orientedCropGeometry(sourceDimensions, orientation, crop),
+    [sourceDimensions, orientation, crop],
   );
   const cropped =
     !editingCrop &&
@@ -851,14 +852,16 @@ export function NegativeWorkspace({
     (crop.rect !== fullCrop || crop.angle !== 0);
   const output = useMemo(
     () => ({
-      width: cropped ? selectedRect.width * width : width,
-      height: cropped ? selectedRect.height * height : height,
+      width: cropped ? cropGeometry.width : width,
+      height: cropped ? cropGeometry.height : height,
     }),
-    [cropped, selectedRect, width, height],
+    [cropped, cropGeometry, width, height],
   );
-  const cropCenterX = (selectedRect.x + selectedRect.width / 2) * width;
-  const cropCenterY = (selectedRect.y + selectedRect.height / 2) * height;
-  const cropAngle = crop.angle * (orientation.mirrored ? -1 : 1);
+  const {
+    centerX: cropCenterX,
+    centerY: cropCenterY,
+    angle: cropAngle,
+  } = cropGeometry;
   const draftAngle =
     (editingCrop?.angle ?? 0) * (orientation.mirrored ? -1 : 1);
   const draftPreview = editingCrop

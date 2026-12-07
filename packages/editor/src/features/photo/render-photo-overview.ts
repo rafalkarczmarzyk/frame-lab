@@ -1,9 +1,8 @@
-import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
 import {
-  originalOrientation,
-  orientedSize,
-  orientPoint,
-} from '../../../../core/src/photo-orientation';
+  orientedCropGeometry,
+  type FrameCrop,
+} from '../../../../core/src/frame-crop';
+import { originalOrientation } from '../../../../core/src/photo-orientation';
 
 export function renderPhotoOverview(
   source: CanvasImageSource,
@@ -13,10 +12,11 @@ export function renderPhotoOverview(
   format = 'image/png',
   matte?: string,
 ) {
-  const size = orientedSize(sourceSize, orientation);
-  const rect = mapCrop(crop.rect, (point) => orientPoint(point, orientation));
-  const width = rect.width * size.width;
-  const height = rect.height * size.height;
+  const { size, width, height, centerX, centerY, angle } = orientedCropGeometry(
+    sourceSize,
+    orientation,
+    crop,
+  );
   const scale = Math.min(1, 320 / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * scale));
@@ -27,12 +27,8 @@ export function renderPhotoOverview(
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.translate(canvas.width / 2, canvas.height / 2);
   context.scale(canvas.width / width, canvas.height / height);
-  const angle = crop.angle * (orientation.mirrored ? -1 : 1);
   context.rotate((-angle * Math.PI) / 180);
-  context.translate(
-    ((1 - rect.width) / 2 - rect.x) * size.width,
-    ((1 - rect.height) / 2 - rect.y) * size.height,
-  );
+  context.translate(size.width / 2 - centerX, size.height / 2 - centerY);
   context.scale(orientation.mirrored ? -1 : 1, 1);
   context.rotate((orientation.quarterTurns * Math.PI) / 2);
   if (matte) {
