@@ -18,7 +18,7 @@ export const ImportedSeries: Story = {
     docs: {
       description: {
         story:
-          'Loads three scans into the photo session. Use Reference Exponent in Inversion to adjust the active frame, then switch frames to see its independent setting. The Reference Exponent numeric field supports 0.01 steps. Open Crop and choose Edit crop to inspect the rule-of-thirds overlay. Open Vignette Correction and choose Set Frame Bounds to move, resize, or rotate the exposed frame. Apply the bounds, turn on Show Guides, then drag the labeled radius guides and the diagonal Amount slider to compare the preview with the sidebar values.',
+          'Loads three scans into the photo session. Use Reference Exponent in Inversion to adjust the active frame, then switch frames to see its independent setting. The Reference Exponent numeric field supports 0.01 steps. Open Crop and choose Edit crop to inspect the rule-of-thirds overlay. Open Vignette Correction and choose Set Frame Bounds to move, resize, or rotate the exposed frame. Apply the bounds, turn on Show Guides, then drag the colored radius guides and the diagonal Amount slider to compare the readout at the bottom of the photo with the sidebar values.',
       },
     },
   },

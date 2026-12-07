@@ -43,6 +43,7 @@ type CropTransform = {
 export function VignetteGuides({
   correction,
   scan,
+  image,
   viewport,
   view,
   crop,
@@ -51,6 +52,7 @@ export function VignetteGuides({
 }: {
   correction: VignetteCorrection;
   scan: Size;
+  image: Size;
   viewport: Size;
   view: { x: number; y: number; scale: number };
   crop?: CropTransform;
@@ -111,10 +113,15 @@ export function VignetteGuides({
   });
   const start = diagonalPoint(startRadius);
   const end = diagonalPoint(fullStrengthRadius);
-  const amountLabel = {
-    x: (start.x + end.x) / 2 + diagonal.y * 14,
-    y: (start.y + end.y) / 2 - diagonal.x * 14,
-  };
+  const visibleLeft = Math.max(0, view.x);
+  const visibleRight = Math.min(
+    viewport.width,
+    view.x + image.width * view.scale,
+  );
+  const visibleBottom = Math.min(
+    viewport.height,
+    view.y + image.height * view.scale,
+  );
   const formattedAmount = `${amount.toFixed(2)} EV`;
   const amountMax = vignetteRange.amount.max;
   const thumb = diagonalPoint(
@@ -189,163 +196,165 @@ export function VignetteGuides({
   };
 
   return (
-    <svg
-      ref={svg}
+    <div
+      className="pointer-events-none absolute inset-0 z-10"
       aria-hidden="true"
-      onClick={(event) => event.stopPropagation()}
-      onPointerMove={(event) => {
-        if (drag.current?.id === event.pointerId)
-          change(drag.current.field, pointer(event), drag.current.offset);
-      }}
-      onPointerUp={finishDrag}
-      onPointerCancel={(event) => finishDrag(event, true)}
-      onLostPointerCapture={finishDrag}
-      className="pointer-events-none absolute inset-0 z-10 touch-none"
-      width={viewport.width}
-      height={viewport.height}
-      style={{ filter: 'drop-shadow(0 0 2px var(--color-caption-black))' }}
     >
-      <g transform={`translate(${x} ${y})`} fill="none">
-        <g transform={`rotate(${angle})`} stroke="var(--color-caption-white)">
-          {!editing && (
-            <rect
-              x={-halfWidth}
-              y={-halfHeight}
-              width={2 * halfWidth}
-              height={2 * halfHeight}
-            />
-          )}
-          <path
-            d={`M ${-diagonalX} ${-diagonalY} L ${diagonalX} ${diagonalY} M ${-diagonalX} ${diagonalY} L ${diagonalX} ${-diagonalY}`}
-            strokeDasharray="5 4"
-          />
-        </g>
-        {rings.map(({ field, color }) => (
-          <g key={field}>
-            <circle
-              r={correction[field] * radius}
-              stroke={color}
-              strokeWidth={2}
-            />
-            {interaction && (
-              <circle
-                r={correction[field] * radius}
-                stroke="transparent"
-                strokeWidth={12}
-                pointerEvents="stroke"
-                className="cursor-grab"
-                onPointerDown={(event) => startDrag(event, field)}
+      <svg
+        ref={svg}
+        onClick={(event) => event.stopPropagation()}
+        onPointerMove={(event) => {
+          if (drag.current?.id === event.pointerId)
+            change(drag.current.field, pointer(event), drag.current.offset);
+        }}
+        onPointerUp={finishDrag}
+        onPointerCancel={(event) => finishDrag(event, true)}
+        onLostPointerCapture={finishDrag}
+        className="absolute inset-0 touch-none"
+        width={viewport.width}
+        height={viewport.height}
+        style={{ filter: 'drop-shadow(0 0 2px var(--color-caption-black))' }}
+      >
+        <g transform={`translate(${x} ${y})`} fill="none">
+          <g transform={`rotate(${angle})`} stroke="var(--color-caption-white)">
+            {!editing && (
+              <rect
+                x={-halfWidth}
+                y={-halfHeight}
+                width={2 * halfWidth}
+                height={2 * halfHeight}
               />
             )}
+            <path
+              d={`M ${-diagonalX} ${-diagonalY} L ${diagonalX} ${diagonalY} M ${-diagonalX} ${diagonalY} L ${diagonalX} ${-diagonalY}`}
+              strokeDasharray="5 4"
+            />
           </g>
-        ))}
-        {rings.map(({ field, label, color, direction }) => {
-          const fraction = correction[field] / 100;
-          const handleX = direction * fraction * halfWidth;
-          const handleY = -fraction * halfHeight;
-          return (
+          {rings.map(({ field, color }) => (
             <g key={field}>
               <circle
-                cx={handleX}
-                cy={handleY}
-                r={4}
-                fill={color}
-                pointerEvents={interaction ? 'all' : 'none'}
-                className={interaction ? 'cursor-grab' : undefined}
-                onPointerDown={(event) => startDrag(event, field)}
-              />
-              <text
-                x={handleX - direction * 8}
-                y={handleY + 13}
-                textAnchor={direction > 0 ? 'end' : 'start'}
-                fill={color}
-                stroke="var(--color-caption-black)"
+                r={correction[field] * radius}
+                stroke={color}
                 strokeWidth={2}
-                paintOrder="stroke"
-                className="text-xs font-medium"
-              >
-                {label}
-              </text>
+              />
+              {interaction && (
+                <circle
+                  r={correction[field] * radius}
+                  stroke="transparent"
+                  strokeWidth={12}
+                  pointerEvents="stroke"
+                  className="cursor-grab"
+                  onPointerDown={(event) => startDrag(event, field)}
+                />
+              )}
             </g>
-          );
-        })}
-        {interaction && (
-          <g
-            pointerEvents="all"
-            className="cursor-pointer"
-            onPointerDown={(event) => startDrag(event, 'amount')}
-          >
-            <title>{`Amount ${formattedAmount}`}</title>
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
-              stroke="transparent"
-              strokeWidth={14}
-              pointerEvents="stroke"
-            />
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
-              stroke="var(--color-caption-black)"
-              strokeWidth={5}
-              pointerEvents="none"
-            />
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
-              stroke="var(--color-caption-white)"
-              strokeWidth={2}
-              pointerEvents="none"
-            />
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={thumb.x}
-              y2={thumb.y}
-              stroke="var(--vignette-full-guide)"
-              strokeWidth={2}
-              pointerEvents="none"
-            />
-            <circle
-              cx={thumb.x}
-              cy={thumb.y}
-              r={5}
-              fill="var(--color-caption-white)"
-              stroke="var(--color-caption-black)"
-              strokeWidth={1.5}
-              className="cursor-grab"
-            />
-            <text
-              x={amountLabel.x}
-              y={amountLabel.y}
-              textAnchor={diagonal.y < 0 ? 'end' : 'start'}
-              dominantBaseline="central"
-              fill="var(--color-caption-white)"
-              stroke="var(--color-caption-black)"
-              strokeWidth={2}
-              paintOrder="stroke"
-              pointerEvents="none"
-              className="text-xs font-medium"
+          ))}
+          {rings.map(({ field, label, color, direction }) => {
+            const fraction = correction[field] / 100;
+            const handleX = direction * fraction * halfWidth;
+            const handleY = -fraction * halfHeight;
+            return (
+              <g key={field}>
+                <title>{label}</title>
+                <circle
+                  cx={handleX}
+                  cy={handleY}
+                  r={4}
+                  fill={color}
+                  pointerEvents={interaction ? 'all' : 'none'}
+                  className={interaction ? 'cursor-grab' : undefined}
+                  onPointerDown={(event) => startDrag(event, field)}
+                />
+              </g>
+            );
+          })}
+          {interaction && (
+            <g
+              pointerEvents="all"
+              className="cursor-pointer"
+              onPointerDown={(event) => startDrag(event, 'amount')}
             >
-              <tspan>Amount</tspan>
-              <tspan dx={6} fill="var(--vignette-full-guide)">
-                {formattedAmount}
-              </tspan>
-            </text>
-          </g>
-        )}
-        <path
-          d="M -7 0 H 7 M 0 -7 V 7"
-          stroke="var(--color-caption-white)"
-          strokeWidth={2}
-        />
-      </g>
-    </svg>
+              <title>{`Amount ${formattedAmount}`}</title>
+              <line
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                stroke="transparent"
+                strokeWidth={14}
+                pointerEvents="stroke"
+              />
+              <line
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                stroke="var(--color-caption-black)"
+                strokeWidth={5}
+                pointerEvents="none"
+              />
+              <line
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                stroke="var(--color-caption-white)"
+                strokeWidth={2}
+                pointerEvents="none"
+              />
+              <line
+                x1={start.x}
+                y1={start.y}
+                x2={thumb.x}
+                y2={thumb.y}
+                stroke="var(--vignette-full-guide)"
+                strokeWidth={2}
+                pointerEvents="none"
+              />
+              <circle
+                cx={thumb.x}
+                cy={thumb.y}
+                r={5}
+                fill="var(--color-caption-white)"
+                stroke="var(--color-caption-black)"
+                strokeWidth={1.5}
+                className="cursor-grab"
+              />
+            </g>
+          )}
+          <path
+            d="M -7 0 H 7 M 0 -7 V 7"
+            stroke="var(--color-caption-white)"
+            strokeWidth={2}
+          />
+        </g>
+      </svg>
+      <div
+        className="absolute flex justify-center px-2"
+        style={{
+          left: visibleLeft,
+          width: Math.max(0, visibleRight - visibleLeft),
+          bottom: viewport.height - visibleBottom + 8,
+        }}
+      >
+        <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 rounded-md bg-panel-base px-3 py-1 text-xs text-content-primary">
+          {rings.map(({ field, label, color }) => (
+            <span
+              key={field}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span
+                className="size-2 rounded-full border border-content-muted"
+                style={{ backgroundColor: color }}
+              />
+              {label} <span className="tabular-nums">{correction[field]}%</span>
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            Amount <span className="tabular-nums">{formattedAmount}</span>
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }

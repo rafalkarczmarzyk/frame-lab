@@ -20,7 +20,8 @@ obiektywu skanującego i podświetlenia wykracza poza proponowany zakres.
   **Full Strength Radius** oznacza osiągnięcie pełnej siły.
 - **Apply** zatwierdza geometrię. Po włączeniu **Show Guides** można
   przeciągać okręgi na zdjęciu oraz regulować **Amount** suwakiem na
-  przekątnej między nimi. Nakładka i sidebar aktualizują się na żywo.
+  przekątnej między nimi. Pasek u dołu zdjęcia grupuje oba promienie i wartość
+  **Amount**. Pasek i sidebar aktualizują się na żywo.
 
 | Kontrolka                | Proponowane działanie                                               |
 | ------------------------ | ------------------------------------------------------------------- |
@@ -55,12 +56,12 @@ to `0.2.0-beta` ze względu na nową funkcję edytora. Zapis planu nie zmienia w
 
 ## Kryteria odbioru
 
-| AC    | Zachowanie                                                                                                  | Weryfikacja                                                                                      | Wynik                     |
-| ----- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------- |
-| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                              | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie.                            | Ręczny odbiór niewykonany |
-| AC-02 | Dwa podpisane okręgi regulują promienie, a suwak na przekątnej reguluje intensywność.                       | Włączyć prowadnice, przeciągnąć oba okręgi i suwak, porównać wartości z sidebarem i cofnąć gest. | Ręczny odbiór niewykonany |
-| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.       | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej.                            | Ręczny odbiór niewykonany |
-| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz. | Otworzyć nowy i starszy zapis w desktopie oraz webie.                                            | Ręczny odbiór niewykonany |
+| AC    | Zachowanie                                                                                                                 | Weryfikacja                                                                                      | Wynik                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------- |
+| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                                             | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie.                            | Ręczny odbiór niewykonany |
+| AC-02 | Dwa kolorowe okręgi regulują promienie, a suwak na przekątnej reguluje intensywność. Wspólny pasek pokazuje trzy wartości. | Włączyć prowadnice, przeciągnąć oba okręgi i suwak, porównać wartości z sidebarem i cofnąć gest. | Ręczny odbiór niewykonany |
+| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.                      | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej.                            | Ręczny odbiór niewykonany |
+| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz.                | Otworzyć nowy i starszy zapis w desktopie oraz webie.                                            | Ręczny odbiór niewykonany |
 
 Dla interaktywnych prowadnic przeszły `pnpm typecheck`, `pnpm lint`,
 `pnpm check:tokens` i `pnpm build`. Wcześniejsza implementacja przeszła też

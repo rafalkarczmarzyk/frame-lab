@@ -1697,6 +1697,7 @@ export function NegativeWorkspace({
                       key={documentKey}
                       correction={displayedVignette}
                       scan={dimensions}
+                      image={displaySize}
                       viewport={size}
                       view={{ x, y, scale }}
                       crop={imageTransform}
