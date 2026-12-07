@@ -73,6 +73,17 @@ the actual result and compatibility implications rather than attempts. Preserve
 unrelated entries. Do not edit published release sections to add new behavior,
 invent a release entry for exempt work, or claim unfinished behavior is shipped.
 
+## Dokumentacja pipeline’u
+
+W każdym etapie zmieniającym przepływ zdjęcia sprawdź i zaktualizuj w tej samej
+zmianie [diagram README](../../../README.md#image-processing-pipeline)
+i [referencję techniczną](../../IMAGE_PIPELINE.md), w zakresie, który zmienia
+wdrożenie. Uwzględnij kolejność i warunki uruchamiania operacji, parametry
+modułów oraz źródła danych podglądu, histogramów i eksportu. Gdy zmienia się
+obsługa w interfejsie lub zapis ustawień, uaktualnij też właściwą dokumentację
+użytkową lub opis formatu. README opisuje aktualny kod, a plan opisuje przyszłe
+etapy. Przed przekazaniem porównaj zmieniony opis i strzałki diagramu z kodem.
+
 ## Verification and user review
 
 Track implemented, automatically verified and user-accepted as distinct states.

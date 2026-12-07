@@ -25,19 +25,27 @@ export async function readRaster(file: File, fullResolution = false) {
   }
 }
 
-export function previewRasterSize(width: number, height: number) {
-  const scale = Math.min(1, 3072 / Math.max(width, height));
+export function previewRasterSize(
+  width: number,
+  height: number,
+  maxEdge = 3072,
+) {
+  const scale = Math.min(1, maxEdge / Math.max(width, height));
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
 }
 
-export function readBitmapPixels(source: ImageBitmap, fullResolution: boolean) {
+export function readBitmapPixels(
+  source: ImageBitmap,
+  fullResolution: boolean,
+  maxEdge?: number,
+) {
   validateImageSize(source.width, source.height);
   const { width, height } = fullResolution
     ? source
-    : previewRasterSize(source.width, source.height);
+    : previewRasterSize(source.width, source.height, maxEdge);
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw Error('Could not read the scan pixels.');
