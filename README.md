@@ -69,6 +69,7 @@ flowchart TD
     tone["<div style='text-align:left'><b>Tone</b><br/>Shape the tonal response.<br/><br/>• Contrast<br/>• Highlights<br/>• Shadows<br/>• Whites<br/>• Blacks</div>"]
     colorByTone["<div style='text-align:left'><b>Color by tone</b><br/>Balance shadows and highlights independently.<br/><br/>• Shadow temperature<br/>• Shadow tint<br/>• Highlight temperature<br/>• Highlight tint</div>"]
     srgb["<div style='text-align:left'><b>Display encoding</b><br/>Convert the edited image to sRGB.</div>"]
+    histogram["<div style='text-align:left'><b>Histogram RGB</b><br/>Sample the full preview before crop and orientation.<br/><br/>• Scan: linear RGB<br/>• Positive / Edited scan: rendered sRGB</div>"]
     scan["<div style='text-align:left'><b>Scan</b><br/>Render the scan with no color or tone edits.</div>"]
     orientation["<div style='text-align:left'><b>Orientation</b><br/>Rotate and reflect the image.<br/><br/>• Quarter-turn rotation<br/>• Horizontal flip<br/>• Vertical flip</div>"]
     crop["<div style='text-align:left'><b>Crop</b><br/>Select the output area and straighten it.<br/><br/>• Crop bounds<br/>• Aspect ratio<br/>• Angle</div>"]
@@ -84,6 +85,8 @@ flowchart TD
     balance --> exposure --> levels --> vignette --> gamma --> shoulder
     shoulder --> saturation --> tone --> colorByTone --> srgb
     process -->|"None"| scan
+    decode -.->|Scan| histogram
+    srgb -.->|Positive or Edited scan| histogram
     srgb --> orientation --> crop
     scan --> orientation
     crop --> preview
