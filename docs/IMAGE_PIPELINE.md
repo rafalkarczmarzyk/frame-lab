@@ -1,0 +1,47 @@
+# Image processing pipeline
+
+The [README diagram](../README.md#image-processing-pipeline) shows pixel
+processing order. The sidebar groups settings by editing task.
+
+## Inputs and outputs
+
+Camera RAW is decoded by LibRaw through the platform adapter. JPEG and PNG
+are decoded through the browser image decoder. The shared renderer works on
+linear RGB16 with optional alpha. The ordinary preview has a working resolution,
+and RAW can load a full-resolution preview for close inspection. Export reads
+the original at full resolution and uses the same pixel renderer as the
+developed preview.
+
+## Modules
+
+| Module              | Settings and effect                                                                                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inversion           | Film base, Analysis area and neutral spots establish calibration. Reference Exponent and Red/Blue Ratios shape the linear positive. With this module off, Color Negative passes linear scan values to the remaining modules. The separate None process skips color and tone processing. |
+| Input Levels        | Automatic or manual black/white points normalize luminance. Midtone gamma (neutral at 1) shapes the result after vignette gain.                                                                                                                                                         |
+| Vignette Correction | The exposed frame bounds define a center and corner radius in source coordinates. Amount (0–4 EV) sets full gain. Start and full-strength radii are percentages of that corner radius. The gain is applied after black/white normalization and before gamma.                            |
+| Color               | Temperature and Tint affect channel gains before luminance measurement. Saturation affects chroma after luminance mapping.                                                                                                                                                              |
+| Tone                | Exposure scales luminance before black/white normalization. Contrast, Highlights, Shadows, Whites and Blacks shape the later tonal response.                                                                                                                                            |
+| Color by tone       | Shadow and highlight temperature and tint shift RGB while preserving luminance.                                                                                                                                                                                                         |
+| Orientation         | Quarter turns and reflections transform the displayed axes of the frame.                                                                                                                                                                                                                |
+| Crop                | The source-space rectangle, aspect ratio and straightening angle define the output geometry. Reset restores the full frame with Original proportions.                                                                                                                                   |
+| Metadata            | Optional camera, lens, film, author and capture date are embedded as export metadata.                                                                                                                                                                                                   |
+| Export              | TIFF uses 16-bit RGB and optional ZIP compression. PNG and JPEG use 8-bit output. JPEG has a quality setting. A roll exports one file per frame in a ZIP.                                                                                                                               |
+
+The render loop converts edited pixels to sRGB before the output geometry
+is applied. The RGB histogram reads decoded linear pixels for **Scan** and
+rendered sRGB pixels for **Positive** or **Edited scan**, before orientation
+or crop. The histogram in **Input Levels** instead measures luminance after
+exposure and before normalization.
+
+## Storage and compatibility
+
+Version 1 of the `.framelab` edit format stores per-frame settings, source-space
+geometry, optional vignette values and optional disabled module IDs. Metadata
+has its own enabled flag. Older files without the optional fields retain their
+original behavior. Readers that predate a field can reject it. Color presets
+contain color and tone settings, separately from the frame's edit file.
+
+The schemas and the shared renderer are the technical references for validation
+and numeric behavior. See [photo-edits.ts](../packages/core/src/photo-edits.ts),
+[photo-modules.ts](../packages/core/src/photo-modules.ts) and
+[color-negative.ts](../packages/core/src/color-negative.ts).

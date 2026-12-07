@@ -50,7 +50,8 @@ color negatives. Photos are processed locally. The interface is English.
   pan in memory for the session.
 - Toggle **Histogram RGB** in the toolbar to see RGB distribution over the
   photo. **Scan** measures the linear preview before inversion and
-  **Positive** measures the developed preview.
+  **Positive** measures the developed preview. With Inversion disabled in
+  Color Negative mode, **Edited scan** measures the corrected scan.
   The chart samples the full preview and reports both channel limits.
 - Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full
   roll as a ZIP containing one developed image per frame.
@@ -64,6 +65,5 @@ color negatives. Photos are processed locally. The interface is English.
    selected orientation and image corrections applied. TIFF is intended for
    further editing in Lightroom Classic.
 
-Roll calibration and metadata editing are planned for later iterations. The
-first export writes developed pixels without copying source metadata; original
-files remain unchanged.
+Roll calibration is planned for a later iteration. Export can embed user-entered
+analog metadata. Source metadata stays with the original files.

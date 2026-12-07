@@ -16,7 +16,7 @@ Stan: etapy 1 i 2 wdrożone, do odbioru. Eksport wdrożony, do odbioru. Wspólny
   do 45°. Shift zachowuje proporcje przy skalowaniu w trybie Free i
   spowalnia obrót dziesięciokrotnie.
 - **Done** zatwierdza kadr. **Cancel** lub Escape porzuca zmiany tej edycji.
-  **Reset** przywraca pełną klatkę i proporcje **Free**. Ponowne **Edit crop**
+  **Reset** przywraca pełną klatkę i proporcje **Original**. Ponowne **Edit crop**
   otwiera pełny obraz z ostatnim zatwierdzonym kadrem.
 
 ## Model i renderowanie

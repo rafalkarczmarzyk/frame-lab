@@ -115,7 +115,7 @@ For build commands and workspace setup, see [Development](docs/DEVELOPMENT.md).
 
 ## Documentation
 
-- [User guide](docs/USER_GUIDE.md)
+- [User guide](docs/USER_GUIDE.md) · [Image processing pipeline](docs/IMAGE_PIPELINE.md)
 - [Desktop installation and packaging](docs/DESKTOP.md)
 - [Development](docs/DEVELOPMENT.md) · [Design system](docs/DESIGN_SYSTEM.md)
 - [Product context](docs/PRODUCT.md) · [Deferred ideas](docs/NICE_TO_HAVE.md)
