@@ -112,3 +112,6 @@ frame's crop, corrections and orientation. For RAW files, the exported
 dimensions before cropping follow the RAW decoder's output and can differ
 from the nominal dimensions reported by file managers. Source metadata
 is not copied and the original files remain unchanged.
+
+PNG preserves transparency. JPEG and TIFF fill transparent areas of the scan
+with white. Any crop area outside the scan is black.

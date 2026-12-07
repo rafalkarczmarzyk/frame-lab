@@ -74,6 +74,11 @@ export const emptyFrame: FrameEdits = {
   process: 'color-negative',
 };
 
+function clearColorSamples(points: NonNullable<FrameEdits['samplePoints']>) {
+  delete points.neutral;
+  delete points['skin-tone'];
+}
+
 function cropSettings({
   rect,
   angle,
@@ -347,13 +352,18 @@ export function useFrameEdits(
     cancelEdit: () => finish(true),
     pasteSettings(key: string, settings: Partial<ColorSettings>) {
       finish();
-      update(key, 'Paste settings', (frame) => ({
-        ...frame,
-        adjustments: {
-          ...(frame.adjustments ?? defaultNegativeAdjustments),
-          ...settings,
-        },
-      }));
+      update(key, 'Paste settings', (frame) => {
+        const previous = frame.adjustments ?? defaultNegativeAdjustments;
+        const adjustments = { ...previous, ...settings };
+        const colorChanged =
+          previous.temperature !== adjustments.temperature ||
+          previous.tint !== adjustments.tint;
+        if (!colorChanged || !frame.samplePoints)
+          return { ...frame, adjustments };
+        const samplePoints = { ...frame.samplePoints };
+        clearColorSamples(samplePoints);
+        return { ...frame, adjustments, samplePoints };
+      });
     },
     adjust(
       patch: Partial<NegativeAdjustments>,
@@ -390,10 +400,8 @@ export function useFrameEdits(
           samplePoints = { ...samplePoints };
           if (Object.hasOwn(patch, 'filmBase'))
             delete samplePoints['film-base'];
-          if (colorBalanceChanged || replacesColorBalance) {
-            delete samplePoints.neutral;
-            delete samplePoints['skin-tone'];
-          }
+          if (colorBalanceChanged || replacesColorBalance)
+            clearColorSamples(samplePoints);
           if (sample) samplePoints[sample.mode] = sample.point;
         }
         const next = {

@@ -190,6 +190,18 @@ function sourceRgba(rgb: Uint16Array, alpha?: Uint8Array) {
   return rgba;
 }
 
+function compositeWhiteRgb16(rgb: Uint16Array, alpha?: Uint8Array) {
+  if (!alpha) return;
+  for (let pixel = 0, index = 0; pixel < alpha.length; pixel++, index += 3) {
+    const opacity = alpha[pixel]! / 255;
+    if (opacity === 1) continue;
+    const white = 65_535 * (1 - opacity);
+    rgb[index] = Math.round(rgb[index]! * opacity + white);
+    rgb[index + 1] = Math.round(rgb[index + 1]! * opacity + white);
+    rgb[index + 2] = Math.round(rgb[index + 2]! * opacity + white);
+  }
+}
+
 async function render(input: Input) {
   let reference = adjustmentAnalysis(input.adjustments);
   if (input.invert && !input.adjustments.bypassInversion && !reference) {
@@ -238,6 +250,7 @@ async function render(input: Input) {
     const rgb = frame
       ? renderColorNegative16(frame, input.adjustments).rgb
       : sourceSrgb16(source.rgb);
+    compositeWhiteRgb16(rgb, source.alpha);
     const oriented = orientRgb16(
       rgb,
       source.width,
@@ -267,13 +280,13 @@ async function render(input: Input) {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw Error('Could not orient the exported image.');
-  if (
-    angle ||
+  const hasPadding =
+    angle !== 0 ||
     centerX - width / 2 < 0 ||
     centerY - height / 2 < 0 ||
     centerX + width / 2 > size.width ||
-    centerY + height / 2 > size.height
-  ) {
+    centerY + height / 2 > size.height;
+  if (input.format === 'jpg' && hasPadding) {
     context.fillStyle = 'black';
     context.fillRect(0, 0, width, height);
   }
@@ -282,7 +295,25 @@ async function render(input: Input) {
   context.translate(size.width / 2 - centerX, size.height / 2 - centerY);
   context.scale(input.orientation.mirrored ? -1 : 1, 1);
   context.rotate((quarterTurns * Math.PI) / 2);
-  context.drawImage(sourceCanvas, -source.width / 2, -source.height / 2);
+  const left = -source.width / 2;
+  const top = -source.height / 2;
+  if (input.format === 'jpg' && source.alpha) {
+    context.fillStyle = 'white';
+    context.fillRect(left, top, source.width, source.height);
+  } else if (input.format === 'png' && hasPadding) {
+    // Fill only the area outside the transformed scan so PNG keeps source alpha.
+    const outside = new Path2D();
+    outside.rect(0, 0, width, height);
+    const imageBounds = new Path2D();
+    imageBounds.rect(left, top, source.width, source.height);
+    outside.addPath(imageBounds, context.getTransform());
+    context.save();
+    context.resetTransform();
+    context.fillStyle = 'black';
+    context.fill(outside, 'evenodd');
+    context.restore();
+  }
+  context.drawImage(sourceCanvas, left, top);
   sourceCanvas.width = sourceCanvas.height = 0;
   const mimeType = input.format === 'jpg' ? 'image/jpeg' : 'image/png';
   const blob = await canvas.convertToBlob({

@@ -37,6 +37,9 @@ rendered sRGB pixels for **Positive** or **Edited scan**, before orientation
 or crop. The histogram in **Input Levels** instead measures luminance after
 exposure and before normalization.
 
+PNG preserves source alpha. JPEG and TIFF composite transparent source pixels
+over white. Crop padding outside the source remains black in all three formats.
+
 ## Storage and compatibility
 
 Version 1 of the `.framelab` edit format stores per-frame settings, source-space

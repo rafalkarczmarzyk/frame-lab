@@ -18,6 +18,10 @@
 - Preserve inversion calibration when Input Levels is disabled.
 - Use the preview calibration source for full-resolution RAW previews and exports.
 
+- Keep the other vignette radius fixed when moving either guide or sidebar slider.
+- Clear stale color sample markers when pasting a different color balance.
+- Match the preview background in JPEG and TIFF exports of transparent scans and preserve transparency in PNG.
+
 ## [0.1.2-beta] - 2026-12-05
 
 ### Fixed

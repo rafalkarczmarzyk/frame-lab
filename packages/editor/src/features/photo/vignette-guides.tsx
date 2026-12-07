@@ -156,11 +156,7 @@ export function VignetteGuides({
       return;
     }
     const percent = Math.round(Math.hypot(point.x, point.y) / radius + offset);
-    const value =
-      field === 'startRadius'
-        ? clamp(percent, 0, Math.floor(fullStrengthRadius - 1))
-        : clamp(percent, Math.ceil(startRadius + 1), vignetteRange.radius.max);
-    interaction?.change(field, value);
+    interaction?.change(field, percent);
   };
   const startDrag = (
     event: PointerEvent<SVGElement>,

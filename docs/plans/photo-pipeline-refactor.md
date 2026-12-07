@@ -1,7 +1,7 @@
 # Refaktor pipeline’u zdjęcia
 
-**Stan:** dokumentacja, niezależność Input Levels wspólne wejście kalibracji, wydzielone przygotowanie korekt i wspólna geometria wdrożone. Użytkownik zlecił wszystkie etapy
-i osobny lokalny commit po każdym etapie.
+**Stan:** implementacja wszystkich etapów zakończona. Odbiór ręczny
+AC-01–AC-05 pozostaje otwarty. Każdy etap ma osobny lokalny commit.
 
 Zakres wspólnego edytora web i desktop obejmuje niezależność modułów,
 spójną kalibrację, czytelne granice kodu i zgodność geometrii. Punktem
@@ -16,3 +16,6 @@ razem z modułami i winietą to `0.2.0-beta`; format `.framelab` pozostaje v1.
 | AC-03 | Wspólne przygotowanie geometrii utrzymuje położenie kadru i winiety.                     | Porównać odwróconą, obróconą i przyciętą klatkę w podglądzie, TIFF, PNG i JPEG.           |
 | AC-04 | Edycja promienia zachowuje drugi promień; wklejenie balansu usuwa nieaktualne próbki.    | Przeciągnąć promień do granicy w obu interfejsach i wkleić ustawienia na klatkę z próbką. |
 | AC-05 | Formaty bez alfy jawnie kompozytują przezroczystość.                                     | Porównać półprzezroczystą krawędź PNG w podglądzie i trzech formatach eksportu.           |
+
+Przeszły TypeScript, lint, kontrola tokenów, build webowy i kompilacja
+desktopu. Porównanie obrazu i gotowe pakiety pozostają do odbioru.

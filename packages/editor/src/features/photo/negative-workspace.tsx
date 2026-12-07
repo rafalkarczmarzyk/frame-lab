@@ -600,13 +600,18 @@ export function NegativeWorkspace({
     return () => window.removeEventListener('keydown', cancel);
   }, [editingVignette]);
   const changeVignette = (field: VignetteControl, value: number) => {
-    if (vignette[field] === value) return;
-    const next = { ...vignette, [field]: value };
     if (field === 'startRadius')
-      next.fullStrengthRadius = Math.max(next.fullStrengthRadius, value + 1);
+      value = Math.max(
+        0,
+        Math.min(value, Math.floor(vignette.fullStrengthRadius - 1)),
+      );
     if (field === 'fullStrengthRadius')
-      next.startRadius = Math.min(next.startRadius, value - 1);
-    adjust({ vignette: next });
+      value = Math.min(
+        vignetteRange.radius.max,
+        Math.max(value, Math.ceil(vignette.startRadius + 1)),
+      );
+    if (vignette[field] === value) return;
+    adjust({ vignette: { ...vignette, [field]: value } });
   };
   const areaScope = useMemo(
     () => ({
