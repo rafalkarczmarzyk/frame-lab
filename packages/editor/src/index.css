@@ -12,17 +12,18 @@
   --color-charcoal-light: #454e64;
   --color-porcelain: #fdfffc;
   /* Appearance palettes. */
-  --color-emulsion-base: #353332;
-  --color-emulsion-panel: #413c39;
-  --color-emulsion-workspace: #292827;
-  --color-emulsion-copper: #c49378;
-  --color-emulsion-copper-hover: #d3a68e;
-  --color-emulsion-slider-track: #58514d;
-  --color-emulsion-amber: #b38761;
-  --color-emulsion-amber-hover: #c89d77;
-  --color-emulsion-focus: #e2b799;
-  --color-emulsion-crimson: #974f49;
-  --color-emulsion-crimson-hover: #a45b54;
+  --color-emulsion-workspace: #26211e;
+  --color-emulsion-base: #332a25;
+  --color-emulsion-panel: #57483f;
+  --color-emulsion-ink: #f7ede4;
+  --color-emulsion-copper: #d1a082;
+  --color-emulsion-copper-hover: #e0b294;
+  --color-emulsion-slider-track: #746053;
+  --color-emulsion-amber: #c49a69;
+  --color-emulsion-amber-hover: #d9b17d;
+  --color-emulsion-focus: #efd0ab;
+  --color-emulsion-crimson: #8f4645;
+  --color-emulsion-crimson-hover: #a44f4d;
   --color-light-base: #f7f4ef;
   --color-light-panel: #eee8e0;
   --color-light-workspace: #b5b4b1;
@@ -421,6 +422,7 @@
   --surface-base: var(--color-emulsion-base);
   --surface-raised: var(--color-emulsion-panel);
   --surface-workspace: var(--color-emulsion-workspace);
+  --surface-text: var(--color-emulsion-ink);
   --accent-color: var(--color-emulsion-copper);
   --tone-accent-hover: var(--color-emulsion-copper-hover);
   --tone-focus: var(--color-emulsion-focus);

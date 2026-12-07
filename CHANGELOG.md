@@ -12,6 +12,7 @@
 ### Changed
 
 - Place Tone between Color and Color by tone in the sidebar.
+- Rebalance the Emulsion theme palette for clearer separation between sidebar sections and control groups.
 
 ### Fixed
 

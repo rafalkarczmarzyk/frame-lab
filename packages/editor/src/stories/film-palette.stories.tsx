@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { SidebarSection } from '../components/layout/sidebar-section';
+import { Pipette } from 'lucide-react';
+import { Field } from '../components/ui/field';
+import { InlineInputGroup } from '../components/ui/inline-input-group';
+import { IconButton } from '../components/ui/icon-button';
 import { Button } from '../components/ui/button';
 import { Slider } from '../components/ui/slider';
 import photo from '../../../../public/images/start-screen-bird.jpg';
@@ -15,6 +19,7 @@ export default meta;
 
 function PalettePreview({ title, theme }: { title: string; theme: AppTheme }) {
   const [contrast, setContrast] = useState(58);
+  const [sampled, setSampled] = useState(false);
 
   return (
     <section data-theme={theme} className="text-content-primary">
@@ -38,6 +43,29 @@ function PalettePreview({ title, theme }: { title: string; theme: AppTheme }) {
             onValueChange={setContrast}
             resetValue={58}
           />
+          <Field label="Pick film base" className="mt-3">
+            {(id) => (
+              <InlineInputGroup className="control-segments w-full justify-between">
+                <IconButton
+                  id={id}
+                  label="Pick film base"
+                  className="control-segment"
+                  aria-pressed={sampled}
+                  onClick={() => setSampled(true)}
+                >
+                  <Pipette aria-hidden="true" />
+                </IconButton>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!sampled}
+                  onClick={() => setSampled(false)}
+                >
+                  Clear sample
+                </Button>
+              </InlineInputGroup>
+            )}
+          </Field>
         </SidebarSection>
         <div className="flex flex-wrap gap-2 px-3 pb-3">
           <Button>Export frame</Button>
