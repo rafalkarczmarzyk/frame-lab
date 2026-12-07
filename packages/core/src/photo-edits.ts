@@ -36,15 +36,19 @@ const analysis = z.strictObject({
 const adjustments = colorSettingsSchema.extend({
   rawDecoder: z
     .strictObject({
-      matchEmbeddedJpeg: z.boolean().default(true),
-      matchBrightness: z.boolean(),
-      matchContrast: z.boolean().default(false),
-      matchColor: z.boolean().default(false),
+      matchEmbeddedJpeg: z.boolean().default(false),
       baselineExposure: z
         .number()
         .min(rawBaselineRange.min)
         .max(rawBaselineRange.max),
+      matchBrightness: z.boolean().optional(),
+      matchContrast: z.boolean().optional(),
+      matchColor: z.boolean().optional(),
     })
+    .transform(({ matchEmbeddedJpeg, baselineExposure }) => ({
+      matchEmbeddedJpeg,
+      baselineExposure,
+    }))
     .optional(),
   vignette: z
     .strictObject({
@@ -65,6 +69,12 @@ const adjustments = colorSettingsSchema.extend({
     .refine(
       ({ startRadius, fullStrengthRadius }) => fullStrengthRadius > startRadius,
     )
+    .optional(),
+  filmBasePoint: point.optional(),
+  analysisArea: analysisArea.optional(),
+  neutralPoints: z.tuple([point, point]).optional(),
+  colorSample: z
+    .strictObject({ mode: z.enum(['neutral', 'skin-tone']), point })
     .optional(),
   filmBase: rgb.optional(),
   neutralGains: z.tuple([z.number(), z.number()]).optional(),
@@ -163,5 +173,38 @@ export function parsePhotoEditFile(source: string): PhotoEditFile {
     const detail = issue ? ` ${field ? field + ': ' : ''}${issue.message}` : '';
     throw Error(`This FrameLab edit file is invalid or incompatible.${detail}`);
   }
+  const { edits } = result.data;
+  const { adjustments, samplePoints } = edits;
+  const filmBasePoint =
+    adjustments.filmBasePoint ?? samplePoints?.['film-base'];
+  const area = adjustments.analysisArea ?? adjustments.areaAnalysis?.area;
+  const neutralPoints =
+    adjustments.neutralPoints ?? adjustments.neutralAnalysis?.points;
+  const colorSample =
+    adjustments.colorSample ??
+    (samplePoints?.neutral
+      ? { mode: 'neutral' as const, point: samplePoints.neutral }
+      : samplePoints?.['skin-tone']
+        ? { mode: 'skin-tone' as const, point: samplePoints['skin-tone'] }
+        : undefined);
+  edits.adjustments = {
+    ...adjustments,
+    rawDecoder: adjustments.rawDecoder ?? {
+      matchEmbeddedJpeg: false,
+      baselineExposure: 0,
+    },
+    filmBasePoint,
+    analysisArea: area,
+    neutralPoints,
+    colorSample,
+    filmBase: undefined,
+    areaAnalysis: undefined,
+    neutralAnalysis: undefined,
+    tonalAnalysis: undefined,
+    neutralGains: undefined,
+    ...(neutralPoints ? { redRatio: 1, blueRatio: 1 } : {}),
+    ...(colorSample ? { temperature: 0, tint: 0 } : {}),
+  };
+  delete edits.samplePoints;
   return result.data;
 }

@@ -1,6 +1,9 @@
 import { isRawSource } from './load-photo';
 import { useMemo, useState } from 'react';
-import type { NegativeAdjustments } from '../../../../core/src/color-negative';
+import {
+  hasPhotoSamples,
+  type NegativeAdjustments,
+} from '../../../../core/src/color-negative';
 import type { LoadedPhoto } from './load-photo';
 import { useColorNegative } from './use-color-negative';
 
@@ -17,32 +20,38 @@ export function useNegativePreview(
     photo?.sourceFile && isRawSource(photo.sourceFile)
       ? photo.sourceFile
       : undefined;
-  const {
-    result: conversion,
-    requestFilmBase,
-    requestNeutralCalibration,
-    requestAreaAnalysis,
-    scanHistogram,
-  } = useColorNegative(photo?.sourceFile, adjustments, {
-    liveFiles,
-    histogramMode: 'both',
-  });
+  const { result: conversion, scanHistogram } = useColorNegative(
+    photo?.sourceFile,
+    adjustments,
+    {
+      liveFiles,
+      histogramMode: 'both',
+    },
+  );
   const previewPositive =
     conversion && 'image' in conversion ? conversion : undefined;
   const automaticAnalysis = previewPositive?.defaultAnalysis;
   const rawMatch = previewPositive?.rawMatch;
+  const samples = hasPhotoSamples(adjustments);
+  const resolvedSamples =
+    samples && previewPositive?.adjustments === adjustments
+      ? previewPositive.resolvedAdjustments
+      : undefined;
   const fullAdjustments = useMemo(
-    () => ({ ...adjustments, automaticAnalysis, rawMatch }),
-    [adjustments, automaticAnalysis, rawMatch],
+    () => ({
+      ...(resolvedSamples ?? adjustments),
+      automaticAnalysis,
+      rawMatch,
+    }),
+    [adjustments, automaticAnalysis, rawMatch, resolvedSamples],
   );
   const [detailFile, setDetailFile] = useState<File>();
   const needsRawDetail = !!rawFile && detailFile === rawFile;
-  const { result: fullResult, requestFilmBase: requestFullFilmBase } =
-    useColorNegative(
-      needsRawDetail && automaticAnalysis ? rawFile : undefined,
-      fullAdjustments,
-      { fullResolution: true },
-    );
+  const { result: fullResult } = useColorNegative(
+    needsRawDetail && automaticAnalysis ? rawFile : undefined,
+    fullAdjustments,
+    { fullResolution: true },
+  );
   const fullPositive =
     fullResult && 'image' in fullResult ? fullResult : undefined;
   const fullWidth = fullPositive?.image.width;
@@ -57,6 +66,10 @@ export function useNegativePreview(
   // Show a fresh draft while the full-resolution RAW render catches up.
   const hasCurrentCalibration = (rendered: NegativeAdjustments) =>
     rendered.filmBase === adjustments.filmBase &&
+    rendered.filmBasePoint === adjustments.filmBasePoint &&
+    rendered.analysisArea === adjustments.analysisArea &&
+    rendered.neutralPoints === adjustments.neutralPoints &&
+    rendered.colorSample === adjustments.colorSample &&
     rendered.areaAnalysis === adjustments.areaAnalysis &&
     rendered.neutralAnalysis === adjustments.neutralAnalysis &&
     rendered.tonalAnalysis === adjustments.tonalAnalysis &&
@@ -70,14 +83,17 @@ export function useNegativePreview(
     previewPositive && hasCurrentCalibration(previewPositive.adjustments);
   const fullHasCurrentBase =
     fullPositive && hasCurrentCalibration(fullPositive.adjustments);
-  const positive =
+  const fullIsCurrent =
+    (!samples || resolvedSamples) &&
     fullPositive?.adjustments === fullAdjustments &&
-    previewPositive?.adjustments.filmBase === adjustments.filmBase
-      ? fullPositive
-      : previewPositive?.adjustments === adjustments ||
-          (previewHasCurrentBase && !fullHasCurrentBase)
-        ? previewPositive
-        : (fullPositive ?? previewPositive);
+    previewPositive?.adjustments.filmBase === adjustments.filmBase;
+  const positive = fullIsCurrent
+    ? fullPositive
+    : samples ||
+        previewPositive?.adjustments === adjustments ||
+        (previewHasCurrentBase && !fullHasCurrentBase)
+      ? (previewPositive ?? fullPositive)
+      : (fullPositive ?? previewPositive);
   const rawDetailPending = needsRawDetail && !!conversion && !fullResult;
   return {
     rawFile,
@@ -88,10 +104,6 @@ export function useNegativePreview(
     previewPositive,
     positive,
     rawDetailPending,
-    requestFilmBase,
-    requestNeutralCalibration,
-    requestAreaAnalysis,
-    requestFullFilmBase,
     scanHistogram,
     detailFile,
     setDetailFile,

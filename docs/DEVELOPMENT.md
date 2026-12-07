@@ -55,10 +55,12 @@ LibRaw executables. Linux uses a verified source archive and requires a C++
 compiler, make, pkg-config, the JPEG, Little CMS and zlib development
 libraries, and patchelf. The AppImage bundles the linked codec libraries
 and uses the host's Linux system and compiler runtime libraries. FrameLab
-uses `raw-identify` for RAW dimensions.
+uses `raw-identify` for RAW dimensions and bundles `simple_dcraw` to extract
+embedded JPEG and bitmap previews.
 The macOS launcher can fall back to the system decoder for Canon CR3 previews.
 
-Browser RAW decoding uses the worker and WebAssembly assets from `libraw-wasm`.
+Browser RAW decoding and embedded preview extraction use the worker and
+WebAssembly assets from `libraw-wasm`.
 The public web app is hosted on [Netlify](https://framelabapp.netlify.app/).
 Serve the web build over HTTPS (or localhost) with
 `Cross-Origin-Opener-Policy: same-origin` and

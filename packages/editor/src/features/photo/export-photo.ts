@@ -1,14 +1,12 @@
-import { readRawJpegReference } from './raw-jpeg-reference';
-import {
-  defaultRawDecoder,
-  usesRawJpegReference,
-} from '../../../../core/src/raw-preview-match';
+import { readRawEmbeddedPreview } from './raw-embedded-preview';
+import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
 import {
   adjustmentAnalysis,
+  hasPhotoSamples,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
@@ -54,7 +52,7 @@ export async function renderPhotoExport({
   signal.throwIfAborted();
   let linearPpm: ArrayBuffer | undefined;
   let previewPpm: ArrayBuffer | undefined;
-  let jpegReference: File | undefined;
+  let embeddedReference: File | undefined;
   if (isRawSource(file)) {
     const decode = platform().decodeRawPhotoLinearFull;
     if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');
@@ -62,13 +60,13 @@ export async function renderPhotoExport({
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
-      const reference =
-        adjustments.bypassInversion &&
-        usesRawJpegReference(adjustments.rawDecoder ?? defaultRawDecoder)
-          ? await readRawJpegReference(file)
-          : undefined;
+      const reference = (adjustments.rawDecoder ?? defaultRawDecoder)
+        .matchEmbeddedJpeg
+        ? await readRawEmbeddedPreview(file)
+        : undefined;
       const needAuto =
-        !adjustments.bypassInversion && !adjustmentAnalysis(adjustments);
+        hasPhotoSamples(adjustments) ||
+        (!adjustments.bypassInversion && !adjustmentAnalysis(adjustments));
       const previewDecode = platform().decodeRawPhotoLinear;
       if ((needAuto || reference) && !previewDecode)
         throw Error('Linear RAW decoding is unavailable.');
@@ -84,7 +82,7 @@ export async function renderPhotoExport({
     const decoded = await pending;
     linearPpm = decoded.full;
     previewPpm = decoded.preview;
-    jpegReference = decoded.reference;
+    embeddedReference = decoded.reference;
     signal.throwIfAborted();
   }
   return new Promise((resolve, reject) => {
@@ -115,7 +113,7 @@ export async function renderPhotoExport({
     const input = {
       ...(linearPpm ? { linearPpm } : { file }),
       previewPpm,
-      jpegReference,
+      embeddedReference,
       format,
       quality,
       compression,

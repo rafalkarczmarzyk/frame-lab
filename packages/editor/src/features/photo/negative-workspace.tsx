@@ -1,15 +1,20 @@
+import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import {
   defaultRawDecoder,
   rawBaselineRange,
 } from '../../../../core/src/raw-preview-match';
+import {
+  AppNotification,
+  AppNotificationStack,
+} from '@/components/ui/app-notification';
 import { AppMenu } from '@/components/layout/app-menu';
 import {
   type useFrameEdits,
   defaultCrop,
   type CropSettings,
 } from './use-frame-edits';
+import { useColorNegative } from './use-color-negative';
 import { useNegativePreview } from './use-negative-preview';
-import { analyzeFullArea } from './analyze-full-area';
 import { formatBytes } from '@/lib/format-bytes';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -33,7 +38,10 @@ import {
   type CropPreviewAnchor,
 } from './crop-preview';
 import { CropOverlay } from './crop-overlay';
-import type { PhotoModule } from '../../../../core/src/photo-modules';
+import type {
+  AutoEnablePhotoModule,
+  PhotoModule,
+} from '../../../../core/src/photo-modules';
 import { VignetteGuides, type VignetteControl } from './vignette-guides';
 import {
   vignetteRange,
@@ -87,6 +95,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { SplitButton } from '@/components/ui/split-button';
 import {
+  type ColorPickerMode,
   defaultNegativeAdjustments,
   defaultAnalysisArea,
   adjustmentAnalysis,
@@ -97,9 +106,6 @@ import {
   encodeInputLevel,
   inputLevelMax,
   midtoneGammaRange,
-  type FilmBase,
-  type AnalysisLevels,
-  type AreaAnalysis,
   inversionRatio,
   type NeutralPoint,
   snapshotColorSettings,
@@ -118,7 +124,12 @@ import {
 } from '../../../../core/src/photo-orientation';
 import { PhotoIcon } from '@/components/icons/photo-icon';
 import { EmptyPhotoCanvas } from './empty-workspace';
-import type { LoadedPhoto } from './load-photo';
+import { isRawSource, type LoadedPhoto } from './load-photo';
+import {
+  copySettingsSnapshot,
+  type CopiedPhotoSettings,
+  type CopySetting,
+} from './copy-photo-settings';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { PhotoNavigator } from './photo-navigator';
@@ -137,7 +148,6 @@ import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { usePhotoView } from './use-photo-view';
 import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
-import { pickColorBalance, type ColorPickerMode } from './pick-color-balance';
 import type { PhotoExportFormat } from './export-photo';
 import { usePhotoExport } from './use-photo-export';
 import type { NegativeRollExportOptions } from './export-negative-roll';
@@ -299,7 +309,6 @@ export function NegativeWorkspace({
     disabledModules,
     setModuleEnabled,
     adjustments,
-    samplePoints,
     crops,
     crop,
     savedCrop,
@@ -340,23 +349,8 @@ export function NegativeWorkspace({
     mode: ColorPickerMode;
   } | null>(null);
   const [filmBasePicker, setFilmBasePicker] = useState<string | null>(null);
-  const fullAreaRequest = useRef<AbortController | null>(null);
-  const cancelFullAreaRequest = useCallback(() => {
-    fullAreaRequest.current?.abort();
-    fullAreaRequest.current = null;
-  }, []);
-  const filmBaseRequest = useRef(0);
-  const cancelFilmBasePicker = useCallback(() => {
-    filmBaseRequest.current++;
-    setFilmBasePicker(null);
-    cancelFullAreaRequest();
-  }, [cancelFullAreaRequest]);
+  const cancelFilmBasePicker = useCallback(() => setFilmBasePicker(null), []);
   const pickingFilmBase = !!photo && filmBasePicker === documentKey;
-  useLayoutEffect(() => {
-    return () => {
-      filmBaseRequest.current++;
-    };
-  }, [documentKey]);
   useEffect(() => {
     if (!pickingFilmBase) return;
     const cancel = (event: KeyboardEvent) => {
@@ -384,11 +378,17 @@ export function NegativeWorkspace({
   );
   const [copySource, setCopySource] = useState<{
     name: string;
-    settings: ColorSettings;
-    conversionEnabled: boolean;
+    settings: ReturnType<typeof copySettingsSnapshot>;
+    disabledModules: readonly AutoEnablePhotoModule[];
+    rawSource: boolean;
+    sampleControlled: readonly CopySetting[];
   } | null>(null);
   const [copiedSettings, setCopiedSettings] =
-    useState<Partial<ColorSettings> | null>(null);
+    useState<CopiedPhotoSettings | null>(null);
+  const isRawFrame = (id: string) => {
+    const file = exportPhotos.find((frame) => frame.id === id)?.file;
+    return !!file && isRawSource(file);
+  };
   const settingsActions = (
     placement: 'sidebar' | 'film',
     id: string,
@@ -402,16 +402,32 @@ export function NegativeWorkspace({
         const source = snapshot(id);
         setCopySource({
           name,
-          settings: snapshotColorSettings(
-            source.adjustments ?? defaultNegativeAdjustments,
-          ),
-          conversionEnabled: !source.disabledModules?.includes('inversion'),
+          settings: copySettingsSnapshot(source),
+          disabledModules: [
+            ...(source.disabledModules ?? []),
+            ...(source.metadata?.enabled ? [] : (['metadata'] as const)),
+          ],
+          rawSource: isRawFrame(id),
+          sampleControlled: [
+            ...(source.adjustments?.colorSample
+              ? (['temperature', 'tint'] as const)
+              : []),
+            ...(source.adjustments?.neutralPoints
+              ? (['redRatio', 'blueRatio'] as const)
+              : []),
+          ],
         });
       }}
       onPaste={() => {
         if (!copiedSettings) return;
-        pasteSettings(id, copiedSettings);
-        showPhotoFeedback(`Settings pasted to ${name}.`);
+        if (pasteSettings(id, copiedSettings, isRawFrame(id))) {
+          showPhotoFeedback(`Settings pasted to ${name}.`);
+        } else {
+          showPhotoFeedback(
+            'The copied RAW Decoder settings require a RAW photo.',
+            'error',
+          );
+        }
       }}
     />
   );
@@ -419,25 +435,77 @@ export function NegativeWorkspace({
     rawFile,
     conversion,
     fullResult,
-    fullPositive,
     fullDimensions,
     previewPositive,
     scanHistogram,
     positive,
     rawDetailPending,
-    requestFilmBase,
-    requestFullFilmBase,
-    requestNeutralCalibration,
-    requestAreaAnalysis,
     detailFile,
     setDetailFile,
   } = useNegativePreview(photo, exportPhotos, renderAdjustments);
+  const embeddedPreviewType =
+    photo?.embeddedPreviewType ?? previewPositive?.embeddedPreviewType;
+  const embeddedIsJpeg = embeddedPreviewType === 'image/jpeg';
+  const embeddedLabel = embeddedIsJpeg ? 'Embedded JPG' : 'Embedded Preview';
+  const embeddedSideLabel = embeddedIsJpeg ? 'JPG' : 'Preview';
+  const [comparisonFile, setComparisonFile] = useState<File>();
+  const [comparisonSplit, setComparisonSplit] = useState(50);
+  const [draggingComparison, setDraggingComparison] = useState(false);
+  const [comparisonBitmap, setComparisonBitmap] = useState<{
+    file: File;
+    image: ImageBitmap;
+  }>();
+  const compareRequested =
+    !!rawFile && comparisonFile === rawFile && !!embeddedPreviewType;
+  const embeddedJpeg = photo?.embeddedPreview
+    ? photo.image
+    : comparisonBitmap?.file === rawFile
+      ? comparisonBitmap?.image
+      : undefined;
+  useEffect(() => {
+    if (!compareRequested || !rawFile || photo?.embeddedPreview) return;
+    let active = true;
+    let bitmap: ImageBitmap | undefined;
+    void readRawEmbeddedPreview(rawFile)
+      .then(async (reference) => {
+        if (!active) return;
+        if (!reference) throw Error('The embedded preview is unavailable.');
+        bitmap = await createImageBitmap(reference);
+        if (active) setComparisonBitmap({ file: rawFile, image: bitmap });
+        else bitmap.close();
+      })
+      .catch(() => {
+        if (active) setComparisonFile(undefined);
+      });
+    return () => {
+      active = false;
+      bitmap?.close();
+      setComparisonBitmap(undefined);
+    };
+  }, [compareRequested, rawFile, photo?.embeddedPreview]);
   const rawDecoder = adjustments.rawDecoder ?? defaultRawDecoder;
-  const { filmBase, referenceExponent } = adjustments;
+  const comparisonAdjustments = useMemo(
+    () => ({
+      ...defaultNegativeAdjustments,
+      bypassInversion: true,
+      rawDecoder,
+    }),
+    [rawDecoder],
+  );
+  const { result: comparisonResult } = useColorNegative(
+    compareRequested ? rawFile : undefined,
+    comparisonAdjustments,
+  );
+  const comparisonRaw =
+    comparisonResult && 'image' in comparisonResult
+      ? comparisonResult
+      : undefined;
+  const decoderPreview = compareRequested ? comparisonRaw : previewPositive;
+  const { filmBasePoint, referenceExponent } = adjustments;
   const neutralPickerScope = useMemo(
     () => ({
       documentKey,
-      filmBase,
+      filmBasePoint,
       referenceExponent,
       negativeConversion,
       crop,
@@ -445,7 +513,7 @@ export function NegativeWorkspace({
     }),
     [
       documentKey,
-      filmBase,
+      filmBasePoint,
       referenceExponent,
       negativeConversion,
       crop,
@@ -454,8 +522,6 @@ export function NegativeWorkspace({
   );
   type NeutralPicker = {
     first?: NeutralPoint;
-    second?: NeutralPoint;
-    pending?: boolean;
   };
   const [neutralSelection, setNeutralSelection] = useState<{
     scope: typeof neutralPickerScope;
@@ -467,17 +533,9 @@ export function NegativeWorkspace({
       : undefined;
   const setNeutralPicker = (picker: NeutralPicker) =>
     setNeutralSelection({ scope: neutralPickerScope, picker });
-  const neutralRequest = useRef(0);
-  const invalidateNeutralRequest = useCallback(() => {
-    neutralRequest.current++;
-  }, []);
-  const cancelNeutralPicker = useCallback(() => {
-    invalidateNeutralRequest();
-    setNeutralSelection(undefined);
-  }, [invalidateNeutralRequest]);
-  useLayoutEffect(
-    () => invalidateNeutralRequest,
-    [invalidateNeutralRequest, neutralPickerScope],
+  const cancelNeutralPicker = useCallback(
+    () => setNeutralSelection(undefined),
+    [],
   );
   useEffect(() => {
     if (!neutralPicker) return;
@@ -508,8 +566,6 @@ export function NegativeWorkspace({
     adjust(
       {
         [field]: bounded,
-        tonalAnalysis:
-          adjustments.tonalAnalysis ?? previewPositive?.defaultAnalysis,
       },
       documentKey,
       endpoint === 'black' ? 'Black point' : 'White point',
@@ -524,8 +580,6 @@ export function NegativeWorkspace({
     adjust(
       {
         midtoneGamma: gamma === 1 ? undefined : gamma,
-        tonalAnalysis:
-          adjustments.tonalAnalysis ?? previewPositive?.defaultAnalysis,
       },
       documentKey,
       'Midtone gamma',
@@ -624,22 +678,20 @@ export function NegativeWorkspace({
       negativeConversion,
       loading,
       source: photo?.sourceFile,
-      filmBase: adjustments.filmBase,
+      filmBasePoint: adjustments.filmBasePoint,
       referenceExponent: adjustments.referenceExponent,
-      areaAnalysis: adjustments.areaAnalysis,
-      neutralAnalysis: adjustments.neutralAnalysis,
-      tonalAnalysis: adjustments.tonalAnalysis,
+      analysisArea: adjustments.analysisArea,
+      neutralPoints: adjustments.neutralPoints,
     }),
     [
       documentKey,
       negativeConversion,
       loading,
       photo?.sourceFile,
-      adjustments.filmBase,
+      adjustments.filmBasePoint,
       adjustments.referenceExponent,
-      adjustments.areaAnalysis,
-      adjustments.neutralAnalysis,
-      adjustments.tonalAnalysis,
+      adjustments.analysisArea,
+      adjustments.neutralPoints,
     ],
   );
   const [areaDraft, setAreaDraft] = useState<{
@@ -647,23 +699,10 @@ export function NegativeWorkspace({
     original: FrameCrop;
     area?: FrameCrop;
     edited?: boolean;
-    pending?: boolean;
   }>();
   const editingArea =
     !loading && areaDraft?.scope === areaScope ? areaDraft : undefined;
-  const areaRequest = useRef(0);
-  const invalidateAreaRequest = useCallback(() => {
-    areaRequest.current++;
-    cancelFullAreaRequest();
-  }, [cancelFullAreaRequest]);
-  const cancelArea = useCallback(() => {
-    invalidateAreaRequest();
-    setAreaDraft(undefined);
-  }, [invalidateAreaRequest, setAreaDraft]);
-  useLayoutEffect(
-    () => invalidateAreaRequest,
-    [areaScope, invalidateAreaRequest],
-  );
+  const cancelArea = useCallback(() => setAreaDraft(undefined), [setAreaDraft]);
   useEffect(() => {
     if (!editingArea) return;
     const cancel = (event: KeyboardEvent) => {
@@ -688,7 +727,7 @@ export function NegativeWorkspace({
           Math.abs(draftArea.rect[field] - previousArea.rect[field]) > 1e-8,
       ));
   const rotateAnalysisArea = (angle: number) => {
-    if (!editingArea || editingArea.pending) return;
+    if (!editingArea) return;
     setAreaDraft({
       ...editingArea,
       edited: true,
@@ -698,144 +737,22 @@ export function NegativeWorkspace({
       },
     });
   };
-  const analyzeArea = (
-    area: FrameCrop | null,
-    filmBase: FilmBase | undefined,
-    isCurrent: () => boolean,
-    receive: (
-      result: AreaAnalysis | undefined,
-      baseline?: AnalysisLevels,
-    ) => void,
-  ) => {
-    const file = photo?.sourceFile;
-    return requestAreaAnalysis(
-      { analysisArea: area, filmBase },
-      (result, baseline) => {
-        if (!isCurrent()) return;
-        if (!area || result || !file) {
-          receive(result, baseline);
-          return;
-        }
-        cancelFullAreaRequest();
-        const controller = new AbortController();
-        fullAreaRequest.current = controller;
-        const finish = (fullResult?: AreaAnalysis) => {
-          if (fullAreaRequest.current !== controller) return;
-          fullAreaRequest.current = null;
-          if (isCurrent()) receive(fullResult, baseline);
-        };
-        void analyzeFullArea(file, area, filmBase, controller.signal).then(
-          finish,
-          () => finish(),
-        );
-      },
-    );
-  };
   const saveAnalysisArea = () => {
-    if (!editingArea || editingArea.pending) return;
-    if (editingArea.area === adjustments.areaAnalysis?.area) {
-      cancelArea();
-      return;
-    }
-    const requestId = ++areaRequest.current;
-    const isCurrent = () => areaRequest.current === requestId;
-    const points = adjustments.neutralAnalysis?.points;
-    const commit = (patch: Partial<NegativeAdjustments>) => {
-      commitEdit();
-      adjust(patch, documentKey, 'Change analysis area');
-      cancelArea();
-    };
-    const setPending = (accepted: boolean) => {
-      setAreaDraft(accepted ? { ...editingArea, pending: true } : editingArea);
-      if (!accepted) showPhotoFeedback('The scan is busy. Try again.', 'error');
-    };
-    const applyArea = (areaAnalysis: AreaAnalysis | undefined) => {
-      const patch = {
-        areaAnalysis,
-        neutralGains: undefined,
-        neutralAnalysis: undefined,
-      };
-      if (!points) {
-        commit(patch);
-        return;
-      }
-
-      setPending(
-        requestNeutralCalibration(
-          {
-            neutralPoints: points,
-            calibrationSettings: { ...adjustments, ...patch },
-          },
-          (calibration) => {
-            if (!isCurrent()) return;
-            commit({ ...patch, ...calibration });
-            if (!calibration)
-              showPhotoFeedback(
-                'Analysis area updated. Pick neutral spots again to recalibrate.',
-                'error',
-              );
-          },
-        ),
-      );
-    };
-    if (!editingArea.area) {
-      applyArea(undefined);
-      return;
-    }
-    setPending(
-      analyzeArea(
-        editingArea.area,
-        adjustments.filmBase,
-        isCurrent,
-        (areaAnalysis) => {
-          if (areaAnalysis) applyArea(areaAnalysis);
-          else {
-            setAreaDraft(editingArea);
-            showPhotoFeedback(
-              'Select a larger area with usable scan detail.',
-              'error',
-            );
-          }
-        },
-      ),
+    if (!editingArea) return;
+    adjust(
+      { analysisArea: editingArea.area },
+      documentKey,
+      'Change analysis area',
     );
+    cancelArea();
   };
-  const applyFilmBase = (filmBase?: FilmBase, point?: NeutralPoint) => {
-    const commit = (patch: Partial<NegativeAdjustments>) => {
-      commitEdit();
-      adjust(
-        patch,
-        documentKey,
-        filmBase ? 'Sample film base' : 'Clear film base',
-        undefined,
-        point && { mode: 'film-base', point },
-      );
-    };
-    const area = adjustments.areaAnalysis?.area ?? null;
-    const manualRange =
-      adjustments.blackPoint !== undefined ||
-      adjustments.whitePoint !== undefined ||
-      midtoneGamma !== 1;
-    if (!area && !manualRange) {
-      commit({ filmBase });
-      return;
-    }
-    const requestId = filmBaseRequest.current;
-    const accepted = analyzeArea(
-      area,
-      filmBase,
-      () => filmBaseRequest.current === requestId,
-      (areaAnalysis, baseline) => {
-        if ((!area || areaAnalysis) && baseline)
-          commit({ filmBase, areaAnalysis, tonalAnalysis: baseline });
-        else
-          showPhotoFeedback(
-            'Could not update the film base for this calibration.',
-            'error',
-          );
-      },
+  const setFilmBasePoint = (point?: NeutralPoint) => {
+    commitEdit();
+    adjust(
+      { filmBasePoint: point, filmBase: undefined },
+      documentKey,
+      point ? 'Sample film base' : 'Clear film base',
     );
-    if (!accepted) showPhotoFeedback('The scan is busy. Try again.', 'error');
   };
   const displayCrop = (rect: CropRect) =>
     mapCrop(rect, (point) => orientPoint(point, orientation));
@@ -1059,9 +976,52 @@ export function NegativeWorkspace({
           offsetY: draftPreview.anchor.source.y * height,
         }
       : undefined;
+  const compareImage =
+    compareRequested &&
+    comparisonRaw &&
+    !pickingFilmBase &&
+    !neutralPicker &&
+    !activeColorPicker &&
+    !editingCrop &&
+    !editingArea &&
+    !editingVignette
+      ? embeddedJpeg
+      : undefined;
+  const renderSource = (source: CanvasImageSource | undefined) => (
+    <Group x={width / 2} y={height / 2} scaleX={orientation.mirrored ? -1 : 1}>
+      <Group rotation={orientation.quarterTurns * 90}>
+        <CanvasImage
+          image={source}
+          x={-sourceDimensions.width / 2}
+          y={-sourceDimensions.height / 2}
+          width={sourceDimensions.width}
+          height={sourceDimensions.height}
+        />
+      </Group>
+    </Group>
+  );
   const displayScale = scale;
   const displayX = x;
   const displayY = y;
+  const comparisonWidth = displaySize.width * displayScale;
+  const comparisonX = displayX + (comparisonWidth * comparisonSplit) / 100;
+  const comparisonTop = Math.max(0, displayY);
+  const comparisonBottom = Math.min(
+    viewport.height,
+    displayY + displaySize.height * displayScale,
+  );
+  const comparisonLabelTop = comparisonTop + 16;
+  const comparisonLabels = (
+    [
+      [embeddedSideLabel, displayX, comparisonX],
+      ['RAW', comparisonX, displayX + comparisonWidth],
+    ] as const
+  ).map(([label, start, end]) => {
+    const left = Math.max(0, start);
+    return { label, left, width: Math.min(viewport.width, end) - left };
+  });
+  const updateComparisonSplit = (value: number) =>
+    setComparisonSplit(Math.max(0, Math.min(100, Math.round(value))));
   const [croppedOverview, setCroppedOverview] = useState('');
   const overviewSource = positive?.image;
   useEffect(() => {
@@ -1182,7 +1142,9 @@ export function NegativeWorkspace({
         <CopySettingsDialog
           sourceName={copySource.name}
           settings={copySource.settings}
-          conversionEnabled={copySource.conversionEnabled}
+          disabledModules={copySource.disabledModules}
+          rawSource={copySource.rawSource}
+          sampleControlled={copySource.sampleControlled}
           onCancel={() => setCopySource(null)}
           onCopy={(settings) => {
             setCopiedSettings(settings);
@@ -1370,17 +1332,15 @@ export function NegativeWorkspace({
               localY >= viewport.height ||
               (!pickingFilmBase && (u < 0 || v < 0 || u >= 1 || v >= 1))
             ) {
-              if (!neutralPicker?.pending)
-                showPhotoFeedback(
-                  pickingFilmBase
-                    ? 'Click inside the scan on the unexposed film edge.'
-                    : 'Click inside the photo to sample a color.',
-                  'error',
-                );
+              showPhotoFeedback(
+                pickingFilmBase
+                  ? 'Click inside the scan on the unexposed film edge.'
+                  : 'Click inside the photo to sample a color.',
+                'error',
+              );
               return;
             }
-            if ((!pickingFilmBase && !positive) || neutralPicker?.pending)
-              return;
+            if (!pickingFilmBase && !positive) return;
             const radians = (cropAngle * Math.PI) / 180;
             const dx = (u - 0.5) * output.width;
             const dy = (v - 0.5) * output.height;
@@ -1409,27 +1369,7 @@ export function NegativeWorkspace({
             }
             const source = unorientPoint(point, orientation);
             if (pickingFilmBase) {
-              const requestId = filmBaseRequest.current + 1;
-              const sample = fullPositive
-                ? requestFullFilmBase
-                : requestFilmBase;
-              if (
-                sample(source, (filmBase) => {
-                  if (filmBaseRequest.current !== requestId) return;
-                  if (!filmBase) {
-                    showPhotoFeedback(
-                      'Choose a clean, evenly lit film edge away from holes and markings.',
-                      'error',
-                    );
-                    return;
-                  }
-                  applyFilmBase(filmBase, source);
-                })
-              ) {
-                filmBaseRequest.current = requestId;
-              } else {
-                showPhotoFeedback('The scan is busy. Try again.', 'error');
-              }
+              setFilmBasePoint(source);
               return;
             }
             if (!positive) return;
@@ -1438,67 +1378,44 @@ export function NegativeWorkspace({
                 setNeutralPicker({ first: source });
                 return;
               }
-              const first = neutralPicker.first;
-              const requestId = ++neutralRequest.current;
-              const accepted = requestNeutralCalibration(
+              commitEdit();
+              adjust(
                 {
-                  neutralPoints: [first, source],
-                  calibrationSettings: adjustments,
+                  neutralPoints: [neutralPicker.first, source],
+                  redRatio: 1,
+                  blueRatio: 1,
                 },
-                (calibration) => {
-                  if (neutralRequest.current !== requestId) return;
-                  if (!calibration) {
-                    setNeutralPicker({ first });
-                    showPhotoFeedback(
-                      'Choose neutral areas with more difference in brightness, or start over.',
-                      'error',
-                    );
-                    return;
-                  }
-                  commitEdit();
-                  adjust(calibration, documentKey, 'Sample neutral spots');
-                  setNeutralPicker({});
-                },
+                documentKey,
+                'Sample neutral spots',
               );
-              if (accepted)
-                setNeutralPicker({ first, second: source, pending: true });
-              else showPhotoFeedback('The scan is busy. Try again.', 'error');
+              setNeutralPicker({});
               return;
             }
             if (!activeColorPicker) return;
-            const sampled = pickColorBalance(
-              positive.image,
-              source.x * positive.image.width,
-              source.y * positive.image.height,
-              positive.adjustments,
-              activeColorPicker,
-            );
-            if (!sampled) {
-              showPhotoFeedback(
-                activeColorPicker === 'skin-tone'
-                  ? 'Try an evenly lit area of skin.'
-                  : 'Try a neutral gray area with visible detail.',
-                'error',
-              );
-              return;
-            }
             commitEdit();
-            adjust(sampled, documentKey, 'Sample color', undefined, {
-              mode: activeColorPicker,
-              point: source,
-            });
+            adjust(
+              {
+                colorSample: { mode: activeColorPicker, point: source },
+                temperature: 0,
+                tint: 0,
+              },
+              documentKey,
+              'Sample color',
+            );
           }}
           className="relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0"
         >
           {(neutralPicker
             ? neutralPicker.first
-              ? [neutralPicker.first, neutralPicker.second]
-              : adjustments.neutralAnalysis?.points
+              ? [neutralPicker.first]
+              : adjustments.neutralPoints
             : [
                 pickingFilmBase
-                  ? samplePoints?.['film-base']
+                  ? adjustments.filmBasePoint
                   : activeColorPicker
-                    ? samplePoints?.[activeColorPicker]
+                    ? adjustments.colorSample?.mode === activeColorPicker
+                      ? adjustments.colorSample?.point
+                      : undefined
                     : undefined,
               ]
           )?.map((point, index) => {
@@ -1581,7 +1498,11 @@ export function NegativeWorkspace({
               {draggingPhoto && <PhotoDropOverlay />}
               <div
                 role="img"
-                aria-label={`Photo preview: ${photo.document.photo.name}`}
+                aria-label={
+                  compareImage
+                    ? `${embeddedLabel} on the left and RAW on the right: ${photo.document.photo.name}`
+                    : `Photo preview: ${photo.document.photo.name}`
+                }
               >
                 <Stage width={size.width} height={size.height}>
                   <Layer ref={layer} listening={false}>
@@ -1627,161 +1548,261 @@ export function NegativeWorkspace({
                             fill={alphaMatte}
                           />
                         )}
-                        <Group
-                          x={width / 2}
-                          y={height / 2}
-                          scaleX={orientation.mirrored ? -1 : 1}
-                        >
-                          <Group rotation={orientation.quarterTurns * 90}>
-                            <CanvasImage
-                              image={displayImage}
-                              x={-sourceDimensions.width / 2}
-                              y={-sourceDimensions.height / 2}
-                              width={sourceDimensions.width}
-                              height={sourceDimensions.height}
-                            />
-                          </Group>
-                        </Group>
+                        {renderSource(
+                          compareImage ? comparisonRaw?.image : displayImage,
+                        )}
                       </Group>
+                      {compareImage && (
+                        <>
+                          <Group
+                            clipWidth={
+                              (displaySize.width * comparisonSplit) / 100
+                            }
+                            clipHeight={displaySize.height}
+                          >
+                            {displayCropTransform && (
+                              <Rect
+                                width={output.width}
+                                height={output.height}
+                                fill="black"
+                              />
+                            )}
+                            <Group {...imageTransform}>
+                              {renderSource(compareImage)}
+                            </Group>
+                          </Group>
+                        </>
+                      )}
                     </Group>
                   </Layer>
                 </Stage>
-                {editingArea && (
-                  <CropOverlay
-                    key={areaViewKey}
-                    label="Analysis area selection"
-                    overscan={0}
-                    rect={displayCrop(draftArea.rect)}
-                    referenceArea={
-                      showPreviousArea
-                        ? {
-                            rect: displayCrop(previousArea.rect),
-                            angle:
-                              previousArea.angle *
-                              (orientation.mirrored ? -1 : 1),
-                          }
-                        : undefined
-                    }
-                    angle={draftArea.angle * (orientation.mirrored ? -1 : 1)}
-                    onRotate={rotateAnalysisArea}
-                    width={width * scale}
-                    height={height * scale}
-                    x={x}
-                    y={y}
-                    onChange={(rect) => {
-                      if (editingArea.pending) return;
-                      setAreaDraft({
-                        ...editingArea,
-                        edited: true,
-                        area: {
-                          ...draftArea,
-                          rect: sourceCrop(rect),
-                        },
-                      });
-                    }}
-                  />
-                )}
-                {editingVignette && (
-                  <CropOverlay
-                    key={boundsViewKey}
-                    label="Exposed frame bounds"
-                    rect={displayedVignette.bounds.rect}
-                    angle={displayedVignette.bounds.angle}
-                    maskBounds={{ x: -x, y: -y, ...size }}
-                    width={width * scale}
-                    height={height * scale}
-                    x={x}
-                    y={y}
-                    onRotate={(angle) =>
-                      setVignetteDraft({
-                        ...editingVignette,
-                        bounds: {
-                          ...editingVignette.bounds,
-                          angle: angle * (orientation.mirrored ? -1 : 1),
-                        },
-                      })
-                    }
-                    onChange={(rect) =>
-                      setVignetteDraft({
-                        ...editingVignette,
-                        bounds: {
-                          ...editingVignette.bounds,
-                          rect: sourceCrop(rect),
-                        },
-                      })
-                    }
-                  />
-                )}
-                {!loading &&
-                  !editingArea &&
-                  !editingCrop &&
-                  !pickingFilmBase &&
-                  !activeColorPicker &&
-                  !neutralPicker &&
-                  (editingVignette ||
-                    (showVignetteGuides && renderAdjustments.vignette)) && (
-                    <VignetteGuides
-                      key={documentKey}
-                      correction={displayedVignette}
-                      scan={dimensions}
-                      image={displaySize}
-                      viewport={size}
-                      view={{ x, y, scale }}
-                      crop={imageTransform}
-                      editing={!!editingVignette}
-                      interaction={
-                        editingVignette || disabled
-                          ? undefined
-                          : {
-                              begin: (field) =>
-                                beginEdit(
-                                  vignetteControls.find(
-                                    ([control]) => control === field,
-                                  )![1],
-                                ),
-                              change: changeVignette,
-                              finish: (cancel) =>
-                                cancel ? cancelEdit() : commitEdit(),
-                            }
-                      }
-                    />
-                  )}
-                {editingCrop && draftPreview && (
-                  <CropOverlay
-                    key={documentKey}
-                    fixedFrame
-                    showThirds
-                    maskBounds={{
-                      x: -x,
-                      y: -y,
-                      width: size.width,
-                      height: size.height,
-                    }}
-                    rect={draftPreview.rect}
-                    ratio={ratioFor(editingCrop)}
-                    angle={draftAngle}
-                    onRotate={rotateCropDraft}
-                    width={width * scale}
-                    height={height * scale}
-                    x={x}
-                    y={y}
-                    onChange={(rect) =>
-                      setCropDraft({
-                        ...editingCrop,
-                        previewAnchor: draftPreview.anchor,
-                        rect: sourceCrop(
-                          cropFromPreview(
-                            rect,
-                            -draftAngle,
-                            dimensions,
-                            draftPreview.anchor,
-                          ),
-                        ),
-                      })
-                    }
-                  />
-                )}
               </div>
+              {compareImage &&
+                comparisonLabelTop + 32 <= comparisonBottom &&
+                comparisonLabels.map(
+                  ({ label, left, width }) =>
+                    width >= 88 && (
+                      <div
+                        key={label}
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute z-10 flex px-4 ${label === 'RAW' ? 'justify-end' : ''}`}
+                        style={{ left, top: comparisonLabelTop, width }}
+                      >
+                        <span className="settings-feedback-toast text-2xl font-medium">
+                          {label}
+                        </span>
+                      </div>
+                    ),
+                )}
+              {compareImage && comparisonBottom > comparisonTop && (
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={`${embeddedLabel} comparison split`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={comparisonSplit}
+                  aria-valuetext={`${comparisonSplit}% ${embeddedSideLabel}`}
+                  data-dragging={draggingComparison}
+                  className="group absolute z-10 flex w-6 -translate-x-1/2 touch-none cursor-ew-resize items-center justify-center outline-none"
+                  style={{
+                    left: Math.max(
+                      1,
+                      Math.min(viewport.width - 1, comparisonX),
+                    ),
+                    top: comparisonTop,
+                    height: comparisonBottom - comparisonTop,
+                    visibility:
+                      !draggingComparison &&
+                      (comparisonX < 0 || comparisonX > viewport.width)
+                        ? 'hidden'
+                        : undefined,
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || !event.isPrimary) return;
+                    event.stopPropagation();
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDraggingComparison(true);
+                  }}
+                  onPointerMove={(event) => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                      return;
+                    const bounds = host.current?.getBoundingClientRect();
+                    if (bounds && comparisonWidth > 0) {
+                      updateComparisonSplit(
+                        ((event.clientX - bounds.left - displayX) /
+                          comparisonWidth) *
+                          100,
+                      );
+                    }
+                  }}
+                  onLostPointerCapture={() => setDraggingComparison(false)}
+                  onKeyDown={(event) => {
+                    const values: Record<string, number> = {
+                      ArrowLeft: comparisonSplit - 1,
+                      ArrowDown: comparisonSplit - 1,
+                      ArrowRight: comparisonSplit + 1,
+                      ArrowUp: comparisonSplit + 1,
+                      Home: 0,
+                      End: 100,
+                    };
+                    const value = values[event.key];
+                    if (typeof value !== 'number') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    updateComparisonSplit(value);
+                  }}
+                >
+                  <div className="pointer-events-none absolute inset-y-0 w-px bg-content-primary opacity-0 shadow-sm group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging=true]:opacity-100" />
+                  <div className="pointer-events-none relative size-4 rounded-full border border-content-primary bg-panel-base opacity-0 shadow-sm group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging=true]:opacity-100" />
+                </div>
+              )}
+              {compareImage && (
+                <AppNotificationStack>
+                  <AppNotification
+                    action={{
+                      label: 'Close comparison',
+                      onClick: () => setComparisonFile(undefined),
+                    }}
+                  >
+                    RAW Decoder vs. {embeddedLabel} (Preview Only)
+                  </AppNotification>
+                </AppNotificationStack>
+              )}
+              {editingArea && (
+                <CropOverlay
+                  key={areaViewKey}
+                  label="Analysis area selection"
+                  overscan={0}
+                  rect={displayCrop(draftArea.rect)}
+                  referenceArea={
+                    showPreviousArea
+                      ? {
+                          rect: displayCrop(previousArea.rect),
+                          angle:
+                            previousArea.angle *
+                            (orientation.mirrored ? -1 : 1),
+                        }
+                      : undefined
+                  }
+                  angle={draftArea.angle * (orientation.mirrored ? -1 : 1)}
+                  onRotate={rotateAnalysisArea}
+                  width={width * scale}
+                  height={height * scale}
+                  x={x}
+                  y={y}
+                  onChange={(rect) => {
+                    setAreaDraft({
+                      ...editingArea,
+                      edited: true,
+                      area: {
+                        ...draftArea,
+                        rect: sourceCrop(rect),
+                      },
+                    });
+                  }}
+                />
+              )}
+              {editingVignette && (
+                <CropOverlay
+                  key={boundsViewKey}
+                  label="Exposed frame bounds"
+                  rect={displayedVignette.bounds.rect}
+                  angle={displayedVignette.bounds.angle}
+                  maskBounds={{ x: -x, y: -y, ...size }}
+                  width={width * scale}
+                  height={height * scale}
+                  x={x}
+                  y={y}
+                  onRotate={(angle) =>
+                    setVignetteDraft({
+                      ...editingVignette,
+                      bounds: {
+                        ...editingVignette.bounds,
+                        angle: angle * (orientation.mirrored ? -1 : 1),
+                      },
+                    })
+                  }
+                  onChange={(rect) =>
+                    setVignetteDraft({
+                      ...editingVignette,
+                      bounds: {
+                        ...editingVignette.bounds,
+                        rect: sourceCrop(rect),
+                      },
+                    })
+                  }
+                />
+              )}
+              {!loading &&
+                !editingArea &&
+                !editingCrop &&
+                !pickingFilmBase &&
+                !activeColorPicker &&
+                !neutralPicker &&
+                (editingVignette ||
+                  (showVignetteGuides && renderAdjustments.vignette)) && (
+                  <VignetteGuides
+                    key={documentKey}
+                    correction={displayedVignette}
+                    scan={dimensions}
+                    image={displaySize}
+                    viewport={size}
+                    view={{ x, y, scale }}
+                    crop={imageTransform}
+                    editing={!!editingVignette}
+                    interaction={
+                      editingVignette || disabled
+                        ? undefined
+                        : {
+                            begin: (field) =>
+                              beginEdit(
+                                vignetteControls.find(
+                                  ([control]) => control === field,
+                                )![1],
+                              ),
+                            change: changeVignette,
+                            finish: (cancel) =>
+                              cancel ? cancelEdit() : commitEdit(),
+                          }
+                    }
+                  />
+                )}
+              {editingCrop && draftPreview && (
+                <CropOverlay
+                  key={documentKey}
+                  fixedFrame
+                  showThirds
+                  maskBounds={{
+                    x: -x,
+                    y: -y,
+                    width: size.width,
+                    height: size.height,
+                  }}
+                  rect={draftPreview.rect}
+                  ratio={ratioFor(editingCrop)}
+                  angle={draftAngle}
+                  onRotate={rotateCropDraft}
+                  width={width * scale}
+                  height={height * scale}
+                  x={x}
+                  y={y}
+                  onChange={(rect) =>
+                    setCropDraft({
+                      ...editingCrop,
+                      previewAnchor: draftPreview.anchor,
+                      rect: sourceCrop(
+                        cropFromPreview(
+                          rect,
+                          -draftAngle,
+                          dimensions,
+                          draftPreview.anchor,
+                        ),
+                      ),
+                    })
+                  }
+                />
+              )}
             </>
           ) : (
             <EmptyPhotoCanvas
@@ -1834,7 +1855,7 @@ export function NegativeWorkspace({
         parse={parseColorPreset}
         isModified={(preset) =>
           !!preset &&
-          (!!adjustments.neutralGains ||
+          (!!adjustments.neutralPoints ||
             Object.keys(preset.settings).some((key) => {
               const field = key as keyof ColorSettings;
               return (
@@ -2098,76 +2119,70 @@ export function NegativeWorkspace({
               defaultOpen={false}
             >
               <div className="space-y-2">
-                <Switch
-                  label="Match Embedded JPEG"
-                  checked={rawDecoder.matchEmbeddedJpeg}
-                  disabled={disabled || negativeConversion}
-                  onCheckedChange={(matchEmbeddedJpeg) =>
-                    adjust(
-                      { rawDecoder: { ...rawDecoder, matchEmbeddedJpeg } },
-                      documentKey,
-                      'Match embedded JPEG',
-                    )
-                  }
-                />
-                {(
-                  [
-                    ['matchBrightness', 'Brightness'],
-                    ['matchContrast', 'Contrast'],
-                    ['matchColor', 'Color'],
-                  ] as const
-                ).map(([field, label]) => (
-                  <label
-                    key={field}
-                    className="flex items-center gap-2 text-xs"
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-accent-color focus-visible:outline-2 focus-visible:outline-input-focus-ring"
-                      checked={rawDecoder[field]}
-                      disabled={
-                        disabled ||
-                        negativeConversion ||
-                        !rawDecoder.matchEmbeddedJpeg
+                {embeddedPreviewType && (
+                  <>
+                    <Switch
+                      label={`Compare with ${embeddedLabel}`}
+                      checked={compareRequested}
+                      disabled={moduleSwitchDisabled || !positive}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          cancelFilmBasePicker();
+                          cancelNeutralPicker();
+                          setColorPicker(null);
+                          setComparisonSplit(50);
+                          setDraggingComparison(false);
+                        }
+                        setComparisonFile(checked ? rawFile : undefined);
+                      }}
+                    />
+                    {compareRequested &&
+                      comparisonResult &&
+                      'error' in comparisonResult && (
+                        <p
+                          role="status"
+                          className="text-xs text-content-secondary"
+                        >
+                          Could not render the RAW comparison.
+                        </p>
+                      )}
+                    <Switch
+                      label={
+                        embeddedIsJpeg
+                          ? 'Match Embedded JPEG'
+                          : 'Match Embedded Preview'
                       }
-                      onChange={(event) =>
+                      checked={rawDecoder.matchEmbeddedJpeg}
+                      disabled={disabled}
+                      onCheckedChange={(matchEmbeddedJpeg) =>
                         adjust(
-                          {
-                            rawDecoder: {
-                              ...rawDecoder,
-                              [field]: event.currentTarget.checked,
-                            },
-                          },
+                          { rawDecoder: { ...rawDecoder, matchEmbeddedJpeg } },
                           documentKey,
-                          `Match RAW ${label.toLowerCase()}`,
+                          'Match embedded JPEG',
                         )
                       }
                     />
-                    {label}
-                  </label>
-                ))}
-                {rawDecoder.matchEmbeddedJpeg &&
-                  !negativeConversion &&
-                  previewPositive && (
-                    <p className="text-xs text-content-secondary">
-                      {previewPositive.rawMatch
-                        ? rawDecoder.matchBrightness &&
-                          `Auto brightness: ${previewPositive.rawMatch.exposure.toFixed(2)} EV`
-                        : 'No matching embedded JPEG'}
-                      {previewPositive.rawMatch &&
-                        rawDecoder.matchContrast &&
-                        !previewPositive.rawMatch.contrast && (
-                          <span className="block">
-                            No reliable contrast match
-                          </span>
-                        )}
-                      {previewPositive.rawMatch &&
-                        rawDecoder.matchColor &&
-                        !previewPositive.rawMatch.color && (
-                          <span className="block">No reliable color match</span>
-                        )}
-                    </p>
-                  )}
+                    {rawDecoder.matchEmbeddedJpeg && decoderPreview && (
+                      <p className="text-xs text-content-secondary">
+                        {decoderPreview.rawMatch
+                          ? `Auto brightness: ${decoderPreview.rawMatch.exposure.toFixed(2)} EV`
+                          : 'No reliable match for the embedded preview'}
+                        {decoderPreview.rawMatch &&
+                          !decoderPreview.rawMatch.contrast && (
+                            <span className="block">
+                              No reliable contrast match
+                            </span>
+                          )}
+                        {decoderPreview.rawMatch &&
+                          !decoderPreview.rawMatch.color && (
+                            <span className="block">
+                              No reliable color match
+                            </span>
+                          )}
+                      </p>
+                    )}
+                  </>
+                )}
                 <p className="text-xs">Baseline Exposure</p>
                 <RangeField
                   {...rawBaselineRange}
@@ -2175,7 +2190,7 @@ export function NegativeWorkspace({
                   unit="EV"
                   value={rawDecoder.baselineExposure}
                   resetValue={0}
-                  disabled={disabled || negativeConversion}
+                  disabled={disabled}
                   interaction={editInteraction('RAW baseline exposure')}
                   onValueChange={(baselineExposure) =>
                     adjust(
@@ -2231,16 +2246,15 @@ export function NegativeWorkspace({
                         (editingArea.area ?? defaultArea).angle *
                         (orientation.mirrored ? -1 : 1)
                       }
-                      disabled={editingArea.pending}
                       onValueChange={rotateAnalysisArea}
                     />
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
-                        disabled={editingArea.pending || disabled}
+                        disabled={disabled}
                         onClick={saveAnalysisArea}
                       >
-                        {editingArea.pending ? 'Analyzing…' : 'Apply'}
+                        Apply
                       </Button>
                       <Button size="sm" variant="outline" onClick={cancelArea}>
                         Cancel
@@ -2248,7 +2262,7 @@ export function NegativeWorkspace({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!editingArea.area || editingArea.pending}
+                        disabled={!editingArea.area}
                         onClick={() =>
                           setAreaDraft({
                             ...editingArea,
@@ -2277,7 +2291,7 @@ export function NegativeWorkspace({
                       cancelFilmBasePicker();
                       cancelNeutralPicker();
                       setColorPicker(null);
-                      const area = adjustments.areaAnalysis?.area;
+                      const area = adjustments.analysisArea;
                       setAreaDraft({
                         scope: areaScope,
                         original: area ?? defaultArea,
@@ -2328,12 +2342,10 @@ export function NegativeWorkspace({
                             disabled ||
                             !!editingArea ||
                             !!editingVignette ||
-                            !adjustments.filmBase
+                            !(adjustments.filmBasePoint || adjustments.filmBase)
                           }
                           onClick={() => {
-                            filmBaseRequest.current++;
-
-                            applyFilmBase();
+                            setFilmBasePoint();
                           }}
                         >
                           Clear sample
@@ -2399,17 +2411,16 @@ export function NegativeWorkspace({
                             disabled ||
                             !!editingArea ||
                             !!editingVignette ||
-                            !adjustments.neutralAnalysis
+                            !adjustments.neutralPoints
                           }
                           onClick={() => {
-                            invalidateNeutralRequest();
                             if (neutralPicker) setNeutralPicker({});
                             adjust(
                               {
                                 redRatio: 1,
                                 blueRatio: 1,
                                 neutralGains: undefined,
-                                neutralAnalysis: undefined,
+                                neutralPoints: undefined,
                               },
                               documentKey,
                               'Clear neutral spots sample',
@@ -2427,7 +2438,10 @@ export function NegativeWorkspace({
                       ['blueRatio', 'Blue Ratio'],
                     ] as const
                   ).map(([field, label]) => {
-                    const value = adjustments[field] ?? 1;
+                    const value =
+                      previewPositive?.sampleStatus[field] ??
+                      adjustments[field] ??
+                      1;
                     return (
                       <div key={field}>
                         <p className="text-xs">{label}</p>
@@ -2438,12 +2452,41 @@ export function NegativeWorkspace({
                           valueText={value.toFixed(2)}
                           resetValue={1}
                           {...inversionRatio}
-                          onValueChange={(ratio) => adjust({ [field]: ratio })}
+                          onValueChange={(ratio) =>
+                            adjust({
+                              ...(adjustments.neutralPoints
+                                ? {
+                                    redRatio:
+                                      previewPositive?.sampleStatus.redRatio ??
+                                      1,
+                                    blueRatio:
+                                      previewPositive?.sampleStatus.blueRatio ??
+                                      1,
+                                  }
+                                : {}),
+                              [field]: ratio,
+                            })
+                          }
                         />
                       </div>
                     );
                   })}
                 </>
+              )}
+              {previewPositive?.sampleStatus.invalidFilmBase && (
+                <p role="status" className="text-xs text-content-secondary">
+                  Film base sample is unavailable. Using Auto.
+                </p>
+              )}
+              {previewPositive?.sampleStatus.invalidArea && (
+                <p role="status" className="text-xs text-content-secondary">
+                  Analysis area is unavailable. Using full-frame analysis.
+                </p>
+              )}
+              {previewPositive?.sampleStatus.invalidNeutral && (
+                <p role="status" className="text-xs text-content-secondary">
+                  Neutral spots are unavailable. Using automatic calibration.
+                </p>
               )}
               {fullResult && 'error' in fullResult && positive && (
                 <p role="status" className="text-xs text-content-secondary">
@@ -2470,7 +2513,7 @@ export function NegativeWorkspace({
                       defaultNegativeAdjustments.referenceExponent &&
                     (adjustments.redRatio ?? 1) === 1 &&
                     (adjustments.blueRatio ?? 1) === 1 &&
-                    !adjustments.neutralGains
+                    !adjustments.neutralPoints
                   }
                   onClick={() =>
                     adjust({
@@ -2479,7 +2522,7 @@ export function NegativeWorkspace({
                       redRatio: 1,
                       blueRatio: 1,
                       neutralGains: undefined,
-                      neutralAnalysis: undefined,
+                      neutralPoints: undefined,
                     })
                   }
                 >
@@ -2804,9 +2847,25 @@ export function NegativeWorkspace({
                       </div>
                     </div>
                   )}
+                  {title === 'Color' &&
+                    renderAdjustments.colorSample &&
+                    previewPositive?.adjustments.colorSample ===
+                      renderAdjustments.colorSample &&
+                    !previewPositive?.sampleStatus.colorBalance && (
+                      <p
+                        role="status"
+                        className="text-xs text-content-secondary"
+                      >
+                        Color sample is unavailable. Using neutral balance.
+                      </p>
+                    )}
                   {controls.map(([field, label]) => {
                     const exposure = field === 'exposure';
-                    const value = adjustments[field];
+                    const balance = previewPositive?.sampleStatus.colorBalance;
+                    const value =
+                      (field === 'temperature' || field === 'tint'
+                        ? balance?.[field]
+                        : undefined) ?? adjustments[field];
                     const formatted = `${value > 0 ? '+' : ''}${exposure ? value.toFixed(2) : value}${exposure ? ' EV' : ''}`;
                     return (
                       <div key={field}>
@@ -2821,7 +2880,14 @@ export function NegativeWorkspace({
                           min={exposure ? -4 : -100}
                           max={exposure ? 4 : 100}
                           step={exposure ? 0.05 : 1}
-                          onValueChange={(next) => adjust({ [field]: next })}
+                          onValueChange={(next) =>
+                            adjust({
+                              ...(field === 'temperature' || field === 'tint'
+                                ? balance
+                                : undefined),
+                              [field]: next,
+                            })
+                          }
                         />
                       </div>
                     );
@@ -2833,10 +2899,7 @@ export function NegativeWorkspace({
                       icon={<RotateCcw aria-hidden="true" />}
                       aria-label={`Reset ${title.toLowerCase()} adjustments`}
                       disabled={
-                        !(
-                          title === 'Color' &&
-                          (samplePoints?.neutral || samplePoints?.['skin-tone'])
-                        ) &&
+                        !(title === 'Color' && adjustments.colorSample) &&
                         controls.every(
                           ([field]) =>
                             adjustments[field] ===

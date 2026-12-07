@@ -1,13 +1,10 @@
-import { readRawJpegReference } from './raw-jpeg-reference';
+import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
 import type {
   AnalysisLevels,
-  AreaAnalysis,
-  FilmBase,
-  NeutralCalibration,
   NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import type {
@@ -27,6 +24,12 @@ type Preview = {
   positiveHistogram?: PhotoHistogram;
   tonalInputHistogram?: Uint32Array;
   rawMatch?: RawPreviewMatch;
+  embeddedPreviewType?: string;
+  resolvedAdjustments: NegativeAdjustments;
+  sampleStatus: Extract<
+    NegativeWorkerResult,
+    { image: ImageBitmap }
+  >['sampleStatus'];
 };
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
@@ -36,26 +39,6 @@ function disposePreview(preview: Preview) {
   preview.image.close();
   URL.revokeObjectURL(preview.overviewUrl);
 }
-type SampleFilmBase = (
-  point: { x: number; y: number },
-  receive: (base: FilmBase | undefined) => void,
-) => boolean;
-
-type NeutralRequest = Extract<NegativeWorkerInput, { neutralPoints: unknown }>;
-type SampleNeutral = (
-  input: NeutralRequest,
-  receive: (result: NeutralCalibration | undefined) => void,
-) => boolean;
-
-type AreaRequest = Extract<NegativeWorkerInput, { analysisArea: unknown }>;
-type AnalyzeArea = (
-  input: AreaRequest,
-  receive: (
-    result: AreaAnalysis | undefined,
-    defaultAnalysis?: AnalysisLevels,
-  ) => void,
-) => boolean;
-
 export function useColorNegative(
   file: File | undefined,
   adjustments: NegativeAdjustments,
@@ -84,21 +67,6 @@ export function useColorNegative(
   const latest = useRef(adjustments);
   const cache = useRef(new Map<File, Preview>());
   const cacheEnabled = liveFiles !== undefined;
-  const sampleWorker = useRef<SampleFilmBase | null>(null);
-  const requestFilmBase = useCallback<SampleFilmBase>(
-    (point, receive) => sampleWorker.current?.(point, receive) ?? false,
-    [],
-  );
-  const neutralWorker = useRef<SampleNeutral | null>(null);
-  const requestNeutralCalibration = useCallback<SampleNeutral>(
-    (input, receive) => neutralWorker.current?.(input, receive) ?? false,
-    [],
-  );
-  const areaWorker = useRef<AnalyzeArea | null>(null);
-  const requestAreaAnalysis = useCallback<AnalyzeArea>(
-    (input, receive) => areaWorker.current?.(input, receive) ?? false,
-    [],
-  );
   const updateWorker = useRef<((next: NegativeAdjustments) => void) | null>(
     null,
   );
@@ -117,7 +85,6 @@ export function useColorNegative(
     let worker: Worker | undefined;
     const retainedPreviews = cache.current;
     let ready = false;
-    let failed = false;
     let settled: Preview | undefined;
     let started = false;
     const retained =
@@ -134,6 +101,7 @@ export function useColorNegative(
       retained?.adjustments === latest.current ? retained : undefined;
     let scanHistogram = cached?.scanHistogram;
     let rawMatch = cached?.rawMatch;
+    let embeddedPreviewType = cached?.embeddedPreviewType;
     let sourceDimensions = cached?.sourceDimensions;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let desired = { adjustments: latest.current, draft: false };
@@ -176,58 +144,7 @@ export function useColorNegative(
     };
     updateWorker.current = update;
 
-    let onSample: Parameters<SampleFilmBase>[1] | undefined;
-    let pendingSample: Parameters<SampleFilmBase>[0] | undefined;
-    const sample: SampleFilmBase = (filmBasePoint, receive) => {
-      if (onSample || (!ready && started)) return false;
-      onSample = receive;
-      if (worker && ready) {
-        worker.postMessage({ filmBasePoint } satisfies NegativeWorkerInput);
-      } else {
-        pendingSample = filmBasePoint;
-        start();
-      }
-      return true;
-    };
-    sampleWorker.current = sample;
-
-    let onNeutral: Parameters<SampleNeutral>[1] | undefined;
-    let pendingNeutral: NeutralRequest | undefined;
-    const sampleNeutral: SampleNeutral = (input, receive) => {
-      if (failed || onNeutral) return false;
-      onNeutral = receive;
-      if (worker && ready) worker.postMessage(input);
-      else {
-        pendingNeutral = input;
-        start();
-      }
-      return true;
-    };
-    neutralWorker.current = sampleNeutral;
-
-    let onArea: Parameters<AnalyzeArea>[1] | undefined;
-    let pendingArea: AreaRequest | undefined;
-    const analyzeArea: AnalyzeArea = (input, receive) => {
-      if (failed || onArea) return false;
-      onArea = receive;
-      if (worker && ready) worker.postMessage(input);
-      else {
-        pendingArea = input;
-        start();
-      }
-      return true;
-    };
-    areaWorker.current = analyzeArea;
-
     const fail = (error: string) => {
-      failed = true;
-      const receive = onSample;
-      onSample = undefined;
-      receive?.(undefined);
-      onNeutral?.(undefined);
-      onNeutral = undefined;
-      onArea?.(undefined);
-      onArea = undefined;
       ready = false;
       if (active) setRendered({ request, result: { error } });
       worker?.terminate();
@@ -246,24 +163,6 @@ export function useColorNegative(
         },
       );
       worker.onmessage = ({ data }: MessageEvent<NegativeWorkerResult>) => {
-        if ('areaAnalysis' in data) {
-          const receive = onArea;
-          onArea = undefined;
-          if (active) receive?.(data.areaAnalysis, data.defaultAnalysis);
-          return;
-        }
-        if ('neutralCalibration' in data) {
-          const receive = onNeutral;
-          onNeutral = undefined;
-          if (active) receive?.(data.neutralCalibration);
-          return;
-        }
-        if ('filmBase' in data) {
-          const receive = onSample;
-          onSample = undefined;
-          if (active) receive?.(data.filmBase);
-          return;
-        }
         if ('error' in data) {
           fail(data.error);
           return;
@@ -272,25 +171,12 @@ export function useColorNegative(
           if (!active) return;
           sourceDimensions = data.dimensions;
           rawMatch = data.rawMatch;
+          embeddedPreviewType = data.embeddedPreviewType;
           if (data.scanHistogram) {
             scanHistogram = data.scanHistogram;
             setMeasured({ request, histogram: scanHistogram });
           }
           ready = true;
-          if (pendingSample) {
-            worker?.postMessage({
-              filmBasePoint: pendingSample,
-            } satisfies NegativeWorkerInput);
-            pendingSample = undefined;
-          }
-          if (pendingNeutral) {
-            worker?.postMessage(pendingNeutral);
-            pendingNeutral = undefined;
-          }
-          if (pendingArea) {
-            worker?.postMessage(pendingArea);
-            pendingArea = undefined;
-          }
           if (desired.adjustments !== cached?.adjustments) pump();
           return;
         }
@@ -316,6 +202,9 @@ export function useColorNegative(
             positiveHistogram: data.positiveHistogram,
             tonalInputHistogram: data.tonalInputHistogram,
             rawMatch,
+            embeddedPreviewType,
+            sampleStatus: data.sampleStatus,
+            resolvedAdjustments: data.resolvedAdjustments,
           };
           if (!completed.draft) settled = result;
           previews.add(result);
@@ -344,13 +233,13 @@ export function useColorNegative(
             if (!decode) throw Error('Linear RAW decoding is unavailable.');
             const bytes = await file.arrayBuffer();
             controller.signal.throwIfAborted();
-            const jpegReference = fullResolution
+            const embeddedReference = fullResolution
               ? undefined
-              : await readRawJpegReference(file);
+              : await readRawEmbeddedPreview(file);
             controller.signal.throwIfAborted();
             render({
               linearPpm: await decode(bytes, controller.signal),
-              jpegReference,
+              embeddedReference,
             });
           } catch {
             if (active)
@@ -367,12 +256,6 @@ export function useColorNegative(
     return () => {
       active = false;
       controller.abort();
-      onSample = undefined;
-      onNeutral = undefined;
-      onArea = undefined;
-      if (areaWorker.current === analyzeArea) areaWorker.current = null;
-      if (neutralWorker.current === sampleNeutral) neutralWorker.current = null;
-      if (sampleWorker.current === sample) sampleWorker.current = null;
       clearTimeout(timer);
       if (updateWorker.current === update) updateWorker.current = null;
       if (retirePreviews.current === retire) retirePreviews.current = null;
@@ -428,9 +311,6 @@ export function useColorNegative(
         : undefined;
   return {
     result,
-    requestFilmBase,
-    requestNeutralCalibration,
-    requestAreaAnalysis,
     scanHistogram,
   };
 }

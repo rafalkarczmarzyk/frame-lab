@@ -1,9 +1,12 @@
+import {
+  copySettingGroups,
+  type CopiedPhotoSettings,
+} from './copy-photo-settings';
+import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   defaultNegativeAdjustments,
-  type ColorSettings,
   type NegativeAdjustments,
-  type NeutralPoint,
 } from '../../../../core/src/color-negative';
 import {
   autoEnablePhotoModules,
@@ -22,7 +25,6 @@ import {
 import { EditHistorySession } from './edit-history';
 import type { HistoryStatus } from './history-controls';
 import type { AnalogMetadata } from './analog-export-metadata';
-import type { ColorPickerMode } from './pick-color-balance';
 import { adjustmentSections, conversionControls } from './adjustment-sections';
 
 export type CropSettings = {
@@ -48,12 +50,9 @@ const defaultAnalogMetadata: AnalogMetadata = {
   capturedAt: '',
 };
 
-type SingleSampleMode = ColorPickerMode | 'film-base';
-
 export type FrameEdits = {
   disabledModules?: PhotoModule[];
   autoEnableModules?: AutoEnablePhotoModule[];
-  samplePoints?: Partial<Record<SingleSampleMode, NeutralPoint>>;
   adjustments?: NegativeAdjustments;
   crop?: CropSettings;
   metadata?: AnalogMetadata;
@@ -112,11 +111,6 @@ function enableOnFirstEdit(
   };
 }
 
-function clearColorSamples(points: NonNullable<FrameEdits['samplePoints']>) {
-  delete points.neutral;
-  delete points['skin-tone'];
-}
-
 function cropSettings({
   rect,
   angle,
@@ -128,7 +122,6 @@ function cropSettings({
 }
 
 export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
-  const { samplePoints } = frame;
   return {
     process: frame.process ?? 'color-negative',
     disabledModules: frame.disabledModules ?? [],
@@ -139,9 +132,6 @@ export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
     crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
     orientation: frame.orientation ?? originalOrientation,
     metadata: frame.metadata ?? defaultAnalogMetadata,
-    ...(samplePoints && Object.keys(samplePoints).length
-      ? { samplePoints }
-      : {}),
   };
 }
 
@@ -372,7 +362,6 @@ export function useFrameEdits(
         },
       );
     },
-    samplePoints: active?.samplePoints,
     crop: exportEdits.crops.get(activeKey) ?? defaultCrop,
     savedCrop: active?.crop ?? defaultCrop,
     savedOrientation: active?.orientation ?? originalOrientation,
@@ -397,86 +386,110 @@ export function useFrameEdits(
     },
     commitEdit: () => finish(),
     cancelEdit: () => finish(true),
-    pasteSettings(key: string, settings: Partial<ColorSettings>) {
+    pasteSettings(
+      key: string,
+      settings: CopiedPhotoSettings,
+      rawTarget: boolean,
+    ) {
       finish();
-      const modules = new Set<AutoEnablePhotoModule>();
-      if (conversionControls.some(([field]) => Object.hasOwn(settings, field)))
-        modules.add('inversion');
-      for (const { module, controls } of adjustmentSections) {
-        if (controls.some(([field]) => Object.hasOwn(settings, field)))
-          modules.add(module);
-      }
-      if (!modules.size) return;
+      const {
+        crop,
+        orientation,
+        metadata,
+        process,
+        matchEmbeddedJpeg,
+        baselineExposure,
+        ...copiedAdjustments
+      } = settings;
+      const modules = new Set(
+        copySettingGroups.flatMap(({ module, controls }) =>
+          module && controls.some(([field]) => Object.hasOwn(settings, field))
+            ? [module]
+            : [],
+        ),
+      );
+      const copyRaw =
+        rawTarget &&
+        (matchEmbeddedJpeg !== undefined || baselineExposure !== undefined);
+      if (!modules.size && !copyRaw) return false;
       update(key, 'Paste settings', (frame) => {
-        const previous = frame.adjustments ?? defaultNegativeAdjustments;
-        const adjustments = { ...previous, ...settings };
+        const previous: NegativeAdjustments =
+          frame.adjustments ?? defaultNegativeAdjustments;
+        const rawDecoder = previous.rawDecoder ?? defaultRawDecoder;
+        const adjustments = {
+          ...previous,
+          ...copiedAdjustments,
+          ...(copyRaw
+            ? {
+                rawDecoder: {
+                  matchEmbeddedJpeg:
+                    matchEmbeddedJpeg ?? rawDecoder.matchEmbeddedJpeg,
+                  baselineExposure:
+                    baselineExposure ?? rawDecoder.baselineExposure,
+                },
+              }
+            : {}),
+          ...(Object.hasOwn(copiedAdjustments, 'temperature') ||
+          Object.hasOwn(copiedAdjustments, 'tint')
+            ? { colorSample: undefined }
+            : {}),
+          ...(Object.hasOwn(copiedAdjustments, 'redRatio') ||
+          Object.hasOwn(copiedAdjustments, 'blueRatio')
+            ? { neutralPoints: undefined }
+            : {}),
+        };
         const disabled = frame.disabledModules?.filter(
           (module) => !modules.has(module),
         );
-        const disabledModules = disabled?.length ? disabled : undefined;
         const untouched = frame.autoEnableModules?.filter(
           (module) => !modules.has(module),
         );
-        const autoEnableModules = untouched?.length ? untouched : undefined;
-        const next = {
+        return {
           ...frame,
           adjustments,
-          disabledModules,
-          autoEnableModules,
+          ...(Object.hasOwn(settings, 'crop')
+            ? { crop: crop ?? defaultCrop }
+            : {}),
+          ...(orientation ? { orientation } : {}),
+          ...(process ? { process } : {}),
+          ...(metadata
+            ? {
+                metadata: {
+                  ...defaultAnalogMetadata,
+                  ...frame.metadata,
+                  ...metadata,
+                  enabled: true,
+                },
+              }
+            : {}),
+          disabledModules: disabled?.length ? disabled : undefined,
+          autoEnableModules: untouched?.length ? untouched : undefined,
         };
-        const colorChanged =
-          previous.temperature !== adjustments.temperature ||
-          previous.tint !== adjustments.tint;
-        if (!colorChanged || !frame.samplePoints) return next;
-        const samplePoints = { ...frame.samplePoints };
-        clearColorSamples(samplePoints);
-        return { ...next, samplePoints };
       });
+      return true;
     },
     adjust(
       patch: Partial<NegativeAdjustments>,
       key = activeKey,
       label = 'Adjust color',
       presetId?: string,
-      sample?: { mode: SingleSampleMode; point: NeutralPoint },
     ) {
       update(key, label, (frame) => {
         const previous: NegativeAdjustments =
           frame.adjustments ?? defaultNegativeAdjustments;
-        const clearsCalibration =
-          Object.hasOwn(patch, 'filmBase') || presetId !== undefined;
+        const replacesColorSample =
+          Object.hasOwn(patch, 'temperature') || Object.hasOwn(patch, 'tint');
+        const replacesNeutralSamples =
+          Object.hasOwn(patch, 'redRatio') || Object.hasOwn(patch, 'blueRatio');
         const adjustments = {
           ...previous,
-          ...(clearsCalibration
-            ? { neutralGains: undefined, neutralAnalysis: undefined }
-            : {}),
+          ...(replacesColorSample ? { colorSample: undefined } : {}),
+          ...(replacesNeutralSamples ? { neutralPoints: undefined } : {}),
           ...patch,
         };
-        if (
-          adjustments.blackPoint === undefined &&
-          adjustments.whitePoint === undefined &&
-          (adjustments.midtoneGamma ?? 1) === 1
-        )
-          delete adjustments.tonalAnalysis;
-        const colorBalanceChanged =
-          previous.temperature !== adjustments.temperature ||
-          previous.tint !== adjustments.tint;
-        // The section reset supplies both controls, even when they are already at default.
-        const replacesColorBalance =
-          Object.hasOwn(patch, 'temperature') && Object.hasOwn(patch, 'tint');
-        let samplePoints = frame.samplePoints;
-        if (sample || samplePoints) {
-          samplePoints = { ...samplePoints };
-          if (Object.hasOwn(patch, 'filmBase'))
-            delete samplePoints['film-base'];
-          if (colorBalanceChanged || replacesColorBalance)
-            clearColorSamples(samplePoints);
-          if (sample) samplePoints[sample.mode] = sample.point;
-        }
         const next = {
           ...frame,
           adjustments,
-          ...(samplePoints ? { samplePoints } : {}),
           ...(presetId === undefined ? {} : { presetId }),
         };
         const changed: PhotoModule[] = [];
@@ -496,13 +509,13 @@ export function useFrameEdits(
             ([field]) => previous[field] !== adjustments[field],
           ) ||
           previous.filmBase !== adjustments.filmBase ||
-          previous.areaAnalysis !== adjustments.areaAnalysis ||
-          previous.neutralAnalysis !== adjustments.neutralAnalysis ||
-          previous.neutralGains !== adjustments.neutralGains ||
-          sample?.mode === 'film-base'
+          previous.filmBasePoint !== adjustments.filmBasePoint ||
+          previous.analysisArea !== adjustments.analysisArea ||
+          previous.neutralPoints !== adjustments.neutralPoints
         )
           changed.push('inversion');
-        if (sample && sample.mode !== 'film-base') changed.push('color');
+        if (previous.colorSample !== adjustments.colorSample)
+          changed.push('color');
         if (previous.vignette !== adjustments.vignette)
           changed.push('vignette');
         return enableOnFirstEdit(next, changed);

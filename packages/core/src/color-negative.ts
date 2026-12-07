@@ -1,6 +1,4 @@
 import {
-  defaultRawDecoder,
-  prepareRawContrast,
   type RawDecoderSettings,
   type RawPreviewMatch,
 } from './raw-preview-match';
@@ -108,6 +106,10 @@ export type NegativeAdjustments = Omit<
 > &
   Partial<Pick<ColorSettings, 'redRatio' | 'blueRatio'>> & {
     filmBase?: FilmBase;
+    filmBasePoint?: NeutralPoint;
+    analysisArea?: FrameCrop;
+    neutralPoints?: readonly [NeutralPoint, NeutralPoint];
+    colorSample?: { mode: ColorPickerMode; point: NeutralPoint };
     neutralGains?: readonly [red: number, blue: number];
     neutralAnalysis?: AnalysisLevels & {
       points: readonly [NeutralPoint, NeutralPoint];
@@ -560,6 +562,182 @@ export function calibrateNeutralSpots(
     };
 }
 
+export type ColorPickerMode = 'neutral' | 'skin-tone';
+
+function resolveSampledCalibration(
+  frame: CalibratedFrame,
+  adjustments: NegativeAdjustments,
+) {
+  const { filmBasePoint, analysisArea, neutralPoints } = adjustments;
+  if (
+    adjustments.bypassInversion ||
+    (!filmBasePoint && !analysisArea && !neutralPoints)
+  )
+    return {
+      frame,
+      adjustments,
+      invalidFilmBase: false,
+      invalidArea: false,
+      invalidNeutral: false,
+    };
+
+  const base = filmBasePoint
+    ? sampleFilmBase(frame, filmBasePoint)
+    : adjustments.filmBase;
+  const { rgb, width, height, alpha } = frame;
+  const baseline = base
+    ? calibrateColorNegative(rgb, width, height, alpha, base)
+    : frame;
+  const area = analysisArea
+    ? calibrateColorNegativeArea(frame, analysisArea, base)
+    : undefined;
+  const calibrated = area ?? baseline;
+  const neutral = neutralPoints
+    ? calibrateNeutralSpots(
+        calibrated,
+        neutralPoints,
+        adjustments.referenceExponent,
+      )
+    : undefined;
+
+  return {
+    frame: calibrated,
+    adjustments: {
+      ...adjustments,
+      automaticAnalysis: analysisLevels(calibrated),
+      filmBase: base,
+      areaAnalysis: undefined,
+      tonalAnalysis: undefined,
+      neutralAnalysis: undefined,
+      neutralGains: neutral?.neutralGains,
+      redRatio: neutral?.redRatio ?? adjustments.redRatio,
+      blueRatio: neutral?.blueRatio ?? adjustments.blueRatio,
+    },
+    invalidFilmBase: !!filmBasePoint && !base,
+    invalidArea: !!analysisArea && !area,
+    invalidNeutral: !!neutralPoints && !neutral,
+  };
+}
+
+function sampleColorBalance(
+  { rgb, width, height, alpha }: CalibratedFrame,
+  { mode, point }: NonNullable<NegativeAdjustments['colorSample']>,
+  display: readonly (Float32Array | Float64Array)[],
+  adjustments: NegativeAdjustments,
+) {
+  const temperatures: number[] = [];
+  const tints: number[] = [];
+  const left = Math.max(
+    0,
+    Math.min(width - 1, Math.floor(point.x * width) - 4),
+  );
+  const top = Math.max(
+    0,
+    Math.min(height - 1, Math.floor(point.y * height) - 4),
+  );
+  const balance = (red: number, green: number, blue: number) => ({
+    temperature: Math.log2(red / blue) / 1.3,
+    tint: Math.log2(Math.sqrt(red * blue) / green) / 0.75,
+  });
+  for (let y = top; y < Math.min(top + 9, height); y++) {
+    for (let x = left; x < Math.min(left + 9, width); x++) {
+      const pixel = y * width + x;
+      if (alpha && alpha[pixel] !== 255) continue;
+      const i = pixel * 3;
+      const red = rgb[i]!;
+      const green = rgb[i + 1]!;
+      const blue = rgb[i + 2]!;
+      const r = adjustments.bypassInversion
+        ? red / 65_535
+        : (display[0]?.[red] ?? 0) * (adjustments.neutralGains?.[0] ?? 1);
+      const g = adjustments.bypassInversion
+        ? green / 65_535
+        : (display[1]?.[green] ?? 0);
+      const b = adjustments.bypassInversion
+        ? blue / 65_535
+        : (display[2]?.[blue] ?? 0) * (adjustments.neutralGains?.[1] ?? 1);
+      if (
+        Math.min(r, g, b) <= 0.0001 ||
+        (adjustments.bypassInversion && Math.max(red, green, blue) >= 65_000)
+      )
+        continue;
+      const sample = balance(r, g, b);
+      temperatures.push(sample.temperature);
+      tints.push(sample.tint);
+    }
+  }
+  if (!temperatures.length) return;
+  const linear = (value: number) => ((value / 255 + 0.055) / 1.055) ** 2.4;
+  const target =
+    mode === 'skin-tone'
+      ? balance(linear(200), linear(155), linear(132))
+      : { temperature: 0, tint: 0 };
+  const limit = (value: number) =>
+    Math.round(Math.max(-100, Math.min(100, value)));
+  return {
+    temperature: limit(
+      100 * (target.temperature - percentile(temperatures, 0.5, 0)),
+    ),
+    tint: limit(100 * (target.tint - percentile(tints, 0.5, 0))),
+  };
+}
+
+export function hasPhotoSamples(adjustments: NegativeAdjustments) {
+  return !!(
+    adjustments.colorSample ||
+    (!adjustments.bypassInversion &&
+      (adjustments.filmBasePoint ||
+        adjustments.analysisArea ||
+        adjustments.neutralPoints))
+  );
+}
+
+export function resolvePhotoSamples(
+  frame: CalibratedFrame,
+  adjustments: NegativeAdjustments,
+) {
+  const resolved = resolveSampledCalibration(frame, adjustments);
+  const calibrated = resolved.frame;
+  const settings = resolved.adjustments;
+  let colorBalance: ReturnType<typeof sampleColorBalance>;
+  if (settings.colorSample) {
+    const pivot = adjustmentAnalysis(settings)?.pivot ?? calibrated.pivot;
+    const display = settings.bypassInversion
+      ? calibrated.curves
+      : prepareInversion(
+          calibrated.curves,
+          calibrated.filmBase,
+          pivot,
+          settings,
+        );
+    colorBalance = sampleColorBalance(
+      calibrated,
+      settings.colorSample,
+      display,
+      settings,
+    );
+  }
+  return {
+    frame: calibrated,
+    adjustments: {
+      ...settings,
+      filmBasePoint: undefined,
+      analysisArea: undefined,
+      neutralPoints: undefined,
+      colorSample: undefined,
+      ...colorBalance,
+    },
+    sampleStatus: {
+      invalidFilmBase: resolved.invalidFilmBase,
+      invalidArea: resolved.invalidArea,
+      invalidNeutral: resolved.invalidNeutral,
+      colorBalance,
+      redRatio: settings.redRatio,
+      blueRatio: settings.blueRatio,
+    },
+  };
+}
+
 export function renderColorNegative(
   frame: ReturnType<typeof calibrateColorNegative>,
   adjustments: NegativeAdjustments,
@@ -677,7 +855,14 @@ function prepareOutputTransfer(bitDepth: 8 | 16) {
 }
 
 function render(
-  {
+  frame: CalibratedFrame,
+  adjustments: NegativeAdjustments,
+  step: number,
+  bitDepth: 8 | 16,
+  channels: 3 | 4,
+  measureTonalInput = false,
+) {
+  const {
     rgb,
     width,
     height,
@@ -687,30 +872,8 @@ function render(
     pivot: framePivot,
     black: frameBlack,
     white: frameWhite,
-  }: ReturnType<typeof calibrateColorNegative>,
-  adjustments: NegativeAdjustments,
-  step: number,
-  bitDepth: 8 | 16,
-  channels: 3 | 4,
-  measureTonalInput = false,
-) {
+  } = frame;
   const { bypassInversion } = adjustments;
-  const rawDecoder = adjustments.rawDecoder ?? defaultRawDecoder;
-  const rawExposure = bypassInversion
-    ? 2 **
-      (rawDecoder.baselineExposure +
-        (rawDecoder.matchEmbeddedJpeg && rawDecoder.matchBrightness
-          ? (adjustments.rawMatch?.exposure ?? 0)
-          : 0))
-    : 1;
-  const rawContrast =
-    bypassInversion && rawDecoder.matchEmbeddedJpeg && rawDecoder.matchContrast
-      ? prepareRawContrast(adjustments.rawMatch)
-      : undefined;
-  const rawColor =
-    bypassInversion && rawDecoder.matchEmbeddedJpeg && rawDecoder.matchColor
-      ? adjustments.rawMatch?.color
-      : undefined;
   const automatic = bypassInversion
     ? { pivot: 1, ...linearScanLevels }
     : (adjustmentAnalysis(adjustments) ?? {
@@ -764,46 +927,15 @@ function render(
       const sourceRed = rgb[i] ?? 0;
       const sourceGreen = rgb[i + 1] ?? 0;
       const sourceBlue = rgb[i + 2] ?? 0;
-      const sourceGain =
-        rawExposure *
-        (rawContrast?.(
-          (0.2126 * sourceRed + 0.7152 * sourceGreen + 0.0722 * sourceBlue) /
-            65_535,
-        ) ?? 1);
-      let baseRed = bypassInversion
-        ? (sourceRed / 65_535) * sourceGain
+      const baseRed = bypassInversion
+        ? sourceRed / 65_535
         : (red[sourceRed] ?? 0);
-      let baseGreen = bypassInversion
-        ? (sourceGreen / 65_535) * sourceGain
+      const baseGreen = bypassInversion
+        ? sourceGreen / 65_535
         : (green[sourceGreen] ?? 0);
-      let baseBlue = bypassInversion
-        ? (sourceBlue / 65_535) * sourceGain
+      const baseBlue = bypassInversion
+        ? sourceBlue / 65_535
         : (blue[sourceBlue] ?? 0);
-      if (rawColor) {
-        const light = 0.2126 * baseRed + 0.7152 * baseGreen + 0.0722 * baseBlue;
-        const matchedRed = baseRed * rawColor.redGain;
-        const matchedBlue = baseBlue * rawColor.blueGain;
-        const matchedLight =
-          0.2126 * matchedRed + 0.7152 * baseGreen + 0.0722 * matchedBlue;
-        const scale = matchedLight > 0 ? light / matchedLight : 0;
-        const lowest = Math.min(matchedRed, baseGreen, matchedBlue) * scale;
-        const saturation =
-          lowest < light
-            ? Math.min(rawColor.saturation, light / (light - lowest))
-            : rawColor.saturation;
-        baseRed = Math.max(
-          0,
-          light + (matchedRed * scale - light) * saturation,
-        );
-        baseGreen = Math.max(
-          0,
-          light + (baseGreen * scale - light) * saturation,
-        );
-        baseBlue = Math.max(
-          0,
-          light + (matchedBlue * scale - light) * saturation,
-        );
-      }
       const r = baseRed * gainRed * (adjustments.neutralGains?.[0] ?? 1);
       const g = baseGreen * gainGreen;
       const b = baseBlue * gainBlue * (adjustments.neutralGains?.[1] ?? 1);

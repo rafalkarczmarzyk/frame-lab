@@ -72,7 +72,7 @@ async function stageWindowsRuntime(destination) {
 
 async function stageLinuxRuntime(destination) {
   const libraries = new Map();
-  for (const name of ['dcraw_emu', 'raw-identify']) {
+  for (const name of ['dcraw_emu', 'raw-identify', 'simple_dcraw']) {
     const executable = join(destination, name);
     const { stdout } = await runFile('ldd', [executable]);
     for (const line of stdout.split('\n')) {

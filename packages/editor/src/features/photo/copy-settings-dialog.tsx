@@ -1,39 +1,18 @@
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { adjustmentSections, conversionControls } from './adjustment-sections';
-import type { ColorSettings } from '../../../../core/src/color-negative';
+import {
+  copySettingGroups,
+  selectCopySettings,
+  type CopiedPhotoSettings,
+  type CopySetting as Setting,
+  type copySettingsSnapshot,
+} from './copy-photo-settings';
+import type { AutoEnablePhotoModule } from '../../../../core/src/photo-modules';
 
-type Setting = keyof ColorSettings;
 type SettingNode =
   | { label: string; setting: Setting }
   | { label: string; children: readonly SettingNode[] };
-
-const inversion: SettingNode = {
-  label: 'Negative Conversion',
-  children: conversionControls.map(([setting, label]) => ({ setting, label })),
-};
-
-function settingGroup({
-  title,
-  controls,
-}: (typeof adjustmentSections)[number]): SettingNode {
-  return {
-    label: title,
-    children: controls.map(([setting, label]) => ({ setting, label })),
-  };
-}
-
-const [color, tone, colorByTone] = adjustmentSections;
-const columns = [
-  [inversion, settingGroup(colorByTone)],
-  [settingGroup(color), settingGroup(tone)],
-] as const;
-const allSettings = columns.flatMap((groups) => groups.flatMap(settingsIn));
-const inversionSettings = settingsIn(inversion);
-const settingsWithoutCalibration = allSettings.filter(
-  (setting) => !inversionSettings.includes(setting),
-);
 
 function settingsIn(node: SettingNode): Setting[] {
   return 'setting' in node ? [node.setting] : node.children.flatMap(settingsIn);
@@ -89,20 +68,46 @@ function SettingRow({
 export function CopySettingsDialog({
   sourceName,
   settings,
-  conversionEnabled = true,
+  disabledModules,
+  rawSource = false,
+  sampleControlled,
   onCancel,
   onCopy,
 }: {
   sourceName: string;
-  settings: ColorSettings;
-  conversionEnabled?: boolean;
+  settings: ReturnType<typeof copySettingsSnapshot>;
+  disabledModules?: readonly AutoEnablePhotoModule[];
+  rawSource?: boolean;
+  sampleControlled?: readonly Setting[];
   onCancel: () => void;
-  onCopy: (settings: Partial<ColorSettings>) => void;
+  onCopy: (settings: CopiedPhotoSettings) => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
+  const groups = copySettingGroups
+    .filter((group) => !group.rawOnly || rawSource)
+    .map(({ title, module, controls }) => ({
+      module,
+      node: {
+        label: title,
+        children: controls
+          .filter(([setting]) => !sampleControlled?.includes(setting))
+          .map(([setting, label]) => ({ setting, label })),
+      },
+    }))
+    .filter(({ node }) => node.children.length > 0);
+  const allSettings = groups.flatMap(({ node }) => settingsIn(node));
+  const settingsWithoutCalibration = groups
+    .filter(({ module }) => module !== 'inversion')
+    .flatMap(({ node }) => settingsIn(node));
+  const columns = [groups.slice(0, 5), groups.slice(5)];
   const [selected, setSelected] = useState(
-    () => new Set(conversionEnabled ? allSettings : settingsWithoutCalibration),
+    () =>
+      new Set(
+        groups
+          .filter(({ module }) => !module || !disabledModules?.includes(module))
+          .flatMap(({ node }) => settingsIn(node)),
+      ),
   );
 
   function selectSettings(fields: Setting[], checked: boolean) {
@@ -132,7 +137,8 @@ export function CopySettingsDialog({
             id={descriptionId}
             className="break-all text-sm text-content-secondary"
           >
-            Choose settings to copy from {sourceName}.
+            Choose settings to copy from {sourceName}. Sample locations stay
+            with their original photo.
           </p>
         </header>
         <div className="flex flex-wrap gap-2 px-4 pb-3">
@@ -153,18 +159,20 @@ export function CopySettingsDialog({
           </Button>
         </div>
         <div className="grid min-h-0 items-start gap-3 overflow-y-auto border-y border-panel-border px-4 py-2 text-sm sm:grid-cols-2">
-          {columns.map((groups) => (
-            <ul key={groups[0].label} className="min-w-0 space-y-3">
-              {groups.map((node) => (
-                <SettingRow
-                  key={node.label}
-                  node={node}
-                  selected={selected}
-                  onSelect={selectSettings}
-                />
-              ))}
-            </ul>
-          ))}
+          {columns
+            .filter((column) => column.length)
+            .map((groups) => (
+              <ul key={groups[0]?.node.label} className="min-w-0 space-y-3">
+                {groups.map(({ node }) => (
+                  <SettingRow
+                    key={node.label}
+                    node={node}
+                    selected={selected}
+                    onSelect={selectSettings}
+                  />
+                ))}
+              </ul>
+            ))}
         </div>
         <footer className="flex justify-end gap-2 px-4 py-3">
           <Button variant="outline" onClick={onCancel}>
@@ -172,11 +180,7 @@ export function CopySettingsDialog({
           </Button>
           <Button
             disabled={selected.size === 0}
-            onClick={() => {
-              const copied: Partial<ColorSettings> = {};
-              for (const field of selected) copied[field] = settings[field];
-              onCopy(copied);
-            }}
+            onClick={() => onCopy(selectCopySettings(settings, selected))}
           >
             Copy
           </Button>

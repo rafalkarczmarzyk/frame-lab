@@ -1,4 +1,5 @@
-import { matchRawJpegReference } from './raw-jpeg-reference';
+import { applyRawDecoder } from '../../../../core/src/raw-preview-match';
+import { matchRawEmbeddedPreview } from './raw-embedded-preview';
 import { embedRasterXmp } from '../../lib/embed-raster-xmp';
 import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import {
@@ -11,6 +12,8 @@ import {
   calibrateColorNegative,
   renderColorNegative,
   renderColorNegative16,
+  hasPhotoSamples,
+  resolvePhotoSamples,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
@@ -22,7 +25,7 @@ type Input = {
   file?: File;
   linearPpm?: ArrayBuffer;
   previewPpm?: ArrayBuffer;
-  jpegReference?: File;
+  embeddedReference?: File;
   format: Format;
   quality: number;
   compression: TiffCompression;
@@ -181,33 +184,45 @@ function compositeWhiteRgb16(rgb: Uint16Array, alpha?: Uint8Array) {
 }
 
 async function render(input: Input) {
-  let reference = adjustmentAnalysis(input.adjustments);
-  if (!input.adjustments.bypassInversion && !reference) {
-    const preview = input.previewPpm
-      ? readLinearPpm(input.previewPpm)
-      : input.file
-        ? await readRaster(input.file)
-        : undefined;
-    if (!preview) throw Error('The preview calibration source is missing.');
-    reference = analysisLevels(
-      calibrateColorNegative(
-        preview.rgb,
-        preview.width,
-        preview.height,
-        preview.alpha,
-        input.adjustments.filmBase,
-      ),
-    );
-  }
+  let adjustments = input.adjustments;
+  const raw = input.linearPpm !== undefined;
+  const preview = input.previewPpm
+    ? readLinearPpm(input.previewPpm)
+    : undefined;
   const rawMatch =
-    input.jpegReference && input.previewPpm
-      ? await matchRawJpegReference(
-          readLinearPpm(input.previewPpm),
-          input.jpegReference,
-        )
+    input.embeddedReference && preview
+      ? await matchRawEmbeddedPreview(preview, input.embeddedReference)
       : undefined;
   input.previewPpm = undefined;
-  const adjustments = { ...input.adjustments, rawMatch };
+
+  let reference = adjustmentAnalysis(adjustments);
+  const samples = hasPhotoSamples(adjustments);
+  if (samples || (!adjustments.bypassInversion && !reference)) {
+    const calibrationSource =
+      preview ?? (input.file ? await readRaster(input.file) : undefined);
+    if (!calibrationSource)
+      throw Error('The preview calibration source is missing.');
+    let workingFrame = calibrateColorNegative(
+      raw
+        ? applyRawDecoder(
+            calibrationSource.rgb,
+            adjustments.rawDecoder,
+            rawMatch,
+          )
+        : calibrationSource.rgb,
+      calibrationSource.width,
+      calibrationSource.height,
+      calibrationSource.alpha,
+      adjustments.filmBase,
+      reference,
+    );
+    if (samples) {
+      const resolved = resolvePhotoSamples(workingFrame, adjustments);
+      adjustments = resolved.adjustments;
+      workingFrame = resolved.frame;
+    }
+    reference = analysisLevels(workingFrame);
+  }
   const source = input.linearPpm
     ? readLinearPpm(input.linearPpm)
     : input.file
@@ -216,7 +231,9 @@ async function render(input: Input) {
   input.linearPpm = undefined;
   if (!source) throw Error('The photo source is missing.');
   const frame = calibrateColorNegative(
-    source.rgb,
+    raw
+      ? applyRawDecoder(source.rgb, adjustments.rawDecoder, rawMatch)
+      : source.rgb,
     source.width,
     source.height,
     source.alpha,

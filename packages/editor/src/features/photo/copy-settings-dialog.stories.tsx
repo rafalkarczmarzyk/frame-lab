@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '@/components/ui/button';
-import { defaultNegativeAdjustments } from '../../../../core/src/color-negative';
+import { copySettingsSnapshot } from './copy-photo-settings';
 import { CopySettingsDialog } from './copy-settings-dialog';
 
 function Preview() {
@@ -14,7 +14,8 @@ function Preview() {
       {open && (
         <CopySettingsDialog
           sourceName="Frame 01.CR3"
-          settings={defaultNegativeAdjustments}
+          settings={copySettingsSnapshot({})}
+          rawSource
           onCancel={() => setOpen(false)}
           onCopy={() => setOpen(false)}
         />
@@ -31,7 +32,7 @@ const meta = {
       story: { inline: false, height: '540px' },
       description: {
         component:
-          'Open the dialog and choose Select none, then select Exposure to see the partial state. Skip calibration selects Color, Color by tone and Tone. Use Tab to move through visible controls, Space to toggle a checkbox, and Escape to close.',
+          'Open the dialog and choose Select none, then select Exposure to see the partial state. Skip calibration selects settings outside Negative Conversion. Use Tab to move through visible controls, Space to toggle a checkbox, and Escape to close.',
       },
     },
   },

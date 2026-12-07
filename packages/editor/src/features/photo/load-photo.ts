@@ -25,6 +25,7 @@ export interface LoadedPhoto {
   previewImage?: ImageBitmap;
   mayHaveTransparency?: boolean;
   embeddedPreview?: boolean;
+  embeddedPreviewType?: string;
   rawDimensions?: ImageDimensions;
   dispose: () => void;
 }
@@ -46,9 +47,12 @@ export async function loadPhoto(
     try {
       displayBytes = await decodeRawPhoto(bytes);
     } catch (error) {
-      throw new Error('This RAW file could not be decoded. It may be damaged or use an unsupported camera or compression mode.', {
-        cause: error,
-      });
+      throw new Error(
+        'This RAW file could not be decoded. It may be damaged or use an unsupported camera or compression mode.',
+        {
+          cause: error,
+        },
+      );
     }
   }
   const bytesView = new Uint8Array(displayBytes);

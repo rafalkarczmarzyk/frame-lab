@@ -4,7 +4,7 @@
 
 ### Added
 
-- Match RAW preview and export brightness, contrast, and color to an embedded Canon CR3 preview, with a manual baseline exposure control.
+- Match RAW preview and export brightness, contrast, and color to an embedded RAW preview, with a manual baseline exposure control and a draggable split preview comparing the embedded raster with RAW decoder output. Apply RAW decoder corrections before negative conversion and other edits.
 
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.
 
@@ -12,6 +12,11 @@
 - Save vignette settings in `.framelab` edit files. Earlier versions reject edit files that contain vignette settings.
 
 ### Changed
+
+- Copy settings across editing modules, including geometry, input levels, vignette correction, RAW Decoder, and reusable metadata. Pasting enables the modules that receive settings.
+- Open older RAW edit files with embedded-preview matching off when no value was saved. New saves record the RAW Decoder settings explicitly.
+
+- Recompute picked photo samples and analysis areas from their saved locations when the input changes. Older edit files with saved coordinates are migrated on load. Earlier versions cannot read edit files containing the new sample fields.
 
 - Place Tone between Color and Color by tone in the sidebar.
 - Start new frames with modules off. The first edit or applied sample enables an unused module. A manual switch change preserves the chosen state during later edits. Choose the negative conversion algorithm under Conversion Type. Saved edits record disabled modules. Files without that list open with those modules enabled.

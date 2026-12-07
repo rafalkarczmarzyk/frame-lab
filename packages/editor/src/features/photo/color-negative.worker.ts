@@ -1,21 +1,18 @@
-import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
-import { matchRawJpegReference } from './raw-jpeg-reference';
+import {
+  applyRawDecoder,
+  type RawPreviewMatch,
+} from '../../../../core/src/raw-preview-match';
+import { matchRawEmbeddedPreview } from './raw-embedded-preview';
 import {
   adjustmentAnalysis,
   analysisLevels,
   calibrateColorNegative,
-  calibrateColorNegativeArea,
   type AnalysisLevels,
-  type AreaAnalysis,
-  calibrateNeutralSpots,
-  type NeutralCalibration,
-  type NeutralPoint,
   renderColorNegative,
-  sampleFilmBase,
+  resolvePhotoSamples,
   type FilmBase,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import type { FrameCrop } from '../../../../core/src/frame-crop';
 import { readLinearPpm, readRaster } from './read-negative-source';
 import {
   measurePhotoHistogram,
@@ -26,17 +23,8 @@ import {
 export type NegativeWorkerInput =
   | (({ linearPpm: ArrayBuffer } | { file: File }) & {
       histogramMode?: HistogramMode;
-      jpegReference?: File;
+      embeddedReference?: File;
     })
-  | {
-      neutralPoints: readonly [NeutralPoint, NeutralPoint];
-      calibrationSettings: NegativeAdjustments;
-    }
-  | { analysisArea: FrameCrop | null; filmBase?: FilmBase }
-  | ({ analysisArea: FrameCrop; filmBase?: FilmBase } & (
-      { fullAnalysisFile: File } | { fullAnalysisPpm: ArrayBuffer }
-    ))
-  | { filmBasePoint: { x: number; y: number } }
   | { adjustments: NegativeAdjustments; draft: boolean };
 export type NegativeWorkerResult =
   | {
@@ -44,18 +32,22 @@ export type NegativeWorkerResult =
       dimensions: { width: number; height: number };
       scanHistogram?: PhotoHistogram;
       rawMatch?: RawPreviewMatch;
+      embeddedPreviewType?: string;
     }
   | {
       image: ImageBitmap;
       overview: Blob;
       defaultAnalysis: AnalysisLevels;
+      sampleStatus: ReturnType<typeof resolvePhotoSamples>['sampleStatus'];
+      resolvedAdjustments: NegativeAdjustments;
       positiveHistogram?: PhotoHistogram;
       tonalInputHistogram?: Uint32Array;
     }
-  | { areaAnalysis: AreaAnalysis | undefined; defaultAnalysis?: AnalysisLevels }
-  | { neutralCalibration: NeutralCalibration | undefined }
-  | { filmBase: FilmBase | undefined }
   | { error: string };
+let rawSource: ReturnType<typeof readLinearPpm> | undefined;
+let decoderSettings: NegativeAdjustments['rawDecoder'];
+let decoderMatch: RawPreviewMatch | undefined;
+let decoderKey: string | undefined;
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 let histogramMode: HistogramMode | undefined;
 let rawMatch: RawPreviewMatch | undefined;
@@ -103,88 +95,59 @@ function defaultAnalysis(filmBase?: FilmBase) {
 
 self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
   try {
-    if ('filmBasePoint' in data) {
-      self.postMessage({
-        filmBase: frame && sampleFilmBase(frame, data.filmBasePoint),
-      } satisfies NegativeWorkerResult);
-      return;
-    }
-    if ('analysisArea' in data) {
-      const area = data.analysisArea;
-      const full = 'fullAnalysisFile' in data || 'fullAnalysisPpm' in data;
-      const baseline =
-        !full && frame ? defaultAnalysis(data.filmBase) : undefined;
-      const source =
-        'fullAnalysisFile' in data
-          ? await readRaster(data.fullAnalysisFile, true)
-          : 'fullAnalysisPpm' in data
-            ? readLinearPpm(data.fullAnalysisPpm)
-            : frame;
-      const result =
-        source && area
-          ? calibrateColorNegativeArea(source, area, data.filmBase)
-          : undefined;
-      self.postMessage({
-        areaAnalysis:
-          area && result ? { area, ...analysisLevels(result) } : undefined,
-        defaultAnalysis: baseline,
-      } satisfies NegativeWorkerResult);
-      return;
-    }
-    if ('neutralPoints' in data) {
-      const { filmBase, referenceExponent, areaAnalysis, tonalAnalysis } =
-        data.calibrationSettings;
-      const automatic = areaAnalysis ?? tonalAnalysis;
-      const source = frameWithBase(automatic?.base ?? filmBase);
-      const calibrated = automatic
-        ? {
-            ...source,
-            pivot: automatic.pivot,
-            black: automatic.black,
-            white: automatic.white,
-          }
-        : source;
-      self.postMessage({
-        neutralCalibration: calibrateNeutralSpots(
-          calibrated,
-          data.neutralPoints,
-          referenceExponent,
-        ),
-      } satisfies NegativeWorkerResult);
-      return;
-    }
     if (!('adjustments' in data)) {
       const { rgb, width, height, alpha } =
         'linearPpm' in data
           ? readLinearPpm(data.linearPpm)
           : await readRaster(data.file);
       histogramMode = data.histogramMode;
-      if (data.jpegReference)
-        rawMatch = await matchRawJpegReference(
+      if (data.embeddedReference)
+        rawMatch = await matchRawEmbeddedPreview(
           { rgb, width, height },
-          data.jpegReference,
+          data.embeddedReference,
         );
       const scanHistogram = histogramMode
         ? measurePhotoHistogram(rgb, width, height, alpha)
         : undefined;
-      if (histogramMode !== 'scan')
-        frame = calibrateColorNegative(rgb, width, height, alpha);
+      if (histogramMode !== 'scan') {
+        if ('linearPpm' in data)
+          rawSource = { rgb, width, height, alpha: undefined };
+        else frame = calibrateColorNegative(rgb, width, height, alpha);
+      }
       self.postMessage({
         ready: true,
         dimensions: { width, height },
         scanHistogram,
         rawMatch,
+        embeddedPreviewType: data.embeddedReference?.type,
       } satisfies NegativeWorkerResult);
       return;
     }
-    const baseline =
-      data.adjustments.automaticAnalysis ??
-      defaultAnalysis(data.adjustments.filmBase);
+    if (rawSource) {
+      decoderSettings = data.adjustments.rawDecoder;
+      decoderMatch = data.adjustments.rawMatch ?? rawMatch;
+      const key = JSON.stringify([decoderSettings, decoderMatch]);
+      if (key !== decoderKey) {
+        const { rgb, width, height } = rawSource;
+        frame = calibrateColorNegative(
+          applyRawDecoder(rgb, decoderSettings, decoderMatch),
+          width,
+          height,
+        );
+        decoderKey = key;
+        sampledFrame = undefined;
+        defaultAnalysisCache = undefined;
+      }
+    }
     const base =
       adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
+    const sampled = resolvePhotoSamples(frameWithBase(base), data.adjustments);
+    const baseline =
+      sampled.adjustments.automaticAnalysis ??
+      defaultAnalysis(sampled.adjustments.filmBase);
     const { rgba, width, height, tonalInputHistogram } = renderColorNegative(
-      frameWithBase(base),
-      { ...data.adjustments, rawMatch: data.adjustments.rawMatch ?? rawMatch },
+      sampled.frame,
+      sampled.adjustments,
       data.draft ? 3 : 1,
       histogramMode === 'both',
     );
@@ -218,6 +181,8 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         image,
         overview,
         defaultAnalysis: baseline,
+        sampleStatus: sampled.sampleStatus,
+        resolvedAdjustments: sampled.adjustments,
         positiveHistogram,
         tonalInputHistogram,
       } satisfies NegativeWorkerResult,

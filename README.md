@@ -56,11 +56,12 @@ flowchart TD
     source["<div style='text-align:left'><b>Import</b><br/>Open a scan from disk.<br/><br/>• Camera RAW<br/>• JPEG or PNG</div>"]
     decode["<div style='text-align:left'><b>Decode</b><br/>Read the scan pixels.<br/><br/>• LibRaw for camera RAW<br/>• Image decoder for JPEG and PNG</div>"]
     enabled{"Negative Conversion enabled?"}
-    rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Match the camera preview when conversion is off.<br/><br/>• Match Embedded JPEG<br/>• Brightness · Contrast · Color<br/>• Baseline Exposure</div>"]
-    cameraJpeg["<div style='text-align:left'><b>Embedded JPEG</b><br/>Show immediately and supply a matching reference when available.</div>"]
-    calibration["<div style='text-align:left'><b>Negative Conversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base: Auto or sample<br/>• Analysis area<br/>• Neutral spots</div>"]
+    rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Apply optional embedded preview matching before calibration and editing.<br/><br/>• Match Embedded Preview: brightness, contrast and color<br/>• Baseline Exposure</div>"]
+    cameraJpeg["<div style='text-align:left'><b>Embedded raster preview</b><br/>Show immediately, provide the matching reference, and support a split comparison in the preview.</div>"]
+    rawCompare["<div style='text-align:left'><b>RAW comparison preview</b><br/>Encode RAW Decoder output to sRGB and use the same orientation and crop as the embedded preview.</div>"]
+    calibration["<div style='text-align:left'><b>Negative Conversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base, analysis area and neutral spots resampled from saved coordinates</div>"]
     invert["<div style='text-align:left'><b>Negative Conversion</b><br/>Convert the scan to a linear positive.<br/><br/>• Reference Exponent<br/>• Red Ratio<br/>• Blue Ratio</div>"]
-    balance["<div style='text-align:left'><b>Color</b><br/>Set channel balance. Apply neutral gains if conversion is on.<br/><br/>• Temperature<br/>• Tint</div>"]
+    balance["<div style='text-align:left'><b>Color</b><br/>Set channel balance using manual settings or a saved sample location.<br/><br/>• Temperature<br/>• Tint</div>"]
     exposure["<div style='text-align:left'><b>Tone</b><br/>Scale brightness before input levels.<br/><br/>• Exposure</div>"]
     levels["<div style='text-align:left'><b>Input Levels</b><br/>Set the input luminance range.<br/><br/>• Black point: Auto or manual<br/>• White point: Auto or manual</div>"]
     vignette["<div style='text-align:left'><b>Vignette Correction</b><br/>Brighten toward the edges of the exposed frame.<br/><br/>• Frame bounds<br/>• Amount<br/>• Start Radius<br/>• Full Strength Radius</div>"]
@@ -78,13 +79,16 @@ flowchart TD
     metadata["<div style='text-align:left'><b>Metadata</b><br/>Embed optional fields at export.<br/><br/>• Camera<br/>• Lens<br/>• Film<br/>• Author<br/>• Date and time taken</div>"]
     output["<div style='text-align:left'><b>Output</b><br/>Save a single frame or the roll as a ZIP.</div>"]
 
-    source --> decode --> enabled
+    source --> decode
+    decode -->|"RAW"| rawMatch --> enabled
+    decode -->|"JPEG or PNG"| enabled
     enabled -->|"On"| calibration --> invert --> balance
-    enabled -->|"Off, RAW"| rawMatch --> balance
-    enabled -->|"Off, JPEG or PNG"| balance
+    enabled -->|"Off"| balance
     source -.-> cameraJpeg
     cameraJpeg -.-> rawMatch
-    cameraJpeg -.-> preview
+    rawMatch -.-> rawCompare
+    cameraJpeg -.-> rawCompare
+    rawCompare -.-> preview
     balance --> exposure --> levels --> vignette --> gamma --> shoulder
     shoulder --> saturation --> tone --> colorByTone --> srgb
     decode -.->|Scan| histogram

@@ -11,17 +11,30 @@ linear RGB16 with optional alpha. The ordinary preview has a working resolution,
 and RAW can load a full-resolution preview for close inspection. Export reads
 the original at full resolution and uses the same pixel renderer as the
 developed preview. Auto calibration uses the working-resolution decode for
-preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
+preview, RAW detail, thumbnails and export. Hand-picked samples are saved in
+original-image coordinates. Film base is sampled after RAW Decoder and before
+negative calibration. The analysis area and neutral spots are evaluated in that
+order. Neutral/skin-tone balance samples the input to Color after inversion and
+neutral gains, with Color's own temperature and tint excluded. Preview and export
+resolve those selections on the working-resolution input. Invalid selections
+retain their coordinates and use the module's automatic or neutral fallback.
 
-For RAW frames, the embedded JPEG provides an immediate preview. When
-Negative Conversion is off, **RAW Decoder** can match midtone brightness
-to a verified camera JPEG and add a separate manual **Baseline Exposure**.
-Its optional **Contrast** fits a monotonic luminance curve after estimating
-the exposure offset and rejects curves that fail to improve held-out samples.
-**Color** estimates bounded channel gains and saturation. It compares the
-result on held-out patches and avoids worsening neutral color when enough
-neutral samples are available. Brightness is enabled by default, while
-Contrast and Color can be enabled independently.
+For RAW frames, a readable embedded raster provides an immediate preview
+while the RAW renders. In the split preview, the embedded raster is on the left
+and RAW with only **RAW Decoder** settings and sRGB display encoding is on
+the right. Both sides use the same crop, orientation, and zoom. In the normal
+pipeline, **RAW Decoder** applies matching and baseline exposure before
+negative calibration, inversion, and other edits. The decoder can match midtone brightness
+to a verified embedded preview and add a separate manual **Baseline Exposure**.
+LibRaw extracts the preview across supported RAW containers, including
+Sony ARW, when the embedded raster is decodable. CR3 also has a direct
+preview reader for fast startup. RAWs without a readable preview still decode
+normally and support manual Baseline Exposure.
+A single switch enables the full automatic match. Tone fitting compares
+exposure and monotonic curve candidates. Color fitting iteratively adjusts
+a bounded chroma transform to account for hue and saturation differences.
+Both retain results that improve the error measured on held-out patches.
+Color fitting also checks neutral patches when enough are available.
 The working-resolution RAW determines the match used at all output sizes.
 Missing or unreliable references contribute 0 EV. The **Scan** histogram
 continues to measure before this adjustment.

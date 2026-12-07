@@ -27,6 +27,7 @@ export interface PlatformServices {
   identifyRaw?: (
     bytes: ArrayBuffer,
   ) => Promise<{ width: number; height: number } | undefined>;
+  extractRawPreview?: (bytes: ArrayBuffer) => Promise<Blob | undefined>;
   decodeRawPhoto?: (bytes: ArrayBuffer) => Promise<ArrayBuffer>;
   decodeRawPhotoLinear?: (
     bytes: ArrayBuffer,

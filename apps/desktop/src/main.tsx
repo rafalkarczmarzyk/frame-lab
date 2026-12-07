@@ -1,3 +1,4 @@
+import { encodePreviewBitmap } from '../../../packages/editor/src/features/photo/embedded-preview-bitmap';
 import type { DesktopPhotoEdits } from '../../../packages/editor/src/features/photo/photo-edit-storage';
 import { appVersion } from '../../../packages/editor/src/lib/build-info';
 import { createStartupAbout } from '../../../packages/editor/src/lib/startup-about';
@@ -36,6 +37,13 @@ declare global {
       identifyRaw(
         bytes: ArrayBuffer,
       ): Promise<{ width: number; height: number } | undefined>;
+      extractRawPreview(
+        bytes: ArrayBuffer,
+      ): Promise<
+        | { bytes: ArrayBuffer; type: string }
+        | { bytes: ArrayBuffer; width: number; height: number }
+        | undefined
+      >;
       decodeRawPhoto(bytes: ArrayBuffer): Promise<ArrayBuffer>;
       decodeRawPhotoLinear(
         bytes: ArrayBuffer,
@@ -159,6 +167,17 @@ configurePlatform({
     ? {
         identifyRaw: desktop.identifyRaw,
         decodeRawPhoto: desktop.decodeRawPhoto,
+        async extractRawPreview(bytes) {
+          const preview = await desktop.extractRawPreview(bytes);
+          if (!preview) return undefined;
+          return 'type' in preview
+            ? new Blob([preview.bytes], { type: preview.type })
+            : encodePreviewBitmap(
+                new Uint8Array(preview.bytes),
+                preview.width,
+                preview.height,
+              );
+        },
         decodeRawPhotoLinear: (bytes, signal) =>
           decodeRaw((id) => desktop.decodeRawPhotoLinear(bytes, id), signal),
         decodeRawPhotoLinearFull: (bytes, signal) => {

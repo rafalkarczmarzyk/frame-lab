@@ -212,6 +212,61 @@ app.whenReady().then(async () => {
         await rm(directory, { recursive: true, force: true });
       }
     });
+    ipcMain.handle('photo-extract-raw-preview', async (event, bytes) => {
+      if (!trusted(event) || !validRawInput(bytes))
+        throw Error('Invalid RAW file.');
+      if (!libraw) return undefined;
+      const directory = await mkdtemp(
+        path.join(app.getPath('temp'), 'framelab-preview-'),
+      );
+      try {
+        const source = path.join(directory, 'source.raw');
+        await writeFile(source, Buffer.from(bytes));
+        await runFile(
+          path.join(path.dirname(libraw), 'simple_dcraw' + rawExecutableSuffix),
+          ['-e', source],
+          { timeout: 10_000, maxBuffer: 128 * 1024 },
+        );
+        const outputs = await fs.promises.readdir(directory);
+        const output = outputs.find((name) =>
+          /^source\.raw\.thumb\.(?:jpg|jxl|ppm|pgm)$/u.test(name),
+        );
+        if (!output) return undefined;
+        const filename = path.join(directory, output);
+        const { size } = await fs.promises.stat(filename);
+        if (!size || size > 100_000_000) return undefined;
+        const preview = await fs.promises.readFile(filename);
+        if (output.endsWith('.jpg') || output.endsWith('.jxl')) {
+          return {
+            bytes: Uint8Array.from(preview).buffer,
+            type: output.endsWith('.jpg') ? 'image/jpeg' : 'image/jxl',
+          };
+        }
+        const header = /^P([56])\s+(\d+)\s+(\d+)\s+255\r?\n/u.exec(
+          preview.toString('ascii', 0, 64),
+        );
+        if (!header) return undefined;
+        const width = Number(header[2]);
+        const height = Number(header[3]);
+        const channels = header[1] === '6' ? 3 : 1;
+        if (
+          width < 1 ||
+          height < 1 ||
+          width > 16_384 ||
+          height > 16_384 ||
+          width * height > 50_000_000 ||
+          preview.length !== header[0].length + width * height * channels
+        )
+          return undefined;
+        return {
+          width,
+          height,
+          bytes: Uint8Array.from(preview.subarray(header[0].length)).buffer,
+        };
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
     ipcMain.handle(
       'photo-decode-raw',
       async (

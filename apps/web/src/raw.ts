@@ -1,3 +1,4 @@
+import { encodePreviewBitmap } from '../../../packages/editor/src/features/photo/embedded-preview-bitmap';
 import type LibRaw from 'libraw-wasm';
 import type { LibRawSettings } from 'libraw-wasm';
 import type { PlatformServices } from '../../../packages/editor/src/lib/platform';
@@ -72,6 +73,7 @@ function linear(bytes: ArrayBuffer, halfSize: boolean, signal?: AbortSignal) {
 export const webRaw: Pick<
   PlatformServices,
   | 'identifyRaw'
+  | 'extractRawPreview'
   | 'decodeRawPhoto'
   | 'decodeRawPhotoLinear'
   | 'decodeRawPhotoLinearFull'
@@ -85,6 +87,21 @@ export const webRaw: Pick<
       const height = rotated ? metadata.width : metadata.height;
       validateImageSize(width, height);
       return { width, height };
+    }),
+  extractRawPreview: (bytes) =>
+    withRaw(bytes, {}, async (raw) => {
+      const thumbnail = await raw.thumbnailData();
+      if (!thumbnail?.data.length) return undefined;
+      if (thumbnail.format === 'bitmap') {
+        return encodePreviewBitmap(
+          thumbnail.data,
+          thumbnail.width,
+          thumbnail.height,
+        );
+      }
+      return new Blob([Uint8Array.from(thumbnail.data)], {
+        type: thumbnail.format === 'jpeg' ? 'image/jpeg' : '',
+      });
     }),
   decodeRawPhoto: (bytes) =>
     withRaw(bytes, { useCameraWb: true, outputColor: 1 }, async (raw) => {

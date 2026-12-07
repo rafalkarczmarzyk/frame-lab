@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '@/lib/create-id';
-import { loadPhoto, markRawSource, type LoadedPhoto } from './load-photo';
+import {
+  isRawSource,
+  loadPhoto,
+  markRawSource,
+  type LoadedPhoto,
+} from './load-photo';
 import { removeSessionFrame, type NegativeRollFrame } from './session-state';
 import { createPhotoEditStorage } from './photo-edit-storage';
 import { photoThumbnail } from './photo-thumbnail';
-import { readCr3Preview } from './cr3-preview';
+import { readRawEmbeddedPreview } from './raw-embedded-preview';
+import { imageType } from './metadata';
 import { validateFileSize } from './limits';
 import { platform } from '@/lib/platform';
 
@@ -21,10 +27,10 @@ async function loadEmbeddedPreview(
   identifyDimensions: boolean,
   knownDimensions?: LoadedPhoto['rawDimensions'],
 ): Promise<LoadedPhoto | undefined> {
-  if (!platform().decodeRawPhoto || !/\.cr3$/iu.test(file.name)) return;
-  const jpeg = await readCr3Preview(file);
-  if (!jpeg) return;
-  const loaded = await loadPhoto(jpeg, { preview: false }).catch(
+  if (!platform().decodeRawPhoto) return;
+  const reference = await readRawEmbeddedPreview(file);
+  if (!reference) return;
+  const loaded = await loadPhoto(reference, { preview: false }).catch(
     () => undefined,
   );
   if (!loaded) return;
@@ -33,7 +39,7 @@ async function loadEmbeddedPreview(
     try {
       rawDimensions = await platform().identifyRaw?.(await file.arrayBuffer());
     } catch {
-      // The full decoder can still open CR3 files when identification fails.
+      // The full decoder can still open RAW files when identification fails.
     }
     if (!rawDimensions) {
       loaded.dispose();
@@ -44,6 +50,7 @@ async function loadEmbeddedPreview(
   return {
     ...loaded,
     embeddedPreview: true,
+    embeddedPreviewType: reference.type,
     rawDimensions,
     sourceFile: file,
     document: {
@@ -163,11 +170,9 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
       selectionWork.current = selectionWork.current.then(async () => {
         if (token !== selection.current) return;
         try {
-          const embedded = await loadEmbeddedPreview(
-            item.file,
-            true,
-            item.rawDimensions,
-          );
+          const embedded = isRawSource(item.file)
+            ? await loadEmbeddedPreview(item.file, true, item.rawDimensions)
+            : undefined;
           if (token !== selection.current) {
             embedded?.dispose();
             return;
@@ -263,7 +268,9 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
           let unclaimedStorage:
             ReturnType<typeof createPhotoEditStorage> | undefined;
           try {
-            const isRaw = !!platform().decodeRawPhoto && /\.cr3$/iu.test(file.name);
+            const isRaw =
+              !!platform().decodeRawPhoto &&
+              !imageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
             let source = file;
             if (isRaw) {
               validateFileSize(file.size);
@@ -274,10 +281,12 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
                 lastModified: file.lastModified,
               });
             }
-            loaded = await loadEmbeddedPreview(
-              source,
-              !activated && initialSelection === selection.current,
-            );
+            if (isRaw) {
+              loaded = await loadEmbeddedPreview(
+                source,
+                !activated && initialSelection === selection.current,
+              );
+            }
             if (!loaded && generation.current === token) {
               // Keep full-decode fallback behind the requested preview.
               let pending = selectionWork.current;

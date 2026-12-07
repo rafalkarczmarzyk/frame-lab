@@ -27,7 +27,7 @@ const neutralSettings = {
     midtoneGamma: undefined,
   },
   vignette: { vignette: undefined },
-  color: { temperature: 0, tint: 0, saturation: 0 },
+  color: { temperature: 0, tint: 0, saturation: 0, colorSample: undefined },
   'color-by-tone': {
     shadowTemperature: 0,
     shadowTint: 0,

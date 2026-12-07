@@ -8,7 +8,9 @@ export interface LinearRawImage {
 
 type RawSamplePair = { raw: Rgb; jpeg: Rgb };
 type TonePoint = { input: number; output: number };
-type ColorMatch = { redGain: number; blueGain: number; saturation: number };
+// Affine transforms of red and blue chroma. Green is solved from luminance.
+type ChromaCoefficients = readonly [bias: number, red: number, blue: number];
+type ColorMatch = { red: ChromaCoefficients; blue: ChromaCoefficients };
 export type RawPreviewMatch = {
   exposure: number;
   contrast?: readonly TonePoint[];
@@ -17,28 +19,15 @@ export type RawPreviewMatch = {
 
 export interface RawDecoderSettings {
   matchEmbeddedJpeg: boolean;
-  matchBrightness: boolean;
-  matchContrast: boolean;
-  matchColor: boolean;
   baselineExposure: number;
 }
 
 export const defaultRawDecoder: RawDecoderSettings = {
   matchEmbeddedJpeg: true,
-  matchBrightness: true,
-  matchContrast: false,
-  matchColor: false,
   baselineExposure: 0,
 };
 
 export const rawBaselineRange = { min: -4, max: 4, step: 0.05 };
-
-export function usesRawJpegReference(settings: RawDecoderSettings) {
-  return (
-    settings.matchEmbeddedJpeg &&
-    (settings.matchBrightness || settings.matchContrast || settings.matchColor)
-  );
-}
 
 const gridSize = 24;
 const midtoneFloor = 0.015;
@@ -208,90 +197,139 @@ function chroma(rgb: Rgb): Rgb {
   return [rgb[0] / light - 1, rgb[1] / light - 1, rgb[2] / light - 1];
 }
 
-function withColorGains(raw: Rgb, redGain: number, blueGain: number): Rgb {
-  return [raw[0] * redGain, raw[1], raw[2] * blueGain];
+const identityColor: ColorMatch = { red: [0, 1, 0], blue: [0, 0, 1] };
+
+function evaluateChroma(
+  coefficients: ChromaCoefficients,
+  red: number,
+  blue: number,
+) {
+  return coefficients[0] + coefficients[1] * red + coefficients[2] * blue;
+}
+
+function predictChroma(color: ColorMatch, input: Rgb): Rgb {
+  const red = evaluateChroma(color.red, input[0], input[2]);
+  const blue = evaluateChroma(color.blue, input[0], input[2]);
+  const green = -(0.2126 * red + 0.0722 * blue) / 0.7152;
+  const lowest = Math.min(red, green, blue);
+  const scale = lowest < -1 ? -1 / lowest : 1;
+  return [red * scale, green * scale, blue * scale];
 }
 
 function estimateColor(pairs: readonly RawSamplePair[]) {
-  const eligible = pairs.filter(
-    ({ raw, jpeg }) =>
-      Math.min(...raw, ...jpeg) >= 0.012 &&
-      Math.max(...raw, ...jpeg) < highlightLimit,
-  );
-  const training = eligible.filter((_, index) => index % 5 !== 0);
-  const validation = eligible.filter((_, index) => index % 5 === 0);
-  if (training.length < 48 || validation.length < 24) return;
-  const neutral = ({ jpeg }: RawSamplePair) =>
-    Math.max(...chroma(jpeg).map(Math.abs)) < 0.16;
-  const neutralTraining = training.filter(neutral);
-  const calibration = neutralTraining.length >= 16 ? neutralTraining : training;
-  const gain = (channel: 0 | 2) => {
-    const shift = median(
-      calibration.map(({ raw, jpeg }) =>
-        Math.log2(jpeg[channel] / jpeg[1] / (raw[channel] / raw[1])),
-      ),
-    );
-    return 2 ** Math.max(-0.65, Math.min(0.65, shift));
-  };
-
-  function candidate(redGain: number, blueGain: number): ColorMatch {
-    const ratios = training.flatMap(({ raw, jpeg }) => {
-      const from = chroma(withColorGains(raw, redGain, blueGain));
-      const to = chroma(jpeg);
-      const energy = from.reduce((sum, channel) => sum + channel ** 2, 0);
-      if (energy < 0.035) return [];
-      const projection = from.reduce(
-        (sum, channel, index) => sum + channel * to[index]!,
-        0,
-      );
-      return projection > 0 ? [projection / energy] : [];
-    });
-    const saturation =
-      ratios.length >= 24 ? Math.max(0.65, Math.min(1.45, median(ratios))) : 1;
-    return { redGain, blueGain, saturation };
-  }
-
-  const loss = (samples: RawSamplePair[], correction: ColorMatch) =>
-    median(
-      samples.map(({ raw, jpeg }) => {
-        const from = chroma(
-          withColorGains(raw, correction.redGain, correction.blueGain),
-        );
-        const to = chroma(jpeg);
-        return from.reduce(
-          (sum, channel, index) =>
-            sum + Math.abs(channel * correction.saturation - to[index]!),
-          0,
-        );
-      }),
-    );
-  const identity = { redGain: 1, blueGain: 1, saturation: 1 };
-  const neutralValidation = validation.filter(neutral);
-  const neutralBaseline =
-    neutralValidation.length >= 8
-      ? loss(neutralValidation, identity)
-      : undefined;
-  let bestLoss = loss(validation, identity) * 0.9;
-  let best: ColorMatch | undefined;
-  const redGain = gain(0);
-  const blueGain = gain(2);
-  for (const match of [
-    candidate(1, 1),
-    { redGain, blueGain, saturation: 1 },
-    candidate(redGain, blueGain),
-  ]) {
-    if (
-      neutralBaseline !== undefined &&
-      loss(neutralValidation, match) > neutralBaseline + 0.015
+  const samples = pairs
+    .filter(
+      ({ raw, jpeg }) =>
+        Math.min(...raw, ...jpeg) >= 0.012 &&
+        Math.max(...raw, ...jpeg) < highlightLimit,
     )
-      continue;
-    const error = loss(validation, match);
-    if (error < bestLoss) {
-      bestLoss = error;
-      best = match;
+    .map(({ raw, jpeg }) => ({ input: chroma(raw), target: chroma(jpeg) }));
+  const training = samples.filter((_, index) => index % 5 !== 0);
+  const validation = samples.filter((_, index) => index % 5 === 0);
+  if (training.length < 48 || validation.length < 24) return;
+  const neutrals = validation.filter(
+    ({ target }) => Math.max(...target.map(Math.abs)) < 0.16,
+  );
+  const error = (set: typeof samples, color: ColorMatch) =>
+    set.reduce((total, { input, target }) => {
+      const predicted = predictChroma(color, input);
+      return (
+        total +
+        Math.hypot(
+          predicted[0] - target[0],
+          predicted[1] - target[1],
+          predicted[2] - target[2],
+        )
+      );
+    }, 0) / set.length;
+
+  // Coordinate descent fits a small, regularized chroma transform. Keep the
+  // best checkpoint on patches that never contribute to the coefficient fit.
+  const red = [...identityColor.red] as [number, number, number];
+  const blue = [...identityColor.blue] as [number, number, number];
+  const regularization = training.length * 0.045;
+  const neutralLimit =
+    neutrals.length >= 8 ? error(neutrals, identityColor) + 0.02 : Infinity;
+  let best: ColorMatch | undefined;
+  let bestError = error(validation, identityColor) * 0.95;
+  for (let iteration = 0; iteration < 8; iteration++) {
+    for (const [channel, coefficients, prior] of [
+      [0, red, identityColor.red],
+      [2, blue, identityColor.blue],
+    ] as const) {
+      for (const component of [0, 1, 2] as const) {
+        let residual =
+          regularization * (prior[component] - coefficients[component]);
+        let energy = regularization;
+        for (const { input, target } of training) {
+          const feature =
+            component === 0 ? 1 : component === 1 ? input[0] : input[2];
+          const estimate = evaluateChroma(coefficients, input[0], input[2]);
+          residual += feature * (target[channel] - estimate);
+          energy += feature * feature;
+        }
+        const limit = component === 0 ? 0.4 : 0.65;
+        coefficients[component] = Math.max(
+          prior[component] - limit,
+          Math.min(
+            prior[component] + limit,
+            coefficients[component] + residual / energy,
+          ),
+        );
+      }
+    }
+    const candidate: ColorMatch = { red: [...red], blue: [...blue] };
+    const score = error(validation, candidate);
+    if (
+      score < bestError &&
+      (!neutrals.length || error(neutrals, candidate) <= neutralLimit)
+    ) {
+      bestError = score;
+      best = candidate;
     }
   }
   return best;
+}
+
+function refineTone(pairs: readonly RawSamplePair[], initialExposure: number) {
+  const validation = pairs
+    .filter((_, index) => index % 5 === 0)
+    .map(({ raw, jpeg }) => ({
+      raw: linearLuminance(raw),
+      jpeg: linearLuminance(jpeg),
+    }))
+    .filter(
+      ({ raw, jpeg }) =>
+        raw >= midtoneFloor && jpeg >= 0.015 && jpeg < highlightLimit,
+    );
+  const error = (exposure: number, contrast?: readonly TonePoint[]) => {
+    const gain = 2 ** exposure;
+    return (
+      validation.reduce((sum, { raw, jpeg }) => {
+        const input = Math.min(1, raw * gain);
+        const output = contrast ? mapTone(contrast, input) : input;
+        return sum + Math.abs(Math.log2(Math.max(0.001, output) / jpeg));
+      }, 0) / validation.length
+    );
+  };
+  let exposure = initialExposure;
+  let contrast = estimateContrast(pairs, exposure);
+  if (validation.length < 24) return { exposure, contrast };
+  let bestError = error(exposure, contrast);
+  for (const step of [0.2, 0.08]) {
+    const center = exposure;
+    for (const candidate of [center - step, center + step]) {
+      if (Math.abs(candidate) > 4) continue;
+      const curve = estimateContrast(pairs, candidate);
+      const score = error(candidate, curve);
+      if (score < bestError) {
+        exposure = candidate;
+        contrast = curve;
+        bestError = score;
+      }
+    }
+  }
+  return { exposure, contrast };
 }
 
 export function estimateRawPreviewMatch(
@@ -300,7 +338,8 @@ export function estimateRawPreviewMatch(
 ): RawPreviewMatch | undefined {
   const pairs = pairedRawSamples(raw, jpeg);
   if (!pairs) return;
-  const offsets = pairs.flatMap(({ raw, jpeg }) => {
+  const offsets = pairs.flatMap(({ raw, jpeg }, index) => {
+    if (index % 5 === 0) return [];
     const from = linearLuminance(raw);
     const to = linearLuminance(jpeg);
     return from >= midtoneFloor &&
@@ -318,8 +357,65 @@ export function estimateRawPreviewMatch(
   )
     return;
   return {
-    exposure,
-    contrast: estimateContrast(pairs, exposure),
+    ...refineTone(pairs, exposure),
     color: estimateColor(pairs),
   };
+}
+
+/** Apply RAW decoder adjustments in linear RGB before analysis and editing. */
+export function applyRawDecoder(
+  rgb: Uint16Array,
+  settings = defaultRawDecoder,
+  match?: RawPreviewMatch,
+) {
+  const activeMatch = settings.matchEmbeddedJpeg ? match : undefined;
+  const rawExposure =
+    2 ** (settings.baselineExposure + (activeMatch?.exposure ?? 0));
+  const rawContrast = prepareRawContrast(activeMatch);
+  const rawColor = activeMatch?.color;
+  if (rawExposure === 1 && !rawContrast && !rawColor) return rgb;
+
+  const corrected = new Uint16Array(rgb.length);
+  const toRgb16 = (value: number) =>
+    Math.round(Math.max(0, Math.min(65_535, value)));
+  for (let i = 0; i < rgb.length; i += 3) {
+    const sourceRed = rgb[i]!;
+    const sourceGreen = rgb[i + 1]!;
+    const sourceBlue = rgb[i + 2]!;
+    const sourceGain =
+      rawExposure *
+      (rawContrast?.(
+        (0.2126 * sourceRed + 0.7152 * sourceGreen + 0.0722 * sourceBlue) /
+          65_535,
+      ) ?? 1);
+    let baseRed = sourceRed * sourceGain;
+    let baseGreen = sourceGreen * sourceGain;
+    let baseBlue = sourceBlue * sourceGain;
+    if (rawColor) {
+      const light = 0.2126 * baseRed + 0.7152 * baseGreen + 0.0722 * baseBlue;
+      if (light > 0) {
+        const redChroma = baseRed / light - 1;
+        const blueChroma = baseBlue / light - 1;
+        const matchedRed =
+          rawColor.red[0] +
+          rawColor.red[1] * redChroma +
+          rawColor.red[2] * blueChroma;
+        const matchedBlue =
+          rawColor.blue[0] +
+          rawColor.blue[1] * redChroma +
+          rawColor.blue[2] * blueChroma;
+        const matchedGreen =
+          -(0.2126 * matchedRed + 0.0722 * matchedBlue) / 0.7152;
+        const lowest = Math.min(matchedRed, matchedGreen, matchedBlue);
+        const scale = lowest < -1 ? -1 / lowest : 1;
+        baseRed = light * (1 + matchedRed * scale);
+        baseGreen = light * (1 + matchedGreen * scale);
+        baseBlue = light * (1 + matchedBlue * scale);
+      }
+    }
+    corrected[i] = toRgb16(baseRed);
+    corrected[i + 1] = toRgb16(baseGreen);
+    corrected[i + 2] = toRgb16(baseBlue);
+  }
+  return corrected;
 }

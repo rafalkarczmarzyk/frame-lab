@@ -8,14 +8,13 @@ Stan: implementacja do oceny na webie i desktopie. Funkcja rozwija istniejące
 - **Copy settings** w sidebarze oraz **Copy** przy miniaturze otwierają ten sam
   modal z drzewem. Źródłem jest klatka wskazana przez akcję. Otwarcie dialogu
   utrwala migawkę wartości źródła. Akcja przy miniaturze zachowuje aktywną klatkę.
-- Dialog obejmuje 16 parametrów w czterech grupach z sidebara: **Inversion**,
-  **Color**, **Color by tone** i **Tone**. Na szerokim ekranie są dwie kolumny
-  z 7 i 9 ustawieniami; na wąskim ekranie grupy układają się pionowo.
-  Kadr, orientacja, Input Levels, tryb inwersji i próbki pozostają danymi klatki.
-- Wszystkie pola są zaznaczone przy każdym otwarciu. **Select all** zaznacza
-  wszystko, **Select none** czyści wybór, a **Skip calibration** zaznacza
-  dokładnie ustawienia spoza **Inversion** (pomija Reference exponent, Red Ratio
-  i Blue Ratio).
+- Dialog obejmuje moduły edycji, geometrię, RAW Decoder i wielokrotnego użytku
+  metadane. Próbki, sterowane przez nie wartości, obszar analizy i czas wykonania
+  zdjęcia są powiązane z klatką. RAW Decoder jest dostępny dla źródeł RAW
+  i jest wklejany tylko do klatek RAW.
+- Domyślnie zaznaczone są ustawienia włączonych modułów i dostępne ustawienia
+  RAW Decoder. **Select all** zaznacza wszystkie dostępne pola, **Select none**
+  czyści wybór, a **Skip calibration** pomija **Negative Conversion**.
   Rodzic zaznacza lub odznacza wszystkich potomków. Przy częściowym wyborze
   rodzic ma stan pośredni, a kliknięcie jego checkboxa zaznacza całą grupę.
   Grupy są stale rozwinięte. **Copy** jest aktywne
@@ -31,13 +30,13 @@ Stan: implementacja do oceny na webie i desktopie. Funkcja rozwija istniejące
   rogu. Gwiazdka oznacza niezapisane zmiany. Gdy oba stany występują
   jednocześnie, gwiazdka jest po prawej stronie dyskietki.
 - Wspólny edytor wdraża to samo zachowanie na webie i desktopie. Model kopii
-  wykorzystuje wybrane pola z `snapshotColorSettings`. Wklejanie nakłada te
-  pola w osobnej operacji historii i zachowuje kalibrację oraz znaczniki
-  próbek klatki docelowej.
+  wykorzystuje wspólną listę ustawień i przypisanych modułów. Wklejanie nakłada te
+  pola w osobnej operacji historii i aktywuje moduły, które otrzymały ustawienia. Ręczne wartości koloru lub
+  proporcji zastępują odpowiednią próbkę klatki docelowej.
   Format presetów i plików `.framelab` pozostaje zgodny z bieżącym formatem,
   bez migracji. Stosowanie presetów zachowuje dotychczasowe zachowanie.
-- Manifesty mają wersję `0.0.1-alpha`. Prognoza samodzielnego wydania to
-  `0.1.0-alpha` (MINOR, wybór parametrów do przeniesienia). Wersję wylicza się
+- Manifesty mają wersję `0.1.2-beta`. Rozszerzenie istniejącego dialogu kwalifikuje
+  się do kolejnego wydania skupionego na poprawkach. Wersję wylicza się
   ponownie przy wydaniu na podstawie całego jego zakresu.
 
 ## Kryteria akceptacji
@@ -63,5 +62,5 @@ wybór, stan pośredni oraz powrót fokusu po Escape.
 Kompilacje web, desktop i Storybook, kontrola typów, ESLint zmienionych
 plików oraz Prettier przeszły. Kontrola tokenów zgłasza te same pięć
 naruszeń co na bazowym `27621a9`. Testy automatyczne i kontrola wizualna
-nie były uruchamiane. Wersja do odbioru to `0.0.1-alpha` ze zmianami
+nie były uruchamiane. Wersja do odbioru to `0.1.2-beta` ze zmianami
 opisanymi w sekcji Unreleased.

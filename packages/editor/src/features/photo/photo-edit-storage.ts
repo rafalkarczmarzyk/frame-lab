@@ -3,6 +3,9 @@ import {
   photoEditByteLimit,
   photoEditExtension,
 } from '../../../../core/src/photo-edits';
+import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
+import { defaultNegativeAdjustments } from '../../../../core/src/color-negative';
+import { isRawSource } from './load-photo';
 import type { FrameEdits } from './use-frame-edits';
 import { platform } from '@/lib/platform';
 
@@ -81,7 +84,16 @@ export function createPhotoEditStorage(
       {
         version: 1,
         source: { name: original.name, fingerprint: await fingerprint() },
-        edits,
+        edits: isRawSource(source)
+          ? {
+              ...edits,
+              adjustments: {
+                ...defaultNegativeAdjustments,
+                ...edits.adjustments,
+                rawDecoder: edits.adjustments?.rawDecoder ?? defaultRawDecoder,
+              },
+            }
+          : edits,
       },
       null,
       2,

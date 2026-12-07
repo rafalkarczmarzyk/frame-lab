@@ -22,7 +22,7 @@ disappears when the new image is ready.
 FrameLab decodes camera RAW files locally with LibRaw on desktop and in the
 browser. Supported cameras and RAW variants depend on the decoder build.
 The current file limits are 100 MB, 50 megapixels and 16,384 pixels per edge.
-Canon CR3 can open with its embedded preview and load more detail when you zoom
+RAW files with a readable embedded raster preview can display it immediately and load more detail when you zoom
 in. FrameLab keeps a copy of the RAW source for the open session.
 
 In **Crop**, changing **Angle** rotates the photo beneath the frame and
@@ -32,12 +32,39 @@ photo.
 
 ## Matching the camera RAW preview
 
-For RAW files, open **RAW Decoder**. **Match Embedded JPEG** enables the selected **Brightness**, **Contrast** and **Color**
-corrections from a reliable embedded camera JPEG. Contrast and Color are optional and take effect when the fit improves the
-comparison. Brightness is selected by default.
-**Baseline Exposure** adds a manual offset to the RAW before the regular
-editing tools. The same settings apply to preview and export. Negative
-Conversion bypasses these settings.
+For RAW files, open **RAW Decoder**. **Match Embedded Preview** jointly
+adjusts brightness, contrast and color using the camera’s embedded raster preview.
+For JPEG previews, the switch is labeled **Match Embedded JPEG**. The
+automatic fit keeps adjustments that improve the comparison. **Baseline
+Exposure** adds a manual offset to the RAW before the regular editing tools.
+The same settings apply to preview and export, before Negative Conversion
+and other edits. Turn off matching to keep only your manual Baseline Exposure.
+If a saved `.framelab` file has no matching setting, reopening it leaves matching off,
+while newly imported RAW frames start with matching enabled.
+
+When FrameLab can read the embedded raster, **Compare with Embedded Preview**
+shows that image on the left and the rendered RAW on the right, with the same
+crop, orientation, and zoom. For JPEG previews the switch reads **Compare with
+Embedded JPG**. The RAW side uses **Match
+Embedded JPEG** and **Baseline Exposure** settings and bypasses the other
+image adjustments, including Negative Conversion. **JPG** and **RAW** labels
+identify each side.
+Drag the split left or right to change how much of each image is visible.
+The handle appears when you hover over the split, drag it, or focus it with
+the keyboard. Use the arrow keys to move it. The **Preview Only** banner names the active comparison. Use **Close comparison** to return to the edited preview.
+Comparison does not affect exports.
+
+## Sample locations
+
+FrameLab saves the location of each picked sample and the boundaries of a custom
+analysis area. It resamples those locations when the input to the module changes,
+including after changes in **RAW Decoder**. If a location becomes unusable,
+FrameLab keeps it and shows the automatic or neutral fallback. Changing a
+sample-controlled ratio, temperature, or tint manually replaces the associated
+sample with manual controls.
+
+Older edit files with sample coordinates reopen using those locations. A legacy
+film-base value without coordinates falls back to **Auto**.
 
 ## Bypassing a processing module
 
@@ -57,9 +84,13 @@ continue working on the source image. **Input Levels** off uses automatic black 
 points and neutral gamma. **Metadata** controls optional metadata in
 exported files.
 
-When pasting settings, FrameLab enables each module that receives a selected
-setting. Copying from a frame with **Negative Conversion** off leaves its
-conversion settings unchecked by default. You can select them explicitly.
+**Copy settings** includes orientation, crop, RAW Decoder, Negative Conversion,
+Input Levels, Vignette Correction, Color, Tone, Color by tone, and reusable
+export metadata. Settings in disabled modules start unchecked and can be
+selected explicitly. Pasting enables each module that receives settings.
+RAW Decoder settings apply only to RAW targets. Sample locations, settings
+controlled by samples, the analysis area, and capture time stay with their
+original photo.
 
 ## Correcting vignetting
 

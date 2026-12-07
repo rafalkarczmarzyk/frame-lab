@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import {
   access,
   copyFile,
+  link,
   mkdir,
   mkdtemp,
   rename,
@@ -59,7 +60,7 @@ export async function desktopLibRawDirectory() {
     cache,
     `libraw-${version}-${process.platform}-${process.arch}`,
   );
-  const binaries = ['dcraw_emu', 'raw-identify'].map(
+  const binaries = ['dcraw_emu', 'raw-identify', 'simple_dcraw'].map(
     (name) => name + libRawExecutableSuffix,
   );
   const checkBinaries = () =>
@@ -119,7 +120,16 @@ export async function desktopLibRawDirectory() {
     try {
       await rename(staged, destination);
     } catch (error) {
-      if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error;
+      if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(error.code)) throw error;
+      // Keep the same directory for already-running development launchers.
+      // Publish missing tools atomically, without replacing binaries in use.
+      for (const name of await readdir(staged)) {
+        await link(join(staged, name), join(destination, name)).catch(
+          (failure) => {
+            if (failure.code !== 'EEXIST') throw failure;
+          },
+        );
+      }
       await checkBinaries();
     }
     return destination;
