@@ -10,7 +10,8 @@ are decoded through the browser image decoder. The shared renderer works on
 linear RGB16 with optional alpha. The ordinary preview has a working resolution,
 and RAW can load a full-resolution preview for close inspection. Export reads
 the original at full resolution and uses the same pixel renderer as the
-developed preview.
+developed preview. Auto calibration uses the working-resolution decode for
+preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 
 ## Modules
 

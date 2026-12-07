@@ -108,6 +108,7 @@ export type NegativeAdjustments = Omit<
     };
     areaAnalysis?: AreaAnalysis;
     tonalAnalysis?: AnalysisLevels;
+    automaticAnalysis?: AnalysisLevels;
     blackPoint?: number;
     whitePoint?: number;
     midtoneGamma?: number;
@@ -268,7 +269,21 @@ export function calibrateColorNegative(
   height: number,
   alpha?: Uint8Array,
   base?: FilmBase,
+  reference?: AnalysisLevels,
 ) {
+  if (reference) {
+    return {
+      rgb,
+      width,
+      height,
+      alpha,
+      curves: inversionCurves(reference.base),
+      filmBase: reference.base,
+      pivot: reference.pivot,
+      black: reference.black,
+      white: reference.white,
+    };
+  }
   return calibrateSamples(
     rgb,
     width,
@@ -354,11 +369,7 @@ function calibrateSamples(
         ),
     );
   const filmBase: FilmBase = [channelBase(0), channelBase(1), channelBase(2)];
-  const curves = channelPowers.map((power, channel) =>
-    Float32Array.from({ length: levels }, (_, value) =>
-      invertChannel(value, filmBase[channel]!, power),
-    ),
-  );
+  const curves = inversionCurves(filmBase);
   const luminance = sample.map((i) =>
     curves.reduce(
       (sum, curve, channel) =>
@@ -371,6 +382,14 @@ function calibrateSamples(
   const white = Math.max(0.01, percentile(luminance, 0.992, 1));
   const black = Math.min(white * 0.15, percentile(luminance, 0.02, 0));
   return { rgb, width, height, alpha, curves, filmBase, pivot, black, white };
+}
+
+function inversionCurves(filmBase: FilmBase) {
+  return channelPowers.map((power, channel) =>
+    Float32Array.from({ length: levels }, (_, value) =>
+      invertChannel(value, filmBase[channel]!, power),
+    ),
+  );
 }
 
 function invertChannel(value: number, base: number, power: number) {
@@ -400,7 +419,8 @@ export function adjustmentAnalysis(adjustments: NegativeAdjustments) {
   return (
     adjustments.neutralAnalysis ??
     adjustments.areaAnalysis ??
-    adjustments.tonalAnalysis
+    adjustments.tonalAnalysis ??
+    adjustments.automaticAnalysis
   );
 }
 

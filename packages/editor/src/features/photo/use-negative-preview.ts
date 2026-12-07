@@ -30,16 +30,22 @@ export function useNegativePreview(
     adjustments,
     {
       liveFiles,
-      raster: rawFile ? undefined : photo?.image,
       histogramMode: invert ? 'both' : 'scan',
     },
+  );
+  const previewPositive =
+    conversion && 'image' in conversion ? conversion : undefined;
+  const automaticAnalysis = previewPositive?.defaultAnalysis;
+  const fullAdjustments = useMemo(
+    () => ({ ...adjustments, automaticAnalysis }),
+    [adjustments, automaticAnalysis],
   );
   const [detailFile, setDetailFile] = useState<File>();
   const needsRawDetail = !!rawFile && detailFile === rawFile;
   const { result: fullResult, requestFilmBase: requestFullFilmBase } =
     useColorNegative(
-      invert && needsRawDetail && conversion ? rawFile : undefined,
-      adjustments,
+      invert && needsRawDetail && automaticAnalysis ? rawFile : undefined,
+      fullAdjustments,
       { fullResolution: true },
     );
   const fullPositive =
@@ -53,8 +59,6 @@ export function useNegativePreview(
         : undefined,
     [fullWidth, fullHeight],
   );
-  const previewPositive =
-    conversion && 'image' in conversion ? conversion : undefined;
   // Show a fresh draft while the full-resolution RAW render catches up.
   const hasCurrentCalibration = (rendered: NegativeAdjustments) =>
     rendered.filmBase === adjustments.filmBase &&
@@ -71,7 +75,8 @@ export function useNegativePreview(
   const fullHasCurrentBase =
     fullPositive && hasCurrentCalibration(fullPositive.adjustments);
   const positive =
-    fullPositive?.adjustments === adjustments
+    fullPositive?.adjustments === fullAdjustments &&
+    previewPositive?.adjustments.filmBase === adjustments.filmBase
       ? fullPositive
       : previewPositive?.adjustments === adjustments ||
           (previewHasCurrentBase && !fullHasCurrentBase)

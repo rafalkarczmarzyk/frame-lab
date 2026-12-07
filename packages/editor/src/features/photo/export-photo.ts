@@ -2,7 +2,10 @@ import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
-import type { NegativeAdjustments } from '../../../../core/src/color-negative';
+import {
+  adjustmentAnalysis,
+  type NegativeAdjustments,
+} from '../../../../core/src/color-negative';
 import type { PhotoOrientation } from '../../../../core/src/photo-orientation';
 import { platform } from '@/lib/platform';
 
@@ -47,21 +50,34 @@ export async function renderPhotoExport({
 }: PhotoExportRequest): Promise<Blob> {
   signal.throwIfAborted();
   let linearPpm: ArrayBuffer | undefined;
+  let previewPpm: ArrayBuffer | undefined;
   if (isRawSource(file)) {
     const decode = platform().decodeRawPhotoLinearFull;
-    if (!decode)
-      throw Error('Full-resolution RAW decoding is unavailable.');
+    if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');
     const pending = rawExportQueue.then(async () => {
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
-      return decode(bytes, signal);
+      const needAuto =
+        invert &&
+        !adjustments.bypassInversion &&
+        !adjustmentAnalysis(adjustments);
+      const previewDecode = platform().decodeRawPhotoLinear;
+      if (needAuto && !previewDecode)
+        throw Error('Linear RAW decoding is unavailable.');
+      const preview = needAuto
+        ? await previewDecode!(bytes, signal)
+        : undefined;
+      signal.throwIfAborted();
+      return { preview, full: await decode(bytes, signal) };
     });
     rawExportQueue = pending.then(
       () => {},
       () => {},
     );
-    linearPpm = await pending;
+    const decoded = await pending;
+    linearPpm = decoded.full;
+    previewPpm = decoded.preview;
     signal.throwIfAborted();
   }
   return new Promise((resolve, reject) => {
@@ -91,6 +107,7 @@ export async function renderPhotoExport({
     };
     const input = {
       ...(linearPpm ? { linearPpm } : { file }),
+      previewPpm,
       format,
       quality,
       compression,
@@ -100,6 +117,7 @@ export async function renderPhotoExport({
       crop,
       metadata,
     };
-    worker.postMessage(input, linearPpm ? [linearPpm] : []);
+    const transfer = [linearPpm, previewPpm].filter((ppm) => ppm !== undefined);
+    worker.postMessage(input, transfer);
   });
 }

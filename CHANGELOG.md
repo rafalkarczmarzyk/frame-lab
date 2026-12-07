@@ -16,6 +16,7 @@
 ### Fixed
 
 - Preserve inversion calibration when Input Levels is disabled.
+- Use the preview calibration source for full-resolution RAW previews and exports.
 
 ## [0.1.2-beta] - 2026-12-05
 

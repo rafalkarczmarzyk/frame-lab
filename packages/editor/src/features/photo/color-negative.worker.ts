@@ -14,11 +14,7 @@ import {
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
-import {
-  readBitmapPixels,
-  readLinearPpm,
-  readRaster,
-} from './read-negative-source';
+import { readLinearPpm, readRaster } from './read-negative-source';
 import {
   measurePhotoHistogram,
   type HistogramMode,
@@ -26,7 +22,7 @@ import {
 } from './photo-histogram-data';
 
 export type NegativeWorkerInput =
-  | (({ linearPpm: ArrayBuffer } | { file: File } | { bitmap: ImageBitmap }) & {
+  | (({ linearPpm: ArrayBuffer } | { file: File }) & {
       histogramMode?: HistogramMode;
     })
   | {
@@ -62,14 +58,6 @@ let defaultAnalysisCache:
   { filmBase?: FilmBase; levels: AnalysisLevels } | undefined;
 let sampledFrame:
   { base: FilmBase; frame: NonNullable<typeof frame> } | undefined;
-
-function readPreviewBitmap(bitmap: ImageBitmap) {
-  try {
-    return readBitmapPixels(bitmap, true);
-  } finally {
-    bitmap.close();
-  }
-}
 
 function frameWithBase(base?: FilmBase) {
   if (!frame) throw Error('The scan is not ready.');
@@ -164,9 +152,7 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       const { rgb, width, height, alpha } =
         'linearPpm' in data
           ? readLinearPpm(data.linearPpm)
-          : 'bitmap' in data
-            ? readPreviewBitmap(data.bitmap)
-            : await readRaster(data.file);
+          : await readRaster(data.file);
       histogramMode = data.histogramMode;
       const scanHistogram = histogramMode
         ? measurePhotoHistogram(rgb, width, height, alpha)
@@ -180,7 +166,9 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       } satisfies NegativeWorkerResult);
       return;
     }
-    const baseline = defaultAnalysis(data.adjustments.filmBase);
+    const baseline =
+      data.adjustments.automaticAnalysis ??
+      defaultAnalysis(data.adjustments.filmBase);
     const base =
       adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
     const { rgba, width, height, tonalInputHistogram } = renderColorNegative(

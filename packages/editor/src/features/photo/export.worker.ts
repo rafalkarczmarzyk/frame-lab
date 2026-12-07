@@ -3,6 +3,7 @@ import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import { mapCrop, type FrameCrop } from '../../../../core/src/frame-crop';
 import {
   adjustmentAnalysis,
+  analysisLevels,
   calibrateColorNegative,
   renderColorNegative,
   renderColorNegative16,
@@ -20,6 +21,7 @@ type Format = 'tiff' | 'png' | 'jpg';
 type Input = {
   file?: File;
   linearPpm?: ArrayBuffer;
+  previewPpm?: ArrayBuffer;
   format: Format;
   quality: number;
   compression: TiffCompression;
@@ -198,6 +200,25 @@ function sourceRgba(rgb: Uint16Array, alpha?: Uint8Array) {
 }
 
 async function render(input: Input) {
+  let reference = adjustmentAnalysis(input.adjustments);
+  if (input.invert && !input.adjustments.bypassInversion && !reference) {
+    const preview = input.previewPpm
+      ? readLinearPpm(input.previewPpm)
+      : input.file
+        ? await readRaster(input.file)
+        : undefined;
+    if (!preview) throw Error('The preview calibration source is missing.');
+    reference = analysisLevels(
+      calibrateColorNegative(
+        preview.rgb,
+        preview.width,
+        preview.height,
+        preview.alpha,
+        input.adjustments.filmBase,
+      ),
+    );
+  }
+  input.previewPpm = undefined;
   const source = input.linearPpm
     ? readLinearPpm(input.linearPpm)
     : input.file
@@ -211,8 +232,8 @@ async function render(input: Input) {
         source.width,
         source.height,
         source.alpha,
-        adjustmentAnalysis(input.adjustments)?.base ??
-          input.adjustments.filmBase,
+        input.adjustments.filmBase,
+        reference,
       )
     : undefined;
   const geometry = exportGeometry(

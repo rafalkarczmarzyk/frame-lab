@@ -1,7 +1,6 @@
 import { isRawSource } from './load-photo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
-import { previewRasterSize } from './read-negative-source';
 import type {
   AnalysisLevels,
   AreaAnalysis,
@@ -60,18 +59,16 @@ export function useColorNegative(
   {
     fullResolution = false,
     liveFiles,
-    raster,
     histogramMode,
   }: {
     fullResolution?: boolean;
     liveFiles?: ReadonlySet<File>;
-    raster?: HTMLImageElement;
     histogramMode?: HistogramMode;
   } = {},
 ) {
   const request = useMemo(
-    () => ({ file, fullResolution, raster, histogramMode }),
-    [file, fullResolution, raster, histogramMode],
+    () => ({ file, fullResolution, histogramMode }),
+    [file, fullResolution, histogramMode],
   );
   const [rendered, setRendered] = useState<{
     request: typeof request;
@@ -110,7 +107,7 @@ export function useColorNegative(
   }, [adjustments]);
 
   useEffect(() => {
-    const { file, fullResolution, raster, histogramMode } = request;
+    const { file, fullResolution, histogramMode } = request;
     if (!file) return;
     let active = true;
     const controller = new AbortController();
@@ -234,7 +231,7 @@ export function useColorNegative(
     const render = (
       input: Extract<
         NegativeWorkerInput,
-        { file: File } | { linearPpm: ArrayBuffer } | { bitmap: ImageBitmap }
+        { file: File } | { linearPpm: ArrayBuffer }
       >,
     ) => {
       if (!active) return;
@@ -325,7 +322,6 @@ export function useColorNegative(
       worker.onerror = () => fail('Could not render the positive.');
       const source = { ...input, histogramMode } satisfies NegativeWorkerInput;
       if ('linearPpm' in source) worker.postMessage(source, [source.linearPpm]);
-      else if ('bitmap' in source) worker.postMessage(source, [source.bitmap]);
       else worker.postMessage(source);
     };
 
@@ -349,33 +345,10 @@ export function useColorNegative(
           }
         });
       } else {
-        void startRaster(file);
+        render({ file });
       }
     }
 
-    async function startRaster(source: File) {
-      let bitmap: ImageBitmap | undefined;
-      try {
-        if (raster) {
-          const { width, height } = previewRasterSize(
-            raster.naturalWidth,
-            raster.naturalHeight,
-          );
-          bitmap = await createImageBitmap(raster, {
-            resizeWidth: width,
-            resizeHeight: height,
-            resizeQuality: 'high',
-          }).catch(() => undefined);
-        }
-        if (!active) return;
-        if (bitmap) render({ bitmap });
-        else render({ file: source });
-      } catch {
-        fail('Could not prepare the positive preview.');
-      } finally {
-        bitmap?.close();
-      }
-    }
     if (!cached) start();
 
     return () => {
