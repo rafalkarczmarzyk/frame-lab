@@ -46,36 +46,49 @@ remaining modules. Disabling **Input Levels** uses automatic black and white
 points with neutral gamma.
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 300
+    rankSpacing: 30
+---
 flowchart TD
-    source["Import RAW, JPEG or PNG"] --> decode["Decode and prepare scan pixels<br/>LibRaw for RAW · image decoder for JPEG/PNG"]
-    decode --> process{"Inversion mode"}
-    process -->|"Color negative"| enabled{"Inversion module enabled?"}
-    enabled -->|"On"| calibration["Inversion · calibrate the scan<br/>Auto or sampled film base · Analysis area · neutral spots"]
-    calibration --> invert["Inversion · convert to linear positive<br/>Reference Exponent · Red Ratio · Blue Ratio"]
-    invert --> balance["Apply Temperature and Tint from Color<br/>and neutral gains when Inversion is on"]
+    source["<div style='text-align:left'><b>Import</b><br/>Open a scan from disk.<br/><br/>• Camera RAW<br/>• JPEG or PNG</div>"]
+    decode["<div style='text-align:left'><b>Decode</b><br/>Read the scan pixels.<br/><br/>• LibRaw for camera RAW<br/>• Image decoder for JPEG and PNG</div>"]
+    process{"Conversion mode"}
+    enabled{"Inversion enabled?"}
+    calibration["<div style='text-align:left'><b>Inversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base: Auto or sample<br/>• Analysis area<br/>• Neutral spots</div>"]
+    invert["<div style='text-align:left'><b>Inversion</b><br/>Convert the scan to a linear positive.<br/><br/>• Reference Exponent<br/>• Red Ratio<br/>• Blue Ratio</div>"]
+    balance["<div style='text-align:left'><b>Color</b><br/>Set channel balance. Apply neutral gains if Inversion is on.<br/><br/>• Temperature<br/>• Tint</div>"]
+    exposure["<div style='text-align:left'><b>Tone</b><br/>Scale brightness before input levels.<br/><br/>• Exposure</div>"]
+    levels["<div style='text-align:left'><b>Input Levels</b><br/>Set the input luminance range.<br/><br/>• Black point: Auto or manual<br/>• White point: Auto or manual</div>"]
+    vignette["<div style='text-align:left'><b>Vignette Correction</b><br/>Brighten toward the edges of the exposed frame.<br/><br/>• Frame bounds<br/>• Amount<br/>• Start Radius<br/>• Full Strength Radius</div>"]
+    gamma["<div style='text-align:left'><b>Input Levels</b><br/>Shape the normalized midtones.<br/><br/>• Midtone gamma</div>"]
+    shoulder["<div style='text-align:left'><b>Highlight mapping</b><br/>Map luminance and limit chroma.</div>"]
+    saturation["<div style='text-align:left'><b>Color</b><br/>Adjust color intensity.<br/><br/>• Saturation</div>"]
+    tone["<div style='text-align:left'><b>Tone</b><br/>Shape the tonal response.<br/><br/>• Contrast<br/>• Highlights<br/>• Shadows<br/>• Whites<br/>• Blacks</div>"]
+    colorByTone["<div style='text-align:left'><b>Color by tone</b><br/>Balance shadows and highlights independently.<br/><br/>• Shadow temperature<br/>• Shadow tint<br/>• Highlight temperature<br/>• Highlight tint</div>"]
+    srgb["<div style='text-align:left'><b>Display encoding</b><br/>Convert the edited image to sRGB.</div>"]
+    scan["<div style='text-align:left'><b>Scan</b><br/>Render the scan with no color or tone edits.</div>"]
+    orientation["<div style='text-align:left'><b>Orientation</b><br/>Rotate and reflect the image.<br/><br/>• Quarter-turn rotation<br/>• Horizontal flip<br/>• Vertical flip</div>"]
+    crop["<div style='text-align:left'><b>Crop</b><br/>Select the output area and straighten it.<br/><br/>• Crop bounds<br/>• Aspect ratio<br/>• Angle</div>"]
+    preview["<div style='text-align:left'><b>Preview</b><br/>Display the edited frame.</div>"]
+    export["<div style='text-align:left'><b>Export settings</b><br/>Encode the full-resolution image.<br/><br/>• TIFF: 16-bit, compression setting<br/>• PNG: 8-bit<br/>• JPEG: 8-bit, quality setting</div>"]
+    metadata["<div style='text-align:left'><b>Metadata</b><br/>Embed optional fields at export.<br/><br/>• Camera<br/>• Lens<br/>• Film<br/>• Author<br/>• Date and time taken</div>"]
+    output["<div style='text-align:left'><b>Output</b><br/>Save a single frame or the roll as a ZIP.</div>"]
+
+    source --> decode --> process
+    process -->|"Color Negative"| enabled
+    enabled -->|"On"| calibration --> invert --> balance
     enabled -->|"Off"| balance
-    balance --> exposure["Tone · apply Exposure"]
-    exposure --> levels["Input Levels · normalize luminance<br/>Auto or manual black and white points"]
-    levels --> vignette["Vignette Correction · apply radial gain<br/>Frame bounds · Amount · Start Radius · Full Strength Radius"]
-    vignette --> gamma["Input Levels · apply midtone gamma"]
-    gamma --> shoulder["Map luminance and limit chroma"]
-    shoulder --> saturation["Color · apply Saturation"]
-    saturation --> tone["Tone · apply Contrast, Highlights,<br/>Shadows, Whites and Blacks"]
-    tone --> colorByTone["Color by tone · apply shadow and highlight<br/>Temperature and Tint"]
-    colorByTone --> srgb["Encode developed pixels in sRGB"]
-    process -->|"None"| scan["Render the scan without inversion"]
-    srgb --> orientation["Orientation · quarter turns and flips"]
+    balance --> exposure --> levels --> vignette --> gamma --> shoulder
+    shoulder --> saturation --> tone --> colorByTone --> srgb
+    process -->|"None"| scan
+    srgb --> orientation --> crop
     scan --> orientation
-    orientation --> crop["Crop · selection, aspect ratio and angle"]
-    crop --> preview["Preview"]
-    crop --> export{"Export settings · file format"}
-    metadata["Metadata · optional camera, lens, film,<br/>author, date and time"] -.-> export
-    export --> tiff["16-bit TIFF · compression"]
-    export --> png["8-bit PNG"]
-    export --> jpeg["8-bit JPEG · quality"]
-    tiff --> output["Single file or one image per frame in a ZIP"]
-    png --> output
-    jpeg --> output
+    crop --> preview
+    crop --> export --> output
+    metadata -.-> export
 ```
 
 ## Quick start
