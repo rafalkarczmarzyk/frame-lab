@@ -14,7 +14,7 @@ import type { TiffCompression } from './export-tiff';
 
 type FrameExport = Pick<
   PhotoExportRequest,
-  'file' | 'invert' | 'adjustments' | 'orientation' | 'crop' | 'metadata'
+  'file' | 'adjustments' | 'orientation' | 'crop' | 'metadata'
 >;
 
 export function usePhotoExport(
@@ -53,7 +53,7 @@ export function usePhotoExport(
         photoExportName(
           frame.file.name,
           format,
-          (frame.invert ?? true) && !frame.adjustments.bypassInversion,
+          !frame.adjustments.bypassInversion,
         ),
       );
     } catch (cause) {

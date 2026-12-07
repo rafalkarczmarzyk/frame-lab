@@ -18,14 +18,12 @@ export type RollThumbnail = { src: string; loading: boolean; failed: boolean };
 
 type Revision = {
   file: File;
-  rasterUrl?: string;
   adjustments?: NegativeAdjustments;
   crop: CropSettings;
   orientation: PhotoOrientation;
   sourceWidth?: number;
   sourceHeight?: number;
   matte?: string;
-  rasterFailed: boolean;
 };
 
 type SavedThumbnail = { revision: Revision; src: string; failed: boolean };
@@ -33,14 +31,12 @@ type SavedThumbnail = { revision: Revision; src: string; failed: boolean };
 function matches(saved: SavedThumbnail | undefined, revision: Revision) {
   return (
     saved?.revision.file === revision.file &&
-    saved.revision.rasterUrl === revision.rasterUrl &&
     saved.revision.adjustments === revision.adjustments &&
     saved.revision.crop === revision.crop &&
     saved.revision.orientation === revision.orientation &&
     saved.revision.sourceWidth === revision.sourceWidth &&
     saved.revision.sourceHeight === revision.sourceHeight &&
-    saved.revision.matte === revision.matte &&
-    saved.revision.rasterFailed === revision.rasterFailed
+    saved.revision.matte === revision.matte
   );
 }
 
@@ -52,43 +48,26 @@ function useThumbnailJob(
   save: React.Dispatch<React.SetStateAction<Map<string, SavedThumbnail>>>,
 ) {
   const file = revision?.file;
-  const rasterUrl = revision?.rasterUrl;
   const adjustments = revision?.adjustments;
   const crop = revision?.crop;
   const orientation = revision?.orientation;
   const sourceWidth = revision?.sourceWidth;
   const sourceHeight = revision?.sourceHeight;
   const matte = revision?.matte;
-  const rasterFailed = revision?.rasterFailed ?? false;
 
   useEffect(() => {
-    if (
-      !id ||
-      !file ||
-      !crop ||
-      !orientation ||
-      (!source && !rasterUrl && !failed && !rasterFailed)
-    )
-      return;
+    if (!id || !file || !crop || !orientation || (!source && !failed)) return;
     let cancelled = false;
     const run = async () => {
       let src = '';
       try {
-        if (failed || (!source && rasterFailed))
-          throw Error('Thumbnail source unavailable');
-        let image = source;
-        if (!image && rasterUrl) {
-          const raster = new Image();
-          raster.src = rasterUrl;
-          await raster.decode();
-          image = raster;
-        }
-        if (!image || cancelled) return;
+        if (failed) throw Error('Thumbnail source unavailable');
+        if (!source || cancelled) return;
         src = renderPhotoOverview(
-          image,
+          source,
           sourceWidth && sourceHeight
             ? { width: sourceWidth, height: sourceHeight }
-            : image,
+            : source,
           crop,
           orientation,
           'image/webp',
@@ -107,14 +86,12 @@ function useThumbnailJob(
         new Map(previous).set(id, {
           revision: {
             file,
-            rasterUrl,
             adjustments,
             crop,
             orientation,
             sourceWidth,
             sourceHeight,
             matte,
-            rasterFailed,
           },
           src: src || previous.get(id)?.src || '',
           failed: !src,
@@ -129,14 +106,12 @@ function useThumbnailJob(
   }, [
     id,
     file,
-    rasterUrl,
     adjustments,
     crop,
     orientation,
     sourceWidth,
     sourceHeight,
     matte,
-    rasterFailed,
     source,
     failed,
     save,
@@ -147,8 +122,6 @@ export function useRollThumbnails({
   frames,
   activeId,
   alphaMatte,
-  invert,
-  processes,
   frameAdjustments,
   crops,
   activeSource,
@@ -158,8 +131,6 @@ export function useRollThumbnails({
   frames: readonly {
     id: string;
     file: File;
-    thumbnailUrl?: string;
-    thumbnailFailed?: boolean;
     orientation?: PhotoOrientation;
     mayHaveTransparency?: boolean;
     photo?: { dimensions: ImageDimensions };
@@ -167,8 +138,6 @@ export function useRollThumbnails({
   }[];
   activeId: string;
   alphaMatte: string;
-  invert: boolean;
-  processes: ReadonlyMap<string, string>;
   frameAdjustments: ReadonlyMap<string, NegativeAdjustments>;
   crops: ReadonlyMap<string, CropSettings>;
   activeSource?: ThumbnailSource;
@@ -180,29 +149,24 @@ export function useRollThumbnails({
     () =>
       new Map(
         frames.map((frame) => {
-          const { id, file, thumbnailUrl, thumbnailFailed, orientation } =
-            frame;
-          const invertFrame = processes.get(id) !== 'none';
+          const { id, file, orientation } = frame;
           const dimensions = frame.rawDimensions ?? frame.photo?.dimensions;
           return [
             id,
             {
               file,
-              rasterUrl: invertFrame ? undefined : thumbnailUrl || undefined,
-              adjustments: invertFrame
-                ? (frameAdjustments.get(id) ?? defaultNegativeAdjustments)
-                : undefined,
+              adjustments:
+                frameAdjustments.get(id) ?? defaultNegativeAdjustments,
               crop: crops.get(id) ?? defaultCrop,
               orientation: orientation ?? originalOrientation,
               sourceWidth: dimensions?.width,
               sourceHeight: dimensions?.height,
               matte: frame.mayHaveTransparency ? alphaMatte : undefined,
-              rasterFailed: !invertFrame && !!thumbnailFailed,
             },
           ];
         }),
       ),
-    [frames, processes, frameAdjustments, crops, alphaMatte],
+    [frames, frameAdjustments, crops, alphaMatte],
   );
 
   useEffect(() => {
@@ -225,15 +189,12 @@ export function useRollThumbnails({
     activeId,
     needsActive ? active : undefined,
     activeReady ? activeSource : undefined,
-    invert && activeFailed,
+    activeFailed,
     save,
   );
 
   const next = [...revisions].find(
-    ([id, revision]) =>
-      id !== activeId &&
-      (revision.adjustments || revision.rasterUrl || revision.rasterFailed) &&
-      !matches(saved.get(id), revision),
+    ([id, revision]) => id !== activeId && !matches(saved.get(id), revision),
   );
   const [nextId, nextRevision] = next ?? [];
   const { result } = useColorNegative(

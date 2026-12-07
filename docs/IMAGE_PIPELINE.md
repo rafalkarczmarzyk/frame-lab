@@ -15,18 +15,18 @@ preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 
 ## Modules
 
-| Module              | Settings and effect                                                                                                                                                                                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inversion           | Film base, Analysis area and neutral spots establish calibration. Reference Exponent and Red/Blue Ratios shape the linear positive. With this module off, Color Negative passes linear scan values to the remaining modules. The separate None process skips color and tone processing. |
-| Input Levels        | Automatic or manual black/white points normalize luminance. Midtone gamma (neutral at 1) shapes the result after vignette gain. Bypassing the module uses Auto and neutral gamma with the same inversion calibration.                                                                   |
-| Vignette Correction | The exposed frame bounds define a center and corner radius in source coordinates. Amount (0–4 EV) sets full gain. Start and full-strength radii are percentages of that corner radius. The gain is applied after black/white normalization and before gamma.                            |
-| Color               | Temperature and Tint affect channel gains before luminance measurement. Saturation affects chroma after luminance mapping.                                                                                                                                                              |
-| Tone                | Exposure scales luminance before black/white normalization. Contrast, Highlights, Shadows, Whites and Blacks shape the later tonal response.                                                                                                                                            |
-| Color by tone       | Shadow and highlight temperature and tint shift RGB while preserving luminance.                                                                                                                                                                                                         |
-| Orientation         | Quarter turns and reflections transform the displayed axes of the frame.                                                                                                                                                                                                                |
-| Crop                | The source-space rectangle, aspect ratio and straightening angle define the output geometry. Reset restores the full frame with Original proportions.                                                                                                                                   |
-| Metadata            | Optional camera, lens, film, author and capture date are embedded as export metadata.                                                                                                                                                                                                   |
-| Export              | TIFF uses 16-bit RGB and optional ZIP compression. PNG and JPEG use 8-bit output. JPEG has a quality setting. A roll exports one file per frame in a ZIP.                                                                                                                               |
+| Module              | Settings and effect                                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Negative Conversion | Film base, Analysis area and neutral spots establish calibration. Reference Exponent and Red/Blue Ratios shape the linear positive. Conversion Type currently selects Color Negative. Fresh imports start with conversion disabled and pass linear source values to the remaining modules. |
+| Input Levels        | Automatic or manual black/white points normalize luminance. Midtone gamma (neutral at 1) shapes the result after vignette gain. Bypassing the module uses Auto and neutral gamma with the same inversion calibration.                                                                      |
+| Vignette Correction | The exposed frame bounds define a center and corner radius in source coordinates. Amount (0–4 EV) sets full gain. Start and full-strength radii are percentages of that corner radius. The gain is applied after black/white normalization and before gamma.                               |
+| Color               | Temperature and Tint affect channel gains before luminance measurement. Saturation affects chroma after luminance mapping.                                                                                                                                                                 |
+| Tone                | Exposure scales luminance before black/white normalization. Contrast, Highlights, Shadows, Whites and Blacks shape the later tonal response.                                                                                                                                               |
+| Color by tone       | Shadow and highlight temperature and tint shift RGB while preserving luminance.                                                                                                                                                                                                            |
+| Orientation         | Quarter turns and reflections transform the displayed axes of the frame.                                                                                                                                                                                                                   |
+| Crop                | The source-space rectangle, aspect ratio and straightening angle define the output geometry. Reset restores the full frame with Original proportions.                                                                                                                                      |
+| Metadata            | Optional camera, lens, film, author and capture date are embedded as export metadata.                                                                                                                                                                                                      |
+| Export              | TIFF uses 16-bit RGB and optional ZIP compression. PNG and JPEG use 8-bit output. JPEG has a quality setting. A roll exports one file per frame in a ZIP.                                                                                                                                  |
 
 The renderer prepares inversion and output transfer curves, color gains, and
 tone controls before a single pass through the pixels. It converts the result
@@ -44,8 +44,10 @@ over white. Crop padding outside the source remains black in all three formats.
 
 Version 1 of the `.framelab` edit format stores per-frame settings, source-space
 geometry, optional vignette values and optional disabled module IDs. Metadata
-has its own enabled flag. Older files without the optional fields retain their
-original behavior. Readers that predate a field can reject it. Color presets
+has its own enabled flag. New saves include the disabled module list. A missing list means all modules
+in that list are enabled by default. Metadata uses its separate flag. The
+conversion value is Color Negative. Readers that predate an optional field
+can reject it. Color presets
 contain color and tone settings, separately from the frame's edit file.
 
 The schemas and the shared renderer are the technical references for validation

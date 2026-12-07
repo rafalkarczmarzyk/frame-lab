@@ -25,7 +25,6 @@ type Input = {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
-  invert: boolean;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
@@ -167,29 +166,6 @@ function cropRgb16(
   return output;
 }
 
-function sourceSrgb16(rgb: Uint16Array) {
-  const transfer = Uint16Array.from({ length: 65_536 }, (_, value) => {
-    const linear = value / 65_535;
-    const srgb =
-      linear <= 0.0031308
-        ? 12.92 * linear
-        : 1.055 * linear ** (1 / 2.4) - 0.055;
-    return Math.round(srgb * 65_535);
-  });
-  return rgb.map((value) => transfer[value]!);
-}
-
-function sourceRgba(rgb: Uint16Array, alpha?: Uint8Array) {
-  const rgba = new Uint8ClampedArray((rgb.length / 3) * 4);
-  for (let pixel = 0, i = 0, j = 0; i < rgb.length; pixel++, i += 3, j += 4) {
-    rgba[j] = rgb[i]! / 257;
-    rgba[j + 1] = rgb[i + 1]! / 257;
-    rgba[j + 2] = rgb[i + 2]! / 257;
-    rgba[j + 3] = alpha?.[pixel] ?? 255;
-  }
-  return rgba;
-}
-
 function compositeWhiteRgb16(rgb: Uint16Array, alpha?: Uint8Array) {
   if (!alpha) return;
   for (let pixel = 0, index = 0; pixel < alpha.length; pixel++, index += 3) {
@@ -204,7 +180,7 @@ function compositeWhiteRgb16(rgb: Uint16Array, alpha?: Uint8Array) {
 
 async function render(input: Input) {
   let reference = adjustmentAnalysis(input.adjustments);
-  if (input.invert && !input.adjustments.bypassInversion && !reference) {
+  if (!input.adjustments.bypassInversion && !reference) {
     const preview = input.previewPpm
       ? readLinearPpm(input.previewPpm)
       : input.file
@@ -229,16 +205,14 @@ async function render(input: Input) {
       : undefined;
   input.linearPpm = undefined;
   if (!source) throw Error('The photo source is missing.');
-  const frame = input.invert
-    ? calibrateColorNegative(
-        source.rgb,
-        source.width,
-        source.height,
-        source.alpha,
-        input.adjustments.filmBase,
-        reference,
-      )
-    : undefined;
+  const frame = calibrateColorNegative(
+    source.rgb,
+    source.width,
+    source.height,
+    source.alpha,
+    input.adjustments.filmBase,
+    reference,
+  );
   const geometry = exportGeometry(
     source.width,
     source.height,
@@ -247,9 +221,7 @@ async function render(input: Input) {
   );
   const { width, height, angle, centerX, centerY, size } = geometry;
   if (input.format === 'tiff') {
-    const rgb = frame
-      ? renderColorNegative16(frame, input.adjustments).rgb
-      : sourceSrgb16(source.rgb);
+    const { rgb } = renderColorNegative16(frame, input.adjustments);
     compositeWhiteRgb16(rgb, source.alpha);
     const oriented = orientRgb16(
       rgb,
@@ -265,9 +237,7 @@ async function render(input: Input) {
       input.metadata,
     );
   }
-  const rgba = frame
-    ? renderColorNegative(frame, input.adjustments, 1).rgba
-    : sourceRgba(sourceSrgb16(source.rgb), source.alpha);
+  const { rgba } = renderColorNegative(frame, input.adjustments, 1);
   const sourceCanvas = new OffscreenCanvas(source.width, source.height);
   const sourceContext = sourceCanvas.getContext('2d');
   if (!sourceContext) throw Error('Could not prepare the exported image.');

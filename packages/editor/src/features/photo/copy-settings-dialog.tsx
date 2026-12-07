@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { adjustmentSections } from './adjustment-sections';
+import { adjustmentSections, conversionControls } from './adjustment-sections';
 import type { ColorSettings } from '../../../../core/src/color-negative';
 
 type Setting = keyof ColorSettings;
@@ -10,12 +10,8 @@ type SettingNode =
   | { label: string; children: readonly SettingNode[] };
 
 const inversion: SettingNode = {
-  label: 'Inversion',
-  children: [
-    { label: 'Reference exponent', setting: 'referenceExponent' },
-    { label: 'Red Ratio', setting: 'redRatio' },
-    { label: 'Blue Ratio', setting: 'blueRatio' },
-  ],
+  label: 'Negative Conversion',
+  children: conversionControls.map(([setting, label]) => ({ setting, label })),
 };
 
 function settingGroup({
@@ -93,17 +89,21 @@ function SettingRow({
 export function CopySettingsDialog({
   sourceName,
   settings,
+  conversionEnabled = true,
   onCancel,
   onCopy,
 }: {
   sourceName: string;
   settings: ColorSettings;
+  conversionEnabled?: boolean;
   onCancel: () => void;
   onCopy: (settings: Partial<ColorSettings>) => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
-  const [selected, setSelected] = useState(() => new Set(allSettings));
+  const [selected, setSelected] = useState(
+    () => new Set(conversionEnabled ? allSettings : settingsWithoutCalibration),
+  );
 
   function selectSettings(fields: Setting[], checked: boolean) {
     setSelected((previous) => {

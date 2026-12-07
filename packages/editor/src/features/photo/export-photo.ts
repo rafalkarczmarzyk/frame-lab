@@ -17,7 +17,6 @@ export interface PhotoExportRequest {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
-  invert?: boolean;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
@@ -42,7 +41,6 @@ export async function renderPhotoExport({
   quality,
   compression,
   adjustments,
-  invert = true,
   orientation,
   crop,
   metadata,
@@ -59,9 +57,7 @@ export async function renderPhotoExport({
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
       const needAuto =
-        invert &&
-        !adjustments.bypassInversion &&
-        !adjustmentAnalysis(adjustments);
+        !adjustments.bypassInversion && !adjustmentAnalysis(adjustments);
       const previewDecode = platform().decodeRawPhotoLinear;
       if (needAuto && !previewDecode)
         throw Error('Linear RAW decoding is unavailable.');
@@ -112,7 +108,6 @@ export async function renderPhotoExport({
       quality,
       compression,
       adjustments,
-      invert,
       orientation,
       crop,
       metadata,

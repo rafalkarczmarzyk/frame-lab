@@ -1,5 +1,11 @@
 import { Contrast, Palette } from 'lucide-react';
 
+export const conversionControls = [
+  ['referenceExponent', 'Reference Exponent'],
+  ['redRatio', 'Red Ratio'],
+  ['blueRatio', 'Blue Ratio'],
+] as const;
+
 export const adjustmentSections = [
   {
     module: 'color',

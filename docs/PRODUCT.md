@@ -7,17 +7,17 @@ color negatives. Photos are processed locally. The interface is English.
 
 - Import RAW (including Canon CR3), JPEG, and PNG individually or in batches and
   append them to the current roll.
-- Automatically preview a color negative as a positive. Optionally sample the
-  unexposed film edge in **Inversion** to calibrate the current frame.
-- Open **Analysis area** in **Inversion** to inspect the part of the scan used
+- Enable **Negative Conversion** to develop a color negative. Optionally sample
+  the unexposed film edge to calibrate the current frame.
+- Open **Analysis area** in **Negative Conversion** to inspect the part of the scan used
   for automatic calibration. Move, resize, or rotate the selection and select
   **Apply** to update the calibration, including any saved neutral spots.
   The export crop is edited separately.
 - Use **Input Levels** to adjust the black point, midtone gamma, or white point
   on one track. Black and white can return to Auto independently. The histogram
   shows luminance across the full scan on a fixed logarithmic input scale.
-- Choose **None** in **Inversion** to view and export a frame without
-  inversion or color and tone adjustments. Crop and orientation still apply.
+- New frames start with conversion disabled. Color, tone and geometry
+  corrections work on the source image until conversion is enabled.
 - Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use
   **Pick neutral spots** to sample two neutral areas of different brightness
   on the positive. The sampled balance applies to the selected frame.
@@ -50,8 +50,7 @@ color negatives. Photos are processed locally. The interface is English.
   pan in memory for the session.
 - Toggle **Histogram RGB** in the toolbar to see RGB distribution over the
   photo. **Scan** measures the linear preview before inversion and
-  **Positive** measures the developed preview. With Inversion disabled in
-  Color Negative mode, **Edited scan** measures the corrected scan.
+  **Positive** measures the developed preview. With Negative Conversion disabled, **Edited scan** measures the corrected scan.
   The chart samples the full preview and reports both channel limits.
 - Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full
   roll as a ZIP containing one developed image per frame.
@@ -59,7 +58,7 @@ color negatives. Photos are processed locally. The interface is English.
 ## Intended workflow
 
 1. Import CR3 files from the Canon EOS R6 Mark II.
-2. Automatically convert the whole roll.
+2. Enable Negative Conversion on the frames to develop.
 3. Correct individual frames.
 4. Export a frame or the full roll as 16-bit TIFF, PNG, or JPEG, with the
    selected orientation and image corrections applied. TIFF is intended for

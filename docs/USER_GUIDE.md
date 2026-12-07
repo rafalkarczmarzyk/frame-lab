@@ -36,12 +36,16 @@ Use a switch next to a module name to temporarily bypass its edits for the
 current frame. The settings return when you re-enable the module. The current
 switch states apply to preview and export and are saved with the frame edits.
 
-Switching off **Inversion** keeps the selected conversion and its values.
-With **Color Negative** selected, the other enabled modules work on the
-unconverted scan. Selecting **None** in the conversion control bypasses the
-color and tone pipeline. **Input Levels** off uses automatic black and white
+New photos open with **Negative Conversion** off. Enable it for a negative
+and choose **Color Negative** under **Conversion Type**. Turning the module
+off keeps the selected conversion and its values. Other enabled modules
+continue working on the source image. **Input Levels** off uses automatic black and white
 points and neutral gamma. **Metadata** controls optional metadata in
 exported files.
+
+When pasting settings, FrameLab enables each module that receives a selected
+setting. Copying from a frame with **Negative Conversion** off leaves its
+conversion settings unchecked by default. You can select them explicitly.
 
 ## Correcting vignetting
 

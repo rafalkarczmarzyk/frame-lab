@@ -7,9 +7,7 @@ import { useColorNegative } from './use-color-negative';
 export function useNegativePreview(
   photo: LoadedPhoto | null,
   frames: readonly { file: File }[],
-  invert: boolean,
   adjustments: NegativeAdjustments,
-  histogramVisible: boolean,
 ) {
   const liveFiles = useMemo(
     () => new Set(frames.map(({ file }) => file)),
@@ -25,14 +23,10 @@ export function useNegativePreview(
     requestNeutralCalibration,
     requestAreaAnalysis,
     scanHistogram,
-  } = useColorNegative(
-    invert || histogramVisible ? photo?.sourceFile : undefined,
-    adjustments,
-    {
-      liveFiles,
-      histogramMode: invert ? 'both' : 'scan',
-    },
-  );
+  } = useColorNegative(photo?.sourceFile, adjustments, {
+    liveFiles,
+    histogramMode: 'both',
+  });
   const previewPositive =
     conversion && 'image' in conversion ? conversion : undefined;
   const automaticAnalysis = previewPositive?.defaultAnalysis;
@@ -44,7 +38,7 @@ export function useNegativePreview(
   const needsRawDetail = !!rawFile && detailFile === rawFile;
   const { result: fullResult, requestFilmBase: requestFullFilmBase } =
     useColorNegative(
-      invert && needsRawDetail && automaticAnalysis ? rawFile : undefined,
+      needsRawDetail && automaticAnalysis ? rawFile : undefined,
       fullAdjustments,
       { fullResolution: true },
     );
@@ -82,8 +76,7 @@ export function useNegativePreview(
           (previewHasCurrentBase && !fullHasCurrentBase)
         ? previewPositive
         : (fullPositive ?? previewPositive);
-  const rawDetailPending =
-    invert && needsRawDetail && !!conversion && !fullResult;
+  const rawDetailPending = needsRawDetail && !!conversion && !fullResult;
   return {
     rawFile,
     conversion,

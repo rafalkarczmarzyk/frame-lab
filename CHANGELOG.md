@@ -12,6 +12,7 @@
 ### Changed
 
 - Place Tone between Color and Color by tone in the sidebar.
+- Open new frames with Negative Conversion off and choose the algorithm under Conversion Type. Saved edits record disabled modules. Files without that list open with those modules enabled.
 - Rebalance the Emulsion theme palette for clearer separation between sidebar sections and control groups.
 
 ### Fixed
@@ -20,7 +21,7 @@
 - Use the preview calibration source for full-resolution RAW previews and exports.
 
 - Keep the other vignette radius fixed when moving either guide or sidebar slider.
-- Clear stale color sample markers when pasting a different color balance.
+- Enable modules that receive pasted settings and clear stale sample markers when the pasted color balance changes.
 - Match the preview background in JPEG and TIFF exports of transparent scans and preserve transparency in PNG.
 
 ## [0.1.2-beta] - 2026-12-05

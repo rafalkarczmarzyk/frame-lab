@@ -77,7 +77,7 @@ const editFileSchema = z.strictObject({
     pathname: z.string().min(1).optional(),
   }),
   edits: z.strictObject({
-    process: z.enum(['color-negative', 'none']),
+    process: z.literal('color-negative'),
     disabledModules: z
       .array(z.enum(photoModules))
       .max(photoModules.length)

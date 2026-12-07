@@ -169,10 +169,7 @@ const neutralSampleCursors = [
 const pickerButtonClassName =
   'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 const emptyDimensions = { width: 1000, height: 1000 };
-const processOptions = [
-  { value: 'color-negative', label: 'Color Negative' },
-  { value: 'none', label: 'None' },
-];
+const processOptions = [{ value: 'color-negative', label: 'Color Negative' }];
 const analogMetadataFields = [
   ['camera', 'Camera'],
   ['lens', 'Lens'],
@@ -292,8 +289,7 @@ export function NegativeWorkspace({
   const {
     process,
     setProcess,
-    processes,
-    frameAdjustments,
+    snapshot,
     renderAdjustmentsByFrame,
     renderAdjustments,
     disabledModules,
@@ -319,7 +315,7 @@ export function NegativeWorkspace({
     commitEdit,
     cancelEdit,
   } = edits;
-  const invert = process === 'color-negative';
+  const negativeConversion = !renderAdjustments.bypassInversion;
   const editInteraction = (label: string) => ({
     begin: () => beginEdit(label),
     commit: commitEdit,
@@ -351,7 +347,8 @@ export function NegativeWorkspace({
     setFilmBasePicker(null);
     cancelFullAreaRequest();
   }, [cancelFullAreaRequest]);
-  const pickingFilmBase = invert && !!photo && filmBasePicker === documentKey;
+  const pickingFilmBase =
+    negativeConversion && !!photo && filmBasePicker === documentKey;
   useLayoutEffect(() => {
     return () => {
       filmBaseRequest.current++;
@@ -385,6 +382,7 @@ export function NegativeWorkspace({
   const [copySource, setCopySource] = useState<{
     name: string;
     settings: ColorSettings;
+    conversionEnabled: boolean;
   } | null>(null);
   const [copiedSettings, setCopiedSettings] =
     useState<Partial<ColorSettings> | null>(null);
@@ -398,11 +396,13 @@ export function NegativeWorkspace({
       copied={copiedSettings !== null}
       disabled={loading || exporting}
       onCopy={() => {
+        const source = snapshot(id);
         setCopySource({
           name,
           settings: snapshotColorSettings(
-            frameAdjustments.get(id) ?? defaultNegativeAdjustments,
+            source.adjustments ?? defaultNegativeAdjustments,
           ),
+          conversionEnabled: !source.disabledModules?.includes('inversion'),
         });
       }}
       onPaste={() => {
@@ -428,24 +428,25 @@ export function NegativeWorkspace({
     requestAreaAnalysis,
     detailFile,
     setDetailFile,
-  } = useNegativePreview(
-    photo,
-    exportPhotos,
-    invert,
-    renderAdjustments,
-    histogramVisible,
-  );
+  } = useNegativePreview(photo, exportPhotos, renderAdjustments);
   const { filmBase, referenceExponent } = adjustments;
   const neutralPickerScope = useMemo(
     () => ({
       documentKey,
       filmBase,
       referenceExponent,
-      invert,
+      negativeConversion,
       crop,
       orientation,
     }),
-    [documentKey, filmBase, referenceExponent, invert, crop, orientation],
+    [
+      documentKey,
+      filmBase,
+      referenceExponent,
+      negativeConversion,
+      crop,
+      orientation,
+    ],
   );
   type NeutralPicker = {
     first?: NeutralPoint;
@@ -580,8 +581,8 @@ export function NegativeWorkspace({
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
   const vignette = adjustments.vignette ?? defaultVignette;
   const vignetteScope = useMemo(
-    () => ({ documentKey, invert, loading, bounds: vignette.bounds }),
-    [documentKey, invert, loading, vignette.bounds],
+    () => ({ documentKey, loading, bounds: vignette.bounds }),
+    [documentKey, loading, vignette.bounds],
   );
   const [vignetteDraft, setVignetteDraft] = useState<{
     scope: typeof vignetteScope;
@@ -616,7 +617,7 @@ export function NegativeWorkspace({
   const areaScope = useMemo(
     () => ({
       documentKey,
-      invert,
+      negativeConversion,
       loading,
       source: photo?.sourceFile,
       filmBase: adjustments.filmBase,
@@ -627,7 +628,7 @@ export function NegativeWorkspace({
     }),
     [
       documentKey,
-      invert,
+      negativeConversion,
       loading,
       photo?.sourceFile,
       adjustments.filmBase,
@@ -645,7 +646,7 @@ export function NegativeWorkspace({
     pending?: boolean;
   }>();
   const editingArea =
-    invert && !loading && areaDraft?.scope === areaScope
+    negativeConversion && !loading && areaDraft?.scope === areaScope
       ? areaDraft
       : undefined;
   const areaRequest = useRef(0);
@@ -928,15 +929,6 @@ export function NegativeWorkspace({
     return () => window.removeEventListener('keydown', cancel);
   }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
-  const changeProcess = (next: 'none' | 'color-negative') => {
-    if (next === process) return;
-    cancelArea();
-    setVignetteDraft(undefined);
-    setProcess(next);
-    setColorPicker(null);
-    cancelFilmBasePicker();
-    cancelNeutralPicker();
-  };
   const moduleSwitchDisabled =
     disabled || !!editingCrop || !!editingArea || !!editingVignette;
   const moduleSwitch = (id: PhotoModule, title: string) => ({
@@ -978,7 +970,7 @@ export function NegativeWorkspace({
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
   const pixelRatio = navigation.pixelRatio;
-  const previewSize = invert ? previewPositive?.image : photo?.image;
+  const previewSize = previewPositive?.image ?? photo?.image;
   const needsMorePixels =
     !fit &&
     !!previewSize &&
@@ -989,13 +981,12 @@ export function NegativeWorkspace({
       );
   useEffect(() => {
     if (editingArea) return;
-    const next = invert && needsMorePixels && !loading ? rawFile : undefined;
+    const next = needsMorePixels && !loading ? rawFile : undefined;
     if (next === detailFile) return;
     const frame = requestAnimationFrame(() => setDetailFile(next));
     return () => cancelAnimationFrame(frame);
   }, [
     editingArea,
-    invert,
     needsMorePixels,
     loading,
     rawFile,
@@ -1004,7 +995,7 @@ export function NegativeWorkspace({
   ]);
   useEffect(() => {
     if (
-      !invert &&
+      !positive &&
       needsMorePixels &&
       photo?.embeddedPreview &&
       ready &&
@@ -1014,7 +1005,7 @@ export function NegativeWorkspace({
       onRequestPhotoDetail?.(photo);
     }
   }, [
-    invert,
+    positive,
     needsMorePixels,
     photo,
     ready,
@@ -1041,7 +1032,7 @@ export function NegativeWorkspace({
       ? photo.previewImage
       : photo?.image;
   // Keep the decoded scan visible until the developed preview is ready.
-  const displayImage = invert ? (positive?.image ?? image) : image;
+  const displayImage = positive?.image ?? image;
   // Keep the matte inside the image edge so the two rasterized bounds
   // cannot reveal a bright fringe when the image falls between device pixels.
   const matteInset = 1 / (scale * pixelRatio);
@@ -1069,9 +1060,7 @@ export function NegativeWorkspace({
   const displayX = x;
   const displayY = y;
   const [croppedOverview, setCroppedOverview] = useState('');
-  const overviewSource = invert
-    ? positive?.image
-    : (photo?.previewImage ?? photo?.image);
+  const overviewSource = positive?.image;
   useEffect(() => {
     if (!cropped || !overviewSource) return;
     const frame = requestAnimationFrame(() => {
@@ -1091,15 +1080,12 @@ export function NegativeWorkspace({
     frames: exportPhotos,
     activeId: activePhotoId,
     alphaMatte,
-    invert,
-    processes,
     frameAdjustments: renderAdjustmentsByFrame,
     crops,
-    activeSource: invert ? previewPositive?.image : overviewSource,
-    activeReady: invert
-      ? previewPositive?.adjustments === renderAdjustments &&
-        !previewPositive.draft
-      : !!overviewSource,
+    activeSource: previewPositive?.image,
+    activeReady:
+      previewPositive?.adjustments === renderAdjustments &&
+      !previewPositive.draft,
     activeFailed: !!conversion && 'error' in conversion,
   });
 
@@ -1193,6 +1179,7 @@ export function NegativeWorkspace({
         <CopySettingsDialog
           sourceName={copySource.name}
           settings={copySource.settings}
+          conversionEnabled={copySource.conversionEnabled}
           onCancel={() => setCopySource(null)}
           onCopy={(settings) => {
             setCopiedSettings(settings);
@@ -1201,7 +1188,7 @@ export function NegativeWorkspace({
           }}
         />
       )}
-      {photo && invert && resetAdjustmentsKey === documentKey && (
+      {photo && resetAdjustmentsKey === documentKey && (
         <ConfirmationDialog
           title="Reset color and tone sliders?"
           description="Restore the default values for this photo’s color, tone, and inversion sliders. Input Levels, crop, orientation, and saved edits are kept. You can undo this reset."
@@ -1300,7 +1287,6 @@ export function NegativeWorkspace({
                 if (!exportFile) return;
                 void exportCurrent({
                   file: exportFile,
-                  invert,
                   adjustments: renderAdjustments,
                   orientation,
                   crop,
@@ -1319,7 +1305,6 @@ export function NegativeWorkspace({
                   onSelect: () =>
                     onExportAll?.({
                       format: exportFormat,
-                      invertByFrame: processes,
                       quality: jpegQuality,
                       compression: tiffCompression,
                       adjustments: renderAdjustmentsByFrame,
@@ -1724,8 +1709,7 @@ export function NegativeWorkspace({
                     }
                   />
                 )}
-                {invert &&
-                  !loading &&
+                {!loading &&
                   !editingArea &&
                   !editingCrop &&
                   !pickingFilmBase &&
@@ -1811,7 +1795,7 @@ export function NegativeWorkspace({
             scan={scanHistogram}
             positive={previewPositive?.positiveHistogram}
             hasPhoto={!!photo}
-            inverted={invert}
+            inverted={true}
             scanEdits={!!renderAdjustments.bypassInversion}
             error={
               conversion && 'error' in conversion ? conversion.error : undefined
@@ -1878,7 +1862,7 @@ export function NegativeWorkspace({
             preview={
               displayCropTransform
                 ? croppedOverview
-                : ((invert ? positive?.overviewUrl : thumbnail) ?? '')
+                : (positive?.overviewUrl ?? thumbnail ?? '')
             }
             orientation={displayCropTransform ? undefined : orientation}
             mode={fit ? 'fit' : 'manual'}
@@ -1887,7 +1871,7 @@ export function NegativeWorkspace({
                 ? 'busy'
                 : !photo
                   ? 'empty'
-                  : disabled || !thumbnail || (invert && !positive)
+                  : disabled || !thumbnail || !positive
                     ? 'busy'
                     : 'ready'
             }
@@ -2106,23 +2090,25 @@ export function NegativeWorkspace({
           )}
           <SidebarSection
             id="process"
-            title="Inversion"
-            moduleSwitch={moduleSwitch('inversion', 'Inversion')}
+            title="Negative Conversion"
+            moduleSwitch={moduleSwitch('inversion', 'Negative Conversion')}
             icon={<Lightbulb />}
             iconTone="primary"
           >
             <div className="space-y-2">
-              <Select
-                aria-label="Process"
-                options={processOptions}
-                value={process}
-                onValueChange={(next) => {
-                  if (next === 'none' || next === 'color-negative')
-                    changeProcess(next);
-                }}
-              />
+              <Field label="Conversion Type">
+                {(id) => (
+                  <Select
+                    id={id}
+                    options={processOptions}
+                    value={process}
+                    onValueChange={(next) => {
+                      if (next === 'color-negative') setProcess(next);
+                    }}
+                  />
+                )}
+              </Field>
               {photo &&
-                invert &&
                 (editingArea ? (
                   <div className="space-y-2">
                     <p
@@ -2202,59 +2188,62 @@ export function NegativeWorkspace({
                     Analysis area
                   </Button>
                 ))}
-              {photo && invert && (
+              {photo && (
                 <div className="space-y-2 pb-1">
-                  <div className="flex flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <IconButton
-                        label="Pick film base"
-                        tooltip="Sample a clean, unexposed area of the film edge."
-                        className={pickerButtonClassName}
-                        aria-pressed={pickingFilmBase}
-                        disabled={
-                          disabled ||
-                          !!editingCrop ||
-                          !!editingArea ||
-                          !!editingVignette ||
-                          !positive
-                        }
-                        onClick={() => {
-                          if (pickingFilmBase) {
-                            cancelFilmBasePicker();
-                            return;
+                  <Field label="Pick film base">
+                    {(id) => (
+                      <InlineInputGroup className="control-segments w-full justify-between">
+                        <IconButton
+                          id={id}
+                          label="Pick film base"
+                          tooltip="Sample a clean, unexposed area of the film edge."
+                          className="control-segment"
+                          aria-pressed={pickingFilmBase}
+                          disabled={
+                            disabled ||
+                            !!editingCrop ||
+                            !!editingArea ||
+                            !!editingVignette ||
+                            !positive
                           }
-                          setColorPicker(null);
+                          onClick={() => {
+                            if (pickingFilmBase) {
+                              cancelFilmBasePicker();
+                              return;
+                            }
+                            setColorPicker(null);
 
-                          cancelNeutralPicker();
-                          setFilmBasePicker(documentKey);
-                        }}
-                      >
-                        {!pickingFilmBase && <Pipette aria-hidden="true" />}
-                      </IconButton>
-                      <span className="text-xs">Pick film base</span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1 px-2 text-xs"
-                      disabled={
-                        disabled ||
-                        !!editingArea ||
-                        !!editingVignette ||
-                        !adjustments.filmBase
-                      }
-                      onClick={() => {
-                        filmBaseRequest.current++;
+                            cancelNeutralPicker();
+                            setFilmBasePicker(documentKey);
+                          }}
+                        >
+                          {!pickingFilmBase && <Pipette aria-hidden="true" />}
+                        </IconButton>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label="Clear film base sample"
+                          className="gap-1 px-2 text-xs"
+                          disabled={
+                            disabled ||
+                            !!editingArea ||
+                            !!editingVignette ||
+                            !adjustments.filmBase
+                          }
+                          onClick={() => {
+                            filmBaseRequest.current++;
 
-                        applyFilmBase();
-                      }}
-                    >
-                      Clear sample
-                    </Button>
-                  </div>
+                            applyFilmBase();
+                          }}
+                        >
+                          Clear sample
+                        </Button>
+                      </InlineInputGroup>
+                    )}
+                  </Field>
                 </div>
               )}
-              {photo && invert && (
+              {photo && (
                 <div>
                   <p className="text-xs">Reference Exponent</p>
                   <RangeField
@@ -2274,62 +2263,64 @@ export function NegativeWorkspace({
                   />
                 </div>
               )}
-              {photo && invert && (
+              {photo && (
                 <>
-                  <div className="flex flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <IconButton
-                        label="Pick neutral spots"
-                        tooltip="Sample two neutral gray areas of different brightness."
-                        className={pickerButtonClassName}
-                        disabled={
-                          disabled ||
-                          !positive ||
-                          !!editingCrop ||
-                          !!editingArea ||
-                          !!editingVignette
-                        }
-                        aria-pressed={!!neutralPicker}
-                        onClick={() => {
-                          cancelFilmBasePicker();
-                          setColorPicker(null);
-                          if (neutralPicker) cancelNeutralPicker();
-                          else setNeutralPicker({});
-                        }}
-                      >
-                        {!neutralPicker && <Pipette aria-hidden="true" />}
-                      </IconButton>
-                      <span className="text-xs">Pick neutral spots</span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1 px-2 text-xs"
-                      aria-label="Clear neutral spots sample"
-                      disabled={
-                        disabled ||
-                        !!editingArea ||
-                        !!editingVignette ||
-                        !adjustments.neutralAnalysis
-                      }
-                      onClick={() => {
-                        invalidateNeutralRequest();
-                        if (neutralPicker) setNeutralPicker({});
-                        adjust(
-                          {
-                            redRatio: 1,
-                            blueRatio: 1,
-                            neutralGains: undefined,
-                            neutralAnalysis: undefined,
-                          },
-                          documentKey,
-                          'Clear neutral spots sample',
-                        );
-                      }}
-                    >
-                      Clear sample
-                    </Button>
-                  </div>
+                  <Field label="Pick neutral spots">
+                    {(id) => (
+                      <InlineInputGroup className="control-segments w-full justify-between">
+                        <IconButton
+                          id={id}
+                          label="Pick neutral spots"
+                          tooltip="Sample two neutral gray areas of different brightness."
+                          className="control-segment"
+                          disabled={
+                            disabled ||
+                            !positive ||
+                            !!editingCrop ||
+                            !!editingArea ||
+                            !!editingVignette
+                          }
+                          aria-pressed={!!neutralPicker}
+                          onClick={() => {
+                            cancelFilmBasePicker();
+                            setColorPicker(null);
+                            if (neutralPicker) cancelNeutralPicker();
+                            else setNeutralPicker({});
+                          }}
+                        >
+                          {!neutralPicker && <Pipette aria-hidden="true" />}
+                        </IconButton>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1 px-2 text-xs"
+                          aria-label="Clear neutral spots sample"
+                          disabled={
+                            disabled ||
+                            !!editingArea ||
+                            !!editingVignette ||
+                            !adjustments.neutralAnalysis
+                          }
+                          onClick={() => {
+                            invalidateNeutralRequest();
+                            if (neutralPicker) setNeutralPicker({});
+                            adjust(
+                              {
+                                redRatio: 1,
+                                blueRatio: 1,
+                                neutralGains: undefined,
+                                neutralAnalysis: undefined,
+                              },
+                              documentKey,
+                              'Clear neutral spots sample',
+                            );
+                          }}
+                        >
+                          Clear sample
+                        </Button>
+                      </InlineInputGroup>
+                    )}
+                  </Field>
                   {(
                     [
                       ['redRatio', 'Red Ratio'],
@@ -2359,14 +2350,14 @@ export function NegativeWorkspace({
                   Full RAW detail is unavailable.
                 </p>
               )}
-              {photo && invert && !positive && (
+              {photo && !positive && (
                 <p role="status" className="text-xs text-content-secondary">
                   {conversion && 'error' in conversion
                     ? conversion.error
                     : 'Converting negative…'}
                 </p>
               )}
-              {photo && invert && (
+              {photo && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -2395,7 +2386,7 @@ export function NegativeWorkspace({
               )}
             </div>
           </SidebarSection>
-          {photo && invert && automaticLevels && tonalRange && (
+          {photo && automaticLevels && tonalRange && (
             <SidebarSection
               id="tonal-range"
               title="Input Levels"
@@ -2543,7 +2534,7 @@ export function NegativeWorkspace({
               </div>
             </SidebarSection>
           )}
-          {photo && invert && (
+          {photo && (
             <SidebarSection
               id="vignette-correction"
               title="Vignette Correction"
@@ -2655,7 +2646,6 @@ export function NegativeWorkspace({
             </SidebarSection>
           )}
           {photo &&
-            invert &&
             adjustmentSections.map(
               ({ module, title, icon: Icon, controls }) => (
                 <SidebarSection
@@ -2866,10 +2856,7 @@ export function NegativeWorkspace({
                     onValueChange={(value) =>
                       setTiffCompression(value === 'none' ? 'none' : 'zip')
                     }
-                    options={[
-                      { value: 'zip', label: 'ZIP (Deflate)' },
-                      { value: 'none', label: 'None' },
-                    ]}
+                    options={[{ value: 'zip', label: 'ZIP (Deflate)' }]}
                   />
                 </div>
               )}
@@ -2928,7 +2915,6 @@ export function NegativeWorkspace({
                 size="sm"
                 color="crimson"
                 disabled={
-                  !invert ||
                   !canClearEdits ||
                   !Object.entries(defaultNegativeAdjustments).some(
                     ([field, value]) =>

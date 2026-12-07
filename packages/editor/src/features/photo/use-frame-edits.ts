@@ -21,6 +21,7 @@ import { EditHistorySession } from './edit-history';
 import type { HistoryStatus } from './history-controls';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { ColorPickerMode } from './pick-color-balance';
+import { adjustmentSections, conversionControls } from './adjustment-sections';
 
 export type CropSettings = {
   rect: CropRect;
@@ -55,7 +56,7 @@ export type FrameEdits = {
   metadata?: AnalogMetadata;
   presetId?: string;
   orientation?: PhotoOrientation;
-  process?: 'color-negative' | 'none';
+  process?: 'color-negative';
 };
 
 // A frame snapshot is immutable and is shared by preview, thumbnails and export.
@@ -67,6 +68,7 @@ const emptyStatus: HistoryStatus = {
   truncated: false,
 };
 export const emptyFrame: FrameEdits = {
+  disabledModules: ['inversion'],
   adjustments: defaultNegativeAdjustments,
   crop: defaultCrop,
   metadata: defaultAnalogMetadata,
@@ -93,9 +95,7 @@ export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
   const { samplePoints } = frame;
   return {
     process: frame.process ?? 'color-negative',
-    ...(frame.disabledModules?.length
-      ? { disabledModules: frame.disabledModules }
-      : {}),
+    disabledModules: frame.disabledModules ?? [],
     adjustments: frame.adjustments ?? defaultNegativeAdjustments,
     crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
     orientation: frame.orientation ?? originalOrientation,
@@ -227,14 +227,14 @@ export function useFrameEdits(
   }
 
   const exportEdits = useMemo(() => {
-    const frameAdjustments = new Map<string, NegativeAdjustments>();
     const renderAdjustmentsByFrame = new Map<string, NegativeAdjustments>();
     const crops = new Map<string, CropSettings>();
-    const processes = new Map<string, NonNullable<FrameEdits['process']>>();
     const orientations = new Map<string, PhotoOrientation>();
     const metadataByFrame = new Map<string, AnalogMetadata>();
-    for (const [id, frame] of new Map([...(initialFrames ?? []), ...frames])) {
-      if (frame.adjustments) frameAdjustments.set(id, frame.adjustments);
+    const ids =
+      liveKeys ?? new Set([...(initialFrames?.keys() ?? []), ...frames.keys()]);
+    for (const id of ids) {
+      const frame = frames.get(id) ?? initialFrames?.get(id) ?? emptyFrame;
       if (frame.adjustments || frame.disabledModules?.length) {
         const rendered =
           renderSettings.get(frame) ??
@@ -244,21 +244,19 @@ export function useFrameEdits(
       }
       if (frame.crop && !frame.disabledModules?.includes('crop'))
         crops.set(id, frame.crop);
-      if (frame.process) processes.set(id, frame.process);
       if (frame.orientation && !frame.disabledModules?.includes('orientation'))
         orientations.set(id, frame.orientation);
       if (frame.metadata) metadataByFrame.set(id, frame.metadata);
     }
     return {
-      frameAdjustments,
       renderAdjustmentsByFrame,
       crops,
       metadataByFrame,
-      processes,
       orientations,
     };
-  }, [frames, initialFrames]);
-  const active = frames.get(activeKey) ?? initialFrames?.get(activeKey);
+  }, [frames, initialFrames, liveKeys]);
+  const active =
+    frames.get(activeKey) ?? initialFrames?.get(activeKey) ?? emptyFrame;
   const { dirtyIds, savedIds } = useMemo(() => {
     const dirtyIds = new Set<string>();
     const savedIds = new Set<string>();
@@ -352,17 +350,29 @@ export function useFrameEdits(
     cancelEdit: () => finish(true),
     pasteSettings(key: string, settings: Partial<ColorSettings>) {
       finish();
+      const modules = new Set<PhotoModule>();
+      if (conversionControls.some(([field]) => Object.hasOwn(settings, field)))
+        modules.add('inversion');
+      for (const { module, controls } of adjustmentSections) {
+        if (controls.some(([field]) => Object.hasOwn(settings, field)))
+          modules.add(module);
+      }
+      if (!modules.size) return;
       update(key, 'Paste settings', (frame) => {
         const previous = frame.adjustments ?? defaultNegativeAdjustments;
         const adjustments = { ...previous, ...settings };
+        const disabled = frame.disabledModules?.filter(
+          (module) => !modules.has(module),
+        );
+        const disabledModules = disabled?.length ? disabled : undefined;
         const colorChanged =
           previous.temperature !== adjustments.temperature ||
           previous.tint !== adjustments.tint;
         if (!colorChanged || !frame.samplePoints)
-          return { ...frame, adjustments };
+          return { ...frame, adjustments, disabledModules };
         const samplePoints = { ...frame.samplePoints };
         clearColorSamples(samplePoints);
-        return { ...frame, adjustments, samplePoints };
+        return { ...frame, adjustments, disabledModules, samplePoints };
       });
     },
     adjust(
