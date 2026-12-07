@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { colorSettingsSchema } from './color-presets';
 import { midtoneGammaRange } from './color-negative';
 import { cropOverscan } from './frame-crop';
+import { vignetteRange } from './vignette';
 
 const unit = z.number().min(0).max(1);
 const rgb = z.tuple([z.number(), z.number(), z.number()]);
@@ -31,6 +32,26 @@ const analysis = z.strictObject({
   white: z.number(),
 });
 const adjustments = colorSettingsSchema.extend({
+  vignette: z
+    .strictObject({
+      bounds: frameCrop,
+      amount: z
+        .number()
+        .min(vignetteRange.amount.min)
+        .max(vignetteRange.amount.max),
+      startRadius: z
+        .number()
+        .min(vignetteRange.radius.min)
+        .max(vignetteRange.radius.max),
+      fullStrengthRadius: z
+        .number()
+        .min(vignetteRange.radius.min)
+        .max(vignetteRange.radius.max),
+    })
+    .refine(
+      ({ startRadius, fullStrengthRadius }) => fullStrengthRadius > startRadius,
+    )
+    .optional(),
   filmBase: rgb.optional(),
   neutralGains: z.tuple([z.number(), z.number()]).optional(),
   neutralAnalysis: analysis

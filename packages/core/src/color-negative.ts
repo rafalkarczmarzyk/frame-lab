@@ -1,3 +1,4 @@
+import { prepareVignette, type VignetteCorrection } from './vignette';
 import type { FrameCrop } from './frame-crop';
 
 const levels = 65_536;
@@ -110,6 +111,7 @@ export type NegativeAdjustments = Omit<
     blackPoint?: number;
     whitePoint?: number;
     midtoneGamma?: number;
+    vignette?: VignetteCorrection;
   };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -591,6 +593,7 @@ function render(
   const pivotScale = pivot / Math.expm1(Math.log1p(pivot) * exponent);
   const range = white - black;
   const gamma = adjustments.midtoneGamma ?? 1;
+  const vignetteGain = prepareVignette(adjustments.vignette, width, height);
   const ratios = [adjustments.redRatio ?? 1, 1, adjustments.blueRatio ?? 1];
   const display = curves.map((curve, channel) => {
     const ratio = ratios[channel]!;
@@ -693,7 +696,8 @@ function render(
         );
         tonalInputHistogram[bin] = (tonalInputHistogram[bin] ?? 0) + 1;
       }
-      const normalized = Math.max(0, (inputLight - black) / range);
+      const normalized =
+        Math.max(0, (inputLight - black) / range) * (vignetteGain?.(x, y) ?? 1);
       const shaped =
         gamma === 1 || normalized >= 1 ? normalized : normalized ** (1 / gamma);
       // Map luminance once for all channels, with a continuous highlight shoulder.
