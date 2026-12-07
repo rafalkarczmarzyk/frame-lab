@@ -28,6 +28,11 @@ import {
   type CropPreviewAnchor,
 } from './crop-preview';
 import { CropOverlay } from './crop-overlay';
+import { VignetteGuides } from './vignette-guides';
+import {
+  vignetteRange,
+  type VignetteCorrection,
+} from '../../../../core/src/vignette';
 import {
   useCallback,
   useEffect,
@@ -41,6 +46,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   ChartNoAxesColumn,
+  Aperture,
   Check,
   CircleAlert,
   Contrast,
@@ -132,6 +138,17 @@ import { defaultExportQuality } from '@/lib/export-preferences';
 import pipetteCursorSvg from './pipette-cursor.svg?raw';
 
 const fitMargin = 16;
+const defaultVignette: VignetteCorrection = {
+  bounds: { rect: fullCrop, angle: 0 },
+  amount: 0,
+  startRadius: 50,
+  fullStrengthRadius: 100,
+};
+const vignetteControls = [
+  ['amount', 'Amount', 'EV'],
+  ['startRadius', 'Start Radius', '%'],
+  ['fullStrengthRadius', 'Full Strength Radius', '%'],
+] as const;
 const pipetteCursor = `url("${new URL('./pipette-cursor.svg', import.meta.url).href}") 8 8, crosshair`;
 const neutralSampleCursors = [
   'M25 4l2-2v7m-2 0h4',
@@ -551,6 +568,38 @@ export function NegativeWorkspace({
   >(null);
   const editingCrop =
     cropDraft?.key === documentKey && !loading ? cropDraft : null;
+  const vignette = adjustments.vignette ?? defaultVignette;
+  const vignetteScope = useMemo(
+    () => ({ documentKey, invert, loading, bounds: vignette.bounds }),
+    [documentKey, invert, loading, vignette.bounds],
+  );
+  const [vignetteDraft, setVignetteDraft] = useState<{
+    scope: typeof vignetteScope;
+    bounds: FrameCrop;
+  }>();
+  const editingVignette =
+    vignetteDraft?.scope === vignetteScope ? vignetteDraft : undefined;
+  const [showVignetteGuides, setShowVignetteGuides] = useState(false);
+  useEffect(() => {
+    if (!editingVignette) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented)
+        setVignetteDraft(undefined);
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [editingVignette]);
+  const changeVignette = (
+    field: (typeof vignetteControls)[number][0],
+    value: number,
+  ) => {
+    const next = { ...vignette, [field]: value };
+    if (field === 'startRadius')
+      next.fullStrengthRadius = Math.max(next.fullStrengthRadius, value + 1);
+    if (field === 'fullStrengthRadius')
+      next.startRadius = Math.min(next.startRadius, value - 1);
+    adjust({ vignette: next });
+  };
   const areaScope = useMemo(
     () => ({
       documentKey,
@@ -776,6 +825,14 @@ export function NegativeWorkspace({
     mapCrop(rect, (point) => orientPoint(point, orientation));
   const sourceCrop = (rect: CropRect) =>
     mapCrop(rect, (point) => unorientPoint(point, orientation));
+  const vignetteBounds = editingVignette?.bounds ?? vignette.bounds;
+  const displayedVignette = {
+    ...vignette,
+    bounds: {
+      rect: displayCrop(vignetteBounds.rect),
+      angle: vignetteBounds.angle * (orientation.mirrored ? -1 : 1),
+    },
+  };
   const selectedRect = useMemo(
     () => mapCrop(crop.rect, (point) => orientPoint(point, orientation)),
     [crop.rect, orientation],
@@ -783,6 +840,7 @@ export function NegativeWorkspace({
   const cropped =
     !editingCrop &&
     !editingArea &&
+    !editingVignette &&
     (crop.rect !== fullCrop || crop.angle !== 0);
   const output = useMemo(
     () => ({
@@ -857,9 +915,16 @@ export function NegativeWorkspace({
   const disabled = !photo || loading || !ready || exporting;
   const displaySize = output;
   const areaViewKey = `analysis-area:${documentKey}`;
+  const boundsViewKey = `frame-bounds:${documentKey}`;
+  const selectionViewKey = editingArea
+    ? areaViewKey
+    : editingVignette
+      ? boundsViewKey
+      : undefined;
   const navigationKeys = useMemo(
-    () => (editingArea && viewKeys ? [...viewKeys, areaViewKey] : viewKeys),
-    [viewKeys, areaViewKey, editingArea],
+    () =>
+      selectionViewKey && viewKeys ? [...viewKeys, selectionViewKey] : viewKeys,
+    [viewKeys, selectionViewKey],
   );
   const navigation = usePhotoView({
     preservePixelScale: !!rawFile,
@@ -868,7 +933,7 @@ export function NegativeWorkspace({
     host,
     photo: displaySize,
     viewport,
-    documentKey: editingArea ? areaViewKey : documentKey,
+    documentKey: selectionViewKey ?? documentKey,
     disabled,
     liveKeys: navigationKeys,
     orientation,
@@ -1002,7 +1067,12 @@ export function NegativeWorkspace({
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const historyDisabled =
-    !photo || loading || exporting || !!editingCrop || !!editingArea;
+    !photo ||
+    loading ||
+    exporting ||
+    !!editingCrop ||
+    !!editingArea ||
+    !!editingVignette;
   const historyCommand = useRef({ historyDisabled, restoreHistory });
   useLayoutEffect(() => {
     historyCommand.current = { historyDisabled, restoreHistory };
@@ -1258,6 +1328,7 @@ export function NegativeWorkspace({
             if (
               editingCrop ||
               editingArea ||
+              editingVignette ||
               (!pickingFilmBase && !activeColorPicker && !neutralPicker)
             )
               return;
@@ -1584,6 +1655,53 @@ export function NegativeWorkspace({
                     }}
                   />
                 )}
+                {editingVignette && (
+                  <CropOverlay
+                    key={boundsViewKey}
+                    label="Exposed frame bounds"
+                    rect={displayedVignette.bounds.rect}
+                    angle={displayedVignette.bounds.angle}
+                    maskBounds={{ x: -x, y: -y, ...size }}
+                    width={width * scale}
+                    height={height * scale}
+                    x={x}
+                    y={y}
+                    onRotate={(angle) =>
+                      setVignetteDraft({
+                        ...editingVignette,
+                        bounds: {
+                          ...editingVignette.bounds,
+                          angle: angle * (orientation.mirrored ? -1 : 1),
+                        },
+                      })
+                    }
+                    onChange={(rect) =>
+                      setVignetteDraft({
+                        ...editingVignette,
+                        bounds: {
+                          ...editingVignette.bounds,
+                          rect: sourceCrop(rect),
+                        },
+                      })
+                    }
+                  />
+                )}
+                {invert &&
+                  !loading &&
+                  !editingArea &&
+                  !editingCrop &&
+                  !pickingFilmBase &&
+                  (editingVignette ||
+                    (showVignetteGuides && adjustments.vignette)) && (
+                    <VignetteGuides
+                      correction={displayedVignette}
+                      scan={dimensions}
+                      viewport={size}
+                      view={{ x, y, scale }}
+                      crop={imageTransform}
+                      editing={!!editingVignette}
+                    />
+                  )}
                 {editingCrop && draftPreview && (
                   <CropOverlay
                     key={documentKey}
@@ -1790,6 +1908,7 @@ export function NegativeWorkspace({
                           disabled={
                             !!editingCrop ||
                             !!editingArea ||
+                            !!editingVignette ||
                             !activePhotoId ||
                             loading
                           }
@@ -1809,6 +1928,7 @@ export function NegativeWorkspace({
                   disabled={
                     !!editingCrop ||
                     !!editingArea ||
+                    !!editingVignette ||
                     !activePhotoId ||
                     loading ||
                     (!orientation.quarterTurns &&
@@ -1834,7 +1954,7 @@ export function NegativeWorkspace({
                 aria-label="Crop aspect ratio"
                 options={cropRatios}
                 value={(editingCrop ?? crop).proportion}
-                disabled={disabled || !!editingArea}
+                disabled={disabled || !!editingArea || !!editingVignette}
                 onValueChange={(proportion) =>
                   changeCropRatio({
                     ...(editingCrop ?? crop),
@@ -1854,7 +1974,7 @@ export function NegativeWorkspace({
                     (editingCrop ?? crop).angle *
                     (orientation.mirrored ? -1 : 1)
                   }
-                  disabled={disabled || !!editingArea}
+                  disabled={disabled || !!editingArea || !!editingVignette}
                   onValueChange={rotateCropDraft}
                 />
               </div>
@@ -1893,7 +2013,12 @@ export function NegativeWorkspace({
                     size="sm"
                     variant="outline"
                     icon={<Crop aria-hidden="true" />}
-                    disabled={disabled || !!editingArea || pickingFilmBase}
+                    disabled={
+                      disabled ||
+                      !!editingArea ||
+                      !!editingVignette ||
+                      pickingFilmBase
+                    }
                     onClick={() => {
                       cancelNeutralPicker();
                       setColorPicker(null);
@@ -1907,7 +2032,7 @@ export function NegativeWorkspace({
                   size="sm"
                   variant="outline"
                   icon={<RotateCcw aria-hidden="true" />}
-                  disabled={disabled || !!editingArea}
+                  disabled={disabled || !!editingArea || !!editingVignette}
                   onClick={() => {
                     if (editingCrop)
                       setCropDraft({ ...defaultCrop, key: documentKey });
@@ -1933,6 +2058,7 @@ export function NegativeWorkspace({
                 onValueChange={(next) => {
                   if (next === process) return;
                   cancelArea();
+                  setVignetteDraft(undefined);
                   if (next === 'none' || next === 'color-negative')
                     setProcess(next);
                   setColorPicker(null);
@@ -1999,7 +2125,11 @@ export function NegativeWorkspace({
                     variant="outline"
                     icon={<Crop aria-hidden="true" />}
                     disabled={
-                      disabled || !!editingCrop || !!editingArea || !positive
+                      disabled ||
+                      !!editingCrop ||
+                      !!editingArea ||
+                      !!editingVignette ||
+                      !positive
                     }
                     onClick={() => {
                       cancelFilmBasePicker();
@@ -2029,6 +2159,7 @@ export function NegativeWorkspace({
                           disabled ||
                           !!editingCrop ||
                           !!editingArea ||
+                          !!editingVignette ||
                           !positive
                         }
                         onClick={() => {
@@ -2051,7 +2182,10 @@ export function NegativeWorkspace({
                       variant="outline"
                       className="gap-1 px-2 text-xs"
                       disabled={
-                        disabled || !!editingArea || !adjustments.filmBase
+                        disabled ||
+                        !!editingArea ||
+                        !!editingVignette ||
+                        !adjustments.filmBase
                       }
                       onClick={() => {
                         filmBaseRequest.current++;
@@ -2096,7 +2230,8 @@ export function NegativeWorkspace({
                           disabled ||
                           !positive ||
                           !!editingCrop ||
-                          !!editingArea
+                          !!editingArea ||
+                          !!editingVignette
                         }
                         aria-pressed={!!neutralPicker}
                         onClick={() => {
@@ -2118,6 +2253,7 @@ export function NegativeWorkspace({
                       disabled={
                         disabled ||
                         !!editingArea ||
+                        !!editingVignette ||
                         !adjustments.neutralAnalysis
                       }
                       onClick={() => {
@@ -2219,7 +2355,12 @@ export function NegativeWorkspace({
                     label="Input Levels"
                     max={inputLevelMax}
                     step={0.1}
-                    disabled={disabled || !!editingArea || !!editingCrop}
+                    disabled={
+                      disabled ||
+                      !!editingArea ||
+                      !!editingVignette ||
+                      !!editingCrop
+                    }
                     lower={{
                       label: 'Black point',
                       value: encodeInputLevel(tonalRange.black),
@@ -2264,7 +2405,11 @@ export function NegativeWorkspace({
                   ] as const
                 ).map(([endpoint, label, field]) => {
                   const value = encodeInputLevel(tonalRange[endpoint]);
-                  const blocked = disabled || !!editingArea || !!editingCrop;
+                  const blocked =
+                    disabled ||
+                    !!editingArea ||
+                    !!editingVignette ||
+                    !!editingCrop;
                   const manual = adjustments[field] !== undefined;
                   return (
                     <div key={field} className="flex items-end gap-2">
@@ -2313,7 +2458,12 @@ export function NegativeWorkspace({
                       value={midtoneGamma}
                       {...midtoneGammaRange}
                       step={0.01}
-                      disabled={disabled || !!editingArea || !!editingCrop}
+                      disabled={
+                        disabled ||
+                        !!editingArea ||
+                        !!editingVignette ||
+                        !!editingCrop
+                      }
                       onValueChange={setMidtoneGamma}
                     />
                   </div>
@@ -2324,6 +2474,7 @@ export function NegativeWorkspace({
                     disabled={
                       disabled ||
                       !!editingArea ||
+                      !!editingVignette ||
                       !!editingCrop ||
                       midtoneGamma === 1
                     }
@@ -2332,6 +2483,116 @@ export function NegativeWorkspace({
                     Reset
                   </Button>
                 </div>
+              </div>
+            </SidebarSection>
+          )}
+          {photo && invert && (
+            <SidebarSection
+              id="vignette-correction"
+              title="Vignette Correction"
+              icon={<Aperture />}
+              iconTone="position"
+              defaultOpen={false}
+            >
+              <div className="space-y-2">
+                {editingVignette ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() => {
+                        if (
+                          editingVignette.bounds !== vignette.bounds ||
+                          !adjustments.vignette
+                        )
+                          adjust(
+                            {
+                              vignette: {
+                                ...vignette,
+                                bounds: editingVignette.bounds,
+                              },
+                            },
+                            documentKey,
+                            'Set frame bounds',
+                          );
+                        setVignetteDraft(undefined);
+                      }}
+                    >
+                      Apply
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setVignetteDraft(undefined)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<Crop aria-hidden="true" />}
+                    disabled={
+                      disabled || !!editingArea || !!editingCrop || !positive
+                    }
+                    onClick={() => {
+                      cancelFilmBasePicker();
+                      cancelNeutralPicker();
+                      setColorPicker(null);
+                      setVignetteDraft({
+                        scope: vignetteScope,
+                        bounds: vignette.bounds,
+                      });
+                    }}
+                  >
+                    Set Frame Bounds
+                  </Button>
+                )}
+                {vignetteControls.map(([field, label, unit]) => {
+                  const isAmount = field === 'amount';
+                  const range = isAmount
+                    ? vignetteRange.amount
+                    : vignetteRange.radius;
+                  return (
+                    <div key={field}>
+                      <p className="text-xs">{label}</p>
+                      <RangeField
+                        label={label}
+                        valueText={`${vignette[field]} ${unit}`}
+                        unit={unit}
+                        interaction={editInteraction(label)}
+                        resetValue={defaultVignette[field]}
+                        disabled={
+                          disabled ||
+                          !adjustments.vignette ||
+                          !!editingVignette ||
+                          !!editingCrop ||
+                          !!editingArea
+                        }
+                        {...range}
+                        min={
+                          range.min + (field === 'fullStrengthRadius' ? 1 : 0)
+                        }
+                        max={range.max - (field === 'startRadius' ? 1 : 0)}
+                        value={vignette[field]}
+                        onValueChange={(value) => changeVignette(field, value)}
+                      />
+                    </div>
+                  );
+                })}
+                <Switch
+                  label="Show Guides"
+                  checked={showVignetteGuides}
+                  onCheckedChange={setShowVignetteGuides}
+                  disabled={
+                    disabled ||
+                    !adjustments.vignette ||
+                    !!editingVignette ||
+                    !!editingCrop ||
+                    !!editingArea
+                  }
+                />
               </div>
             </SidebarSection>
           )}
@@ -2365,7 +2626,9 @@ export function NegativeWorkspace({
                             }
                             className={pickerButtonClassName}
                             aria-pressed={activeColorPicker === mode}
-                            disabled={!positive || !!editingArea}
+                            disabled={
+                              !positive || !!editingArea || !!editingVignette
+                            }
                             onClick={() => {
                               cancelFilmBasePicker();
                               cancelNeutralPicker();

@@ -1,6 +1,6 @@
 # Korekcja winietowania
 
-**Stan:** wspólny model, zapis i renderowanie zaimplementowane.
+**Stan:** model, zapis, renderowanie i interfejs zaimplementowane.
 Implementacja etapami z lokalnym commitem po każdym etapie.
 
 Korekcja winiety obiektywu użytego do naświetlenia filmu ma odnosić się do
@@ -48,6 +48,8 @@ Web i desktop korzystają ze wspólnej implementacji. Starsze zapisy odczytują
 się z korekcją wyłączoną. Opcjonalne pole korekcji w plikach `.framelab` przechowuje obrys i suwaki.
 Dotychczasowy ścisły parser odrzuca pliki zawierające to pole. Presety
 kolorystyczne pozostają niezależne od korekcji winiety.
+
+Domyślnie korekcja ma 0 EV, a promienie to 50% i 100%.
 
 Obecna wersja to `0.1.2-beta`. Prognoza dla wydania tej samodzielnej funkcji
 to `0.2.0-beta` ze względu na nową funkcję edytora. Zapis planu nie zmienia wersji.

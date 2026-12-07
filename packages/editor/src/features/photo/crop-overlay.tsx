@@ -140,8 +140,8 @@ export function CropOverlay({
           });
           return;
         }
-        const delta = local(current, angle);
-        const startDelta = local(start.point, angle);
+        const delta = local(current, start.angle);
+        const startDelta = local(start.point, start.angle);
         const horizontal = mode === 'draw' || /[ew]/u.test(mode);
         const vertical = mode === 'draw' || /[ns]/u.test(mode);
         const sx =
@@ -214,12 +214,19 @@ export function CropOverlay({
           h = w / normalizedRatio;
         }
         if (w * width < 4 || h * height < 4) return;
-        onChange({
-          x: ax - (horizontal ? (sx < 0 ? w : 0) : w / 2),
-          y: ay - (vertical ? (sy < 0 ? h : 0) : h / 2),
-          width: w,
-          height: h,
-        });
+        let nextX = ax - (horizontal ? (sx < 0 ? w : 0) : w / 2);
+        let nextY = ay - (vertical ? (sy < 0 ? h : 0) : h / 2);
+        if (!fixedFrame && mode !== 'draw' && start.angle !== 0) {
+          // Keep the opposite handle anchored as the rotated frame center moves.
+          const radians = (start.angle * Math.PI) / 180;
+          const dx = (nextX + w / 2 - r.x - r.width / 2) * width;
+          const dy = (nextY + h / 2 - r.y - r.height / 2) * height;
+          const movedX = dx * Math.cos(radians) - dy * Math.sin(radians);
+          const movedY = dx * Math.sin(radians) + dy * Math.cos(radians);
+          nextX = clamp(nextX + (movedX - dx) / width, minEdge, maxEdge - w);
+          nextY = clamp(nextY + (movedY - dy) / height, minEdge, maxEdge - h);
+        }
+        onChange({ x: nextX, y: nextY, width: w, height: h });
       }}
       onLostPointerCapture={() => {
         drag.current = null;
