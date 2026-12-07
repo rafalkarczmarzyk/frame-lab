@@ -1,6 +1,6 @@
 # Refaktor pipeline’u zdjęcia
 
-**Stan:** etap dokumentacji wdrożony. Użytkownik zlecił wszystkie etapy
+**Stan:** dokumentacja i niezależność Input Levels wdrożone. Użytkownik zlecił wszystkie etapy
 i osobny lokalny commit po każdym etapie.
 
 Zakres wspólnego edytora web i desktop obejmuje niezależność modułów,

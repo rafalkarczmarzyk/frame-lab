@@ -22,7 +22,6 @@ const neutralSettings = {
     blackPoint: undefined,
     whitePoint: undefined,
     midtoneGamma: undefined,
-    tonalAnalysis: undefined,
   },
   vignette: { vignette: undefined },
   color: { temperature: 0, tint: 0, saturation: 0 },

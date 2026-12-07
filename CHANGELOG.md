@@ -13,6 +13,10 @@
 
 - Place Tone between Color and Color by tone in the sidebar.
 
+### Fixed
+
+- Preserve inversion calibration when Input Levels is disabled.
+
 ## [0.1.2-beta] - 2026-12-05
 
 ### Fixed
