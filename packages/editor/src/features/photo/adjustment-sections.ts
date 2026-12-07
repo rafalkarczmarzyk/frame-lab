@@ -12,17 +12,6 @@ export const adjustmentSections = [
     ],
   },
   {
-    module: 'color-by-tone',
-    title: 'Color by tone',
-    icon: Palette,
-    controls: [
-      ['shadowTemperature', 'Shadow temperature'],
-      ['shadowTint', 'Shadow tint'],
-      ['highlightTemperature', 'Highlight temperature'],
-      ['highlightTint', 'Highlight tint'],
-    ],
-  },
-  {
     module: 'tone',
     title: 'Tone',
     icon: Contrast,
@@ -33,6 +22,17 @@ export const adjustmentSections = [
       ['shadows', 'Shadows'],
       ['whites', 'Whites'],
       ['blacks', 'Blacks'],
+    ],
+  },
+  {
+    module: 'color-by-tone',
+    title: 'Color by tone',
+    icon: Palette,
+    controls: [
+      ['shadowTemperature', 'Shadow temperature'],
+      ['shadowTint', 'Shadow tint'],
+      ['highlightTemperature', 'Highlight temperature'],
+      ['highlightTint', 'Highlight tint'],
     ],
   },
 ] as const;

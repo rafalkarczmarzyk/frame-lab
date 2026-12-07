@@ -28,7 +28,7 @@ function settingGroup({
   };
 }
 
-const [color, colorByTone, tone] = adjustmentSections;
+const [color, tone, colorByTone] = adjustmentSections;
 const columns = [
   [inversion, settingGroup(colorByTone)],
   [settingGroup(color), settingGroup(tone)],
