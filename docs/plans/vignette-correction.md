@@ -15,13 +15,12 @@ obiektywu skanującego i podświetlenia wykracza poza proponowany zakres.
   przesuwania, swobodnej zmiany szerokości i wysokości bez blokady proporcji
   oraz płynnego obrotu. Uchwyty powinny pozwalać wyprowadzić obrys poza skan,
   gdy trzeba oszacować położenie brakującej krawędzi.
-- Nakładka pokazuje granice naświetlonej klatki, przekątne przedłużone poza
-  narożniki i krzyżyk na ich przecięciu. Kilka koncentrycznych okręgów tworzy
-  tarczę. Wyróżnione okręgi pokazują początek korekcji i osiągnięcie pełnej siły.
-  Widać je także poza obrysem klatki, w granicach widoku.
-- **Apply** zatwierdza geometrię. Na zdjęciu edytuje się obrys klatki,
-  a intensywność i promienie reguluje się w sidebarze. Obraz i okręgi reagują
-  na suwaki na żywo.
+- Nakładka pokazuje granice naświetlonej klatki, przekątne i środek.
+  Turkusowy okrąg **Start Radius** oznacza początek korekcji, a żółty
+  **Full Strength Radius** oznacza osiągnięcie pełnej siły.
+- **Apply** zatwierdza geometrię. Po włączeniu **Show Guides** można
+  przeciągać okręgi na zdjęciu oraz regulować **Amount** suwakiem na
+  przekątnej między nimi. Nakładka i sidebar aktualizują się na żywo.
 
 | Kontrolka                | Proponowane działanie                                               |
 | ------------------------ | ------------------------------------------------------------------- |
@@ -56,14 +55,14 @@ to `0.2.0-beta` ze względu na nową funkcję edytora. Zapis planu nie zmienia w
 
 ## Kryteria odbioru
 
-| AC    | Zachowanie                                                                                                  | Weryfikacja                                                           | Wynik                     |
-| ----- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
-| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                              | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie. | Ręczny odbiór niewykonany |
-| AC-02 | Przekątne wskazują środek, a okręgi pokazują aktualne promienie korekcji.                                   | Zmienić geometrię i suwaki oraz przełączyć widoczność prowadnic.      | Ręczny odbiór niewykonany |
-| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.       | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej. | Ręczny odbiór niewykonany |
-| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz. | Otworzyć nowy i starszy zapis w desktopie oraz webie.                 | Ręczny odbiór niewykonany |
+| AC    | Zachowanie                                                                                                  | Weryfikacja                                                                                      | Wynik                     |
+| ----- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------- |
+| AC-01 | Można dopasować obrys do krzywego, przesuniętego lub częściowo uciętego skanu.                              | Ręcznie przesunąć, rozciągnąć i obrócić zaznaczenie na pełnym skanie.                            | Ręczny odbiór niewykonany |
+| AC-02 | Dwa podpisane okręgi regulują promienie, a suwak na przekątnej reguluje intensywność.                       | Włączyć prowadnice, przeciągnąć oba okręgi i suwak, porównać wartości z sidebarem i cofnąć gest. | Ręczny odbiór niewykonany |
+| AC-03 | Po zmianie kadru, obrocie lub odbiciu zdjęcia korekcja pozostaje związana z tym samym miejscem skanu.       | Porównać wspólny fragment podglądu i eksportu przed zmianą i po niej.                            | Ręczny odbiór niewykonany |
+| AC-04 | Zapis i ponowne otwarcie przywracają geometrię oraz parametry. Starszy zapis zachowuje dotychczasowy obraz. | Otworzyć nowy i starszy zapis w desktopie oraz webie.                                            | Ręczny odbiór niewykonany |
 
-Przeszły `pnpm typecheck`, `pnpm lint`, `pnpm check:tokens`, `pnpm build`,
-`pnpm desktop:compile` i `pnpm build-storybook`. Próba otwarcia lokalnego Storybooka do ręcznej
-weryfikacji zatrzymała się na braku dostępu do interfejsu przeglądarki.
-Gotowe pakiety i testy automatyczne pozostają nieweryfikowane.
+Dla interaktywnych prowadnic przeszły `pnpm typecheck`, `pnpm lint`,
+`pnpm check:tokens` i `pnpm build`. Wcześniejsza implementacja przeszła też
+`pnpm desktop:compile` i `pnpm build-storybook`. Ręczny odbiór, gotowe
+pakiety i testy automatyczne pozostają nieweryfikowane.

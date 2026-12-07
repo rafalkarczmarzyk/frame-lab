@@ -28,7 +28,7 @@ import {
   type CropPreviewAnchor,
 } from './crop-preview';
 import { CropOverlay } from './crop-overlay';
-import { VignetteGuides } from './vignette-guides';
+import { VignetteGuides, type VignetteControl } from './vignette-guides';
 import {
   vignetteRange,
   type VignetteCorrection,
@@ -589,10 +589,8 @@ export function NegativeWorkspace({
     window.addEventListener('keydown', cancel);
     return () => window.removeEventListener('keydown', cancel);
   }, [editingVignette]);
-  const changeVignette = (
-    field: (typeof vignetteControls)[number][0],
-    value: number,
-  ) => {
+  const changeVignette = (field: VignetteControl, value: number) => {
+    if (vignette[field] === value) return;
     const next = { ...vignette, [field]: value };
     if (field === 'startRadius')
       next.fullStrengthRadius = Math.max(next.fullStrengthRadius, value + 1);
@@ -1691,15 +1689,33 @@ export function NegativeWorkspace({
                   !editingArea &&
                   !editingCrop &&
                   !pickingFilmBase &&
+                  !activeColorPicker &&
+                  !neutralPicker &&
                   (editingVignette ||
                     (showVignetteGuides && adjustments.vignette)) && (
                     <VignetteGuides
+                      key={documentKey}
                       correction={displayedVignette}
                       scan={dimensions}
                       viewport={size}
                       view={{ x, y, scale }}
                       crop={imageTransform}
                       editing={!!editingVignette}
+                      interaction={
+                        editingVignette || disabled
+                          ? undefined
+                          : {
+                              begin: (field) =>
+                                beginEdit(
+                                  vignetteControls.find(
+                                    ([control]) => control === field,
+                                  )![1],
+                                ),
+                              change: changeVignette,
+                              finish: (cancel) =>
+                                cancel ? cancelEdit() : commitEdit(),
+                            }
+                      }
                     />
                   )}
                 {editingCrop && draftPreview && (

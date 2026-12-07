@@ -4,7 +4,7 @@
 
 ### Added
 
-- Correct vignetting per frame using manually defined exposure bounds, radial guides, and adjustable strength and radii. The correction stays aligned with the scan through crop and orientation changes and applies to exports.
+- Correct vignetting per frame using manually defined exposure bounds, two labeled, draggable radius guides, and a diagonal strength slider. The correction stays aligned with the scan through crop and orientation changes and applies to exports.
 - Save vignette settings in `.framelab` edit files. Earlier versions reject edit files that contain vignette settings.
 
 ## [0.1.2-beta] - 2026-12-05
