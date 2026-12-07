@@ -1,3 +1,4 @@
+import { matchRawJpegReference } from './raw-jpeg-reference';
 import { embedRasterXmp } from '../../lib/embed-raster-xmp';
 import { analogXmp, type AnalogMetadata } from './analog-export-metadata';
 import {
@@ -21,6 +22,7 @@ type Input = {
   file?: File;
   linearPpm?: ArrayBuffer;
   previewPpm?: ArrayBuffer;
+  jpegReference?: File;
   format: Format;
   quality: number;
   compression: TiffCompression;
@@ -197,7 +199,15 @@ async function render(input: Input) {
       ),
     );
   }
+  const rawMatch =
+    input.jpegReference && input.previewPpm
+      ? await matchRawJpegReference(
+          readLinearPpm(input.previewPpm),
+          input.jpegReference,
+        )
+      : undefined;
   input.previewPpm = undefined;
+  const adjustments = { ...input.adjustments, rawMatch };
   const source = input.linearPpm
     ? readLinearPpm(input.linearPpm)
     : input.file
@@ -221,7 +231,7 @@ async function render(input: Input) {
   );
   const { width, height, angle, centerX, centerY, size } = geometry;
   if (input.format === 'tiff') {
-    const { rgb } = renderColorNegative16(frame, input.adjustments);
+    const { rgb } = renderColorNegative16(frame, adjustments);
     compositeWhiteRgb16(rgb, source.alpha);
     const oriented = orientRgb16(
       rgb,
@@ -237,7 +247,7 @@ async function render(input: Input) {
       input.metadata,
     );
   }
-  const { rgba } = renderColorNegative(frame, input.adjustments, 1);
+  const { rgba } = renderColorNegative(frame, adjustments, 1);
   const sourceCanvas = new OffscreenCanvas(source.width, source.height);
   const sourceContext = sourceCanvas.getContext('2d');
   if (!sourceContext) throw Error('Could not prepare the exported image.');

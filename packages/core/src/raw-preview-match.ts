@@ -9,6 +9,18 @@ export interface LinearRawImage {
 export type RawSamplePair = { raw: Rgb; jpeg: Rgb };
 export type RawPreviewMatch = { exposure: number };
 
+export interface RawDecoderSettings {
+  matchBrightness: boolean;
+  baselineExposure: number;
+}
+
+export const defaultRawDecoder: RawDecoderSettings = {
+  matchBrightness: true,
+  baselineExposure: 0,
+};
+
+export const rawBaselineRange = { min: -4, max: 4, step: 0.05 };
+
 const gridSize = 24;
 const midtoneFloor = 0.015;
 const highlightLimit = 0.92;

@@ -1,6 +1,6 @@
 # Dopasowanie RAW do podglądu aparatu
 
-**Stan:** etap odniesienia i estymacji EV zaimplementowany. Użytkownik
+**Stan:** odniesienie i dopasowanie EV wdrożone w podglądzie i eksporcie. Użytkownik
 zlecił implementację etapami z osobnym commitem po każdym etapie.
 Adapter odniesienia obsługuje obecnie osadzony JPEG w Canon CR3.
 Ręczny odbiór i dobór próbek pozostają otwarte.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Match RAW preview and export brightness to an embedded Canon CR3 preview, with a manual baseline exposure control.
+
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.
 
 - Correct vignetting per frame using manually defined exposure bounds, two draggable radius guides, a diagonal strength slider, and a readout along the photo edge. The correction stays aligned with the scan through crop and orientation changes and applies to exports.

@@ -1,3 +1,7 @@
+import {
+  defaultRawDecoder,
+  rawBaselineRange,
+} from '../../../../core/src/raw-preview-match';
 import { AppMenu } from '@/components/layout/app-menu';
 import {
   type useFrameEdits,
@@ -428,6 +432,7 @@ export function NegativeWorkspace({
     detailFile,
     setDetailFile,
   } = useNegativePreview(photo, exportPhotos, renderAdjustments);
+  const rawDecoder = adjustments.rawDecoder ?? defaultRawDecoder;
   const { filmBase, referenceExponent } = adjustments;
   const neutralPickerScope = useMemo(
     () => ({
@@ -2083,6 +2088,54 @@ export function NegativeWorkspace({
                 >
                   Reset
                 </Button>
+              </div>
+            </SidebarSection>
+          )}
+          {rawFile && (
+            <SidebarSection
+              id="raw-decoder"
+              title="RAW Decoder"
+              defaultOpen={false}
+            >
+              <div className="space-y-2">
+                <Switch
+                  label="Match Embedded JPEG Brightness"
+                  checked={rawDecoder.matchBrightness}
+                  disabled={disabled || negativeConversion}
+                  onCheckedChange={(matchBrightness) =>
+                    adjust(
+                      { rawDecoder: { ...rawDecoder, matchBrightness } },
+                      documentKey,
+                      'Match RAW brightness',
+                    )
+                  }
+                />
+                {rawDecoder.matchBrightness &&
+                  !negativeConversion &&
+                  previewPositive && (
+                    <p className="text-xs text-content-secondary">
+                      {previewPositive.rawMatch
+                        ? `Auto: ${previewPositive.rawMatch.exposure.toFixed(2)} EV`
+                        : 'No matching embedded JPEG'}
+                    </p>
+                  )}
+                <p className="text-xs">Baseline Exposure</p>
+                <RangeField
+                  {...rawBaselineRange}
+                  label="Baseline Exposure"
+                  unit="EV"
+                  value={rawDecoder.baselineExposure}
+                  resetValue={0}
+                  disabled={disabled || negativeConversion}
+                  interaction={editInteraction('RAW baseline exposure')}
+                  onValueChange={(baselineExposure) =>
+                    adjust(
+                      { rawDecoder: { ...rawDecoder, baselineExposure } },
+                      documentKey,
+                      'RAW baseline exposure',
+                    )
+                  }
+                />
               </div>
             </SidebarSection>
           )}

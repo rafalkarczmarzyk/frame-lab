@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { colorSettingsSchema } from './color-presets';
 import { midtoneGammaRange } from './color-negative';
 import { cropOverscan } from './frame-crop';
+import { rawBaselineRange } from './raw-preview-match';
 import { vignetteRange } from './vignette';
 import { autoEnablePhotoModules, photoModules } from './photo-modules';
 
@@ -33,6 +34,15 @@ const analysis = z.strictObject({
   white: z.number(),
 });
 const adjustments = colorSettingsSchema.extend({
+  rawDecoder: z
+    .strictObject({
+      matchBrightness: z.boolean(),
+      baselineExposure: z
+        .number()
+        .min(rawBaselineRange.min)
+        .max(rawBaselineRange.max),
+    })
+    .optional(),
   vignette: z
     .strictObject({
       bounds: frameCrop,

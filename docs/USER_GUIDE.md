@@ -30,6 +30,14 @@ its rule-of-thirds grid. Select **Done** to keep the crop you see inside
 the frame. In **Analysis area**, the outline rotates over the stationary
 photo.
 
+## Matching the camera RAW preview
+
+For RAW files, open **RAW Decoder**. **Match Embedded JPEG Brightness**
+estimates a brightness shift from a reliable embedded camera JPEG.
+**Baseline Exposure** adds a manual offset to the RAW before the regular
+editing tools. The same settings apply to preview and export. Negative
+Conversion bypasses these settings.
+
 ## Bypassing a processing module
 
 New photos start with all modules off. The first edit or applied sample turns

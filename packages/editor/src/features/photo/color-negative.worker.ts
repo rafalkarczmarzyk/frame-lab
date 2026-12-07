@@ -1,3 +1,5 @@
+import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
+import { matchRawJpegReference } from './raw-jpeg-reference';
 import {
   adjustmentAnalysis,
   analysisLevels,
@@ -24,6 +26,7 @@ import {
 export type NegativeWorkerInput =
   | (({ linearPpm: ArrayBuffer } | { file: File }) & {
       histogramMode?: HistogramMode;
+      jpegReference?: File;
     })
   | {
       neutralPoints: readonly [NeutralPoint, NeutralPoint];
@@ -40,6 +43,7 @@ export type NegativeWorkerResult =
       ready: true;
       dimensions: { width: number; height: number };
       scanHistogram?: PhotoHistogram;
+      rawMatch?: RawPreviewMatch;
     }
   | {
       image: ImageBitmap;
@@ -54,6 +58,7 @@ export type NegativeWorkerResult =
   | { error: string };
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 let histogramMode: HistogramMode | undefined;
+let rawMatch: RawPreviewMatch | undefined;
 let defaultAnalysisCache:
   { filmBase?: FilmBase; levels: AnalysisLevels } | undefined;
 let sampledFrame:
@@ -154,6 +159,11 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
           ? readLinearPpm(data.linearPpm)
           : await readRaster(data.file);
       histogramMode = data.histogramMode;
+      if (data.jpegReference)
+        rawMatch = await matchRawJpegReference(
+          { rgb, width, height },
+          data.jpegReference,
+        );
       const scanHistogram = histogramMode
         ? measurePhotoHistogram(rgb, width, height, alpha)
         : undefined;
@@ -163,6 +173,7 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         ready: true,
         dimensions: { width, height },
         scanHistogram,
+        rawMatch,
       } satisfies NegativeWorkerResult);
       return;
     }
@@ -173,7 +184,7 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
     const { rgba, width, height, tonalInputHistogram } = renderColorNegative(
       frameWithBase(base),
-      data.adjustments,
+      { ...data.adjustments, rawMatch: data.adjustments.rawMatch ?? rawMatch },
       data.draft ? 3 : 1,
       histogramMode === 'both',
     );

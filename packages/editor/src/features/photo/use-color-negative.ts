@@ -1,3 +1,5 @@
+import { readRawJpegReference } from './raw-jpeg-reference';
+import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
@@ -24,6 +26,7 @@ type Preview = {
   scanHistogram?: PhotoHistogram;
   positiveHistogram?: PhotoHistogram;
   tonalInputHistogram?: Uint32Array;
+  rawMatch?: RawPreviewMatch;
 };
 type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
@@ -130,6 +133,7 @@ export function useColorNegative(
     const cached =
       retained?.adjustments === latest.current ? retained : undefined;
     let scanHistogram = cached?.scanHistogram;
+    let rawMatch = cached?.rawMatch;
     let sourceDimensions = cached?.sourceDimensions;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let desired = { adjustments: latest.current, draft: false };
@@ -267,6 +271,7 @@ export function useColorNegative(
         if ('ready' in data) {
           if (!active) return;
           sourceDimensions = data.dimensions;
+          rawMatch = data.rawMatch;
           if (data.scanHistogram) {
             scanHistogram = data.scanHistogram;
             setMeasured({ request, histogram: scanHistogram });
@@ -310,6 +315,7 @@ export function useColorNegative(
             scanHistogram,
             positiveHistogram: data.positiveHistogram,
             tonalInputHistogram: data.tonalInputHistogram,
+            rawMatch,
           };
           if (!completed.draft) settled = result;
           previews.add(result);
@@ -338,7 +344,14 @@ export function useColorNegative(
             if (!decode) throw Error('Linear RAW decoding is unavailable.');
             const bytes = await file.arrayBuffer();
             controller.signal.throwIfAborted();
-            render({ linearPpm: await decode(bytes, controller.signal) });
+            const jpegReference = fullResolution
+              ? undefined
+              : await readRawJpegReference(file);
+            controller.signal.throwIfAborted();
+            render({
+              linearPpm: await decode(bytes, controller.signal),
+              jpegReference,
+            });
           } catch {
             if (active)
               fail('LibRaw could not decode this RAW file for conversion.');

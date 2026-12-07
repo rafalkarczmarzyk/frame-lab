@@ -1,3 +1,8 @@
+import {
+  defaultRawDecoder,
+  type RawDecoderSettings,
+  type RawPreviewMatch,
+} from './raw-preview-match';
 import { prepareVignette, type VignetteCorrection } from './vignette';
 import type { FrameCrop } from './frame-crop';
 
@@ -114,6 +119,8 @@ export type NegativeAdjustments = Omit<
     midtoneGamma?: number;
     vignette?: VignetteCorrection;
     bypassInversion?: boolean;
+    rawDecoder?: RawDecoderSettings;
+    rawMatch?: RawPreviewMatch;
   };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -687,6 +694,14 @@ function render(
   measureTonalInput = false,
 ) {
   const { bypassInversion } = adjustments;
+  const rawDecoder = adjustments.rawDecoder ?? defaultRawDecoder;
+  const rawExposure = bypassInversion
+    ? 2 **
+      (rawDecoder.baselineExposure +
+        (rawDecoder.matchBrightness
+          ? (adjustments.rawMatch?.exposure ?? 0)
+          : 0))
+    : 1;
   const automatic = bypassInversion
     ? { pivot: 1, ...linearScanLevels }
     : (adjustmentAnalysis(adjustments) ?? {
@@ -741,14 +756,19 @@ function render(
       const sourceGreen = rgb[i + 1] ?? 0;
       const sourceBlue = rgb[i + 2] ?? 0;
       const r =
-        (bypassInversion ? sourceRed / 65_535 : (red[sourceRed] ?? 0)) *
+        (bypassInversion
+          ? (sourceRed / 65_535) * rawExposure
+          : (red[sourceRed] ?? 0)) *
         gainRed *
         (adjustments.neutralGains?.[0] ?? 1);
       const g =
-        (bypassInversion ? sourceGreen / 65_535 : (green[sourceGreen] ?? 0)) *
-        gainGreen;
+        (bypassInversion
+          ? (sourceGreen / 65_535) * rawExposure
+          : (green[sourceGreen] ?? 0)) * gainGreen;
       const b =
-        (bypassInversion ? sourceBlue / 65_535 : (blue[sourceBlue] ?? 0)) *
+        (bypassInversion
+          ? (sourceBlue / 65_535) * rawExposure
+          : (blue[sourceBlue] ?? 0)) *
         gainBlue *
         (adjustments.neutralGains?.[1] ?? 1);
       const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;

@@ -13,6 +13,13 @@ the original at full resolution and uses the same pixel renderer as the
 developed preview. Auto calibration uses the working-resolution decode for
 preview, RAW detail, thumbnails and export. Explicit analysis overrides Auto.
 
+For RAW frames, the embedded JPEG provides an immediate preview. When
+Negative Conversion is off, **RAW Decoder** can match midtone brightness
+to a verified camera JPEG and add a separate manual **Baseline Exposure**.
+The working-resolution RAW determines the match used at all output sizes.
+Missing or unreliable references contribute 0 EV. The **Scan** histogram
+continues to measure before this adjustment.
+
 ## Modules
 
 | Module              | Settings and effect                                                                                                                                                                                                                                                                        |

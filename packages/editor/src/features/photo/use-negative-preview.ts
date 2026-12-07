@@ -30,9 +30,10 @@ export function useNegativePreview(
   const previewPositive =
     conversion && 'image' in conversion ? conversion : undefined;
   const automaticAnalysis = previewPositive?.defaultAnalysis;
+  const rawMatch = previewPositive?.rawMatch;
   const fullAdjustments = useMemo(
-    () => ({ ...adjustments, automaticAnalysis }),
-    [adjustments, automaticAnalysis],
+    () => ({ ...adjustments, automaticAnalysis, rawMatch }),
+    [adjustments, automaticAnalysis, rawMatch],
   );
   const [detailFile, setDetailFile] = useState<File>();
   const needsRawDetail = !!rawFile && detailFile === rawFile;
@@ -63,7 +64,8 @@ export function useNegativePreview(
     rendered.whitePoint === adjustments.whitePoint &&
     rendered.midtoneGamma === adjustments.midtoneGamma &&
     rendered.vignette === adjustments.vignette &&
-    rendered.bypassInversion === adjustments.bypassInversion;
+    rendered.bypassInversion === adjustments.bypassInversion &&
+    rendered.rawDecoder === adjustments.rawDecoder;
   const previewHasCurrentBase =
     previewPositive && hasCurrentCalibration(previewPositive.adjustments);
   const fullHasCurrentBase =

@@ -1,3 +1,5 @@
+import { readRawJpegReference } from './raw-jpeg-reference';
+import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
@@ -49,6 +51,7 @@ export async function renderPhotoExport({
   signal.throwIfAborted();
   let linearPpm: ArrayBuffer | undefined;
   let previewPpm: ArrayBuffer | undefined;
+  let jpegReference: File | undefined;
   if (isRawSource(file)) {
     const decode = platform().decodeRawPhotoLinearFull;
     if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');
@@ -56,16 +59,20 @@ export async function renderPhotoExport({
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
+      const reference =
+        adjustments.bypassInversion &&
+        (adjustments.rawDecoder ?? defaultRawDecoder).matchBrightness
+          ? await readRawJpegReference(file)
+          : undefined;
       const needAuto =
         !adjustments.bypassInversion && !adjustmentAnalysis(adjustments);
       const previewDecode = platform().decodeRawPhotoLinear;
-      if (needAuto && !previewDecode)
+      if ((needAuto || reference) && !previewDecode)
         throw Error('Linear RAW decoding is unavailable.');
-      const preview = needAuto
-        ? await previewDecode!(bytes, signal)
-        : undefined;
+      const preview =
+        needAuto || reference ? await previewDecode!(bytes, signal) : undefined;
       signal.throwIfAborted();
-      return { preview, full: await decode(bytes, signal) };
+      return { preview, reference, full: await decode(bytes, signal) };
     });
     rawExportQueue = pending.then(
       () => {},
@@ -74,6 +81,7 @@ export async function renderPhotoExport({
     const decoded = await pending;
     linearPpm = decoded.full;
     previewPpm = decoded.preview;
+    jpegReference = decoded.reference;
     signal.throwIfAborted();
   }
   return new Promise((resolve, reject) => {
@@ -104,6 +112,7 @@ export async function renderPhotoExport({
     const input = {
       ...(linearPpm ? { linearPpm } : { file }),
       previewPpm,
+      jpegReference,
       format,
       quality,
       compression,
