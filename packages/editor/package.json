@@ -1,7 +1,7 @@
 {
   "name": "@framelab/editor",
   "private": true,
-  "version": "0.1.2-beta",
+  "version": "0.2.0-beta",
   "type": "module",
   "scripts": {},
   "dependencies": {

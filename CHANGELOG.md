@@ -2,14 +2,13 @@
 
 ## Unreleased
 
+## [0.2.0-beta] - 2026-12-08
+
 ### Added
 
 - Magnify the area under the pointer while sampling a photo below 200% zoom.
-
 - Match RAW preview and export brightness, contrast, and color to an embedded RAW preview, with a manual baseline exposure control and a draggable split preview comparing the embedded raster with RAW decoder output. Apply RAW decoder corrections before negative conversion and other edits.
-
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.
-
 - Darken or brighten the edges of a frame by up to 4 EV using manually defined exposure bounds, two draggable radius guides, and a centered Amount slider. Hide the guides from the photo viewport or the sidebar. The correction stays aligned with the scan through crop and orientation changes and applies to exports.
 - Save vignette settings in `.framelab` edit files. Earlier versions reject edit files that contain vignette settings.
 
@@ -17,9 +16,7 @@
 
 - Copy settings across editing modules, including geometry, input levels, vignette correction, RAW Decoder, and reusable metadata. Pasting enables the modules that receive settings.
 - Open older RAW edit files with embedded-preview matching off when no value was saved. New saves record the RAW Decoder settings explicitly.
-
 - Recompute picked photo samples and analysis areas from their saved locations when the input changes. Older edit files with saved coordinates are migrated on load. Earlier versions cannot read edit files containing the new sample fields.
-
 - Place Orientation and Crop after Negative Conversion in the sidebar and Copy settings so you can prepare the frame before adjusting color and tone.
 - Open Crop by default in the photo sidebar.
 - Show what each sidebar module switch does on hover or keyboard focus.
@@ -33,12 +30,10 @@
 - Use consistent spacing between sections in the photo sidebar.
 - Prevent text selection while dragging the RAW comparison divider.
 - Allow JPG and PNG import over LAN HTTP and explain the secure-origin requirement for web RAW import.
-
 - Preserve inversion calibration when Input Levels is disabled.
 - Use the preview calibration source for full-resolution RAW previews and exports.
-
 - Keep the other vignette radius fixed when moving either guide or sidebar slider.
-- Enable modules that receive pasted settings and clear stale sample markers when the pasted color balance changes.
+- Clear stale sample markers when the pasted color balance changes.
 - Match the preview background in JPEG and TIFF exports of transparent scans and preserve transparency in PNG.
 - Match the orientation of embedded previews to portrait RAWs and preserve their aspect ratio in the workspace.
 
