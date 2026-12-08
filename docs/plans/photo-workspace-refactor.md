@@ -202,23 +202,19 @@ bez zapisywania pustego ZIP.
 
 ## Stan odbioru
 
-- Etap 1 zaimplementowany. TypeScript przeszedł. AC-01 czeka na odbiór ręczny.
-- Etap 2 zaimplementowany. TypeScript, lint zmienionych plików i kontrola
-  tokenów przeszły. AC-02 czeka na odbiór ręczny.
-- Etap 3 zaimplementowany. TypeScript i lint zmienionych plików przeszły.
-  AC-03 czeka na odbiór ręczny.
-- Etap 4 zaimplementowany. TypeScript i lint zmienionych plików przeszły.
-  AC-04 czeka na porównanie obrazów z bazą.
-- Etap 5 zaimplementowany. TypeScript, lint całego repozytorium i kontrola
-  tokenów przeszły. AC-05 i AC-06 czekają na odbiór ręczny.
+Wszystkie pięć etapów zaimplementowano. Odbiór ręczny AC-01–AC-06 pozostaje
+otwarty dla webu i desktopu.
 
-Przy odbiorze etapów 2–4 sprawdź też granice zależności w diffie: widok
-rysuje wykres z gotowych danych i przekazuje zdarzenia, hook koordynuje pracę,
-a pomiar histogramu, przeliczanie punktów obrazu, kalibracja i render pikseli
-mają wejścia w modułach TS.
-Ręczny odbiór wspólnych interakcji obejmuje web i desktop. Odbiór bieżącego kandydata
-`0.2.0-beta` ma [osobny plan](release-0.2.0-beta.md). Przy weryfikacji wydania
-z refaktorem sprawdź jego konkretny build webowy i gotowe paczki macOS, Windows
-i Linux. Brak pliku referencyjnego, możliwości
-odtworzenia błędu lub środowiska odnotuj przy odpowiednim AC jako zakres
-oczekujący na sprawdzenie.
+- TypeScript, lint całego repozytorium i kontrola tokenów przeszły.
+- Vitest zakończył 578 testów pomyślnie. Chromium zakończył 4 scenariusze E2E
+  pomyślnie po dostosowaniu selektora metadanych i nazw eksportu w teście
+  do zachowania aplikacji.
+- Kompilacja desktopu i test sesji fotograficznej Electron na macOS przeszły.
+- Sześć scen wizualnych Chromium dotarło do porównania. Brak plików
+  referencyjnych macOS uniemożliwił porównanie obrazów.
+- Do ręcznego odbioru pozostaje także porównanie z bazą na rzeczywistym
+  pionowym RAW i półprzezroczystym PNG z AC-04.
+
+Przy weryfikacji wydania z refaktorem sprawdź jego konkretny build webowy
+i gotowe paczki macOS, Windows i Linux. Kandydat `0.2.0-beta` ma
+[osobny plan odbioru](release-0.2.0-beta.md).

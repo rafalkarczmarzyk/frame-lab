@@ -83,7 +83,7 @@ test('exports a cropped 16-bit TIFF and preserves individual frame settings in Z
   await page.getByRole('option', { name: '1:1', exact: true }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.locator('details[data-section="metadata"] > summary').click();
-  await page.getByRole('switch', { name: 'Override metadata' }).click();
+  await page.getByRole('switch', { name: 'Metadata enabled' }).click();
   await page
     .getByRole('combobox', { name: 'Camera' })
     .fill('FrameLab Test Camera');
@@ -115,11 +115,11 @@ test('exports a cropped 16-bit TIFF and preserves individual frame settings in Z
   ]);
   const entries = readZip(await readFile(await archive.path()));
   expect([...entries.keys()]).toEqual([
-    'frame-1-positive.tif',
-    'frame-2-positive.tif',
+    'frame-1-scan.tif',
+    'frame-2-scan.tif',
   ]);
-  expect(readTiff(entries.get('frame-1-positive.tif')!)).toEqual(tiff);
-  expect(readTiff(entries.get('frame-2-positive.tif')!)).toEqual({
+  expect(readTiff(entries.get('frame-1-scan.tif')!)).toEqual(tiff);
+  expect(readTiff(entries.get('frame-2-scan.tif')!)).toEqual({
     width: 100,
     height: 160,
     bits: [16, 16, 16],
