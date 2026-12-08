@@ -8,7 +8,6 @@ import {
   type ColorPickerMode,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
-import { fullCrop } from '../../../../core/src/frame-crop';
 import type { PhotoModule } from '../../../../core/src/photo-modules';
 import {
   vignetteRange,
@@ -18,6 +17,7 @@ import { type CropPreviewAnchor } from './crop-preview';
 import { type LoadedPhoto } from './load-photo';
 import type { AreaDraft, Preview, VignetteDraft } from './photo-sidebar-types';
 import { type CropSettings } from './use-frame-edits';
+import { defaultVignette, vignetteControls } from './vignette-controls';
 import { type VignetteControl } from './vignette-guides';
 export function VignetteSection({
   photo,
@@ -198,14 +198,3 @@ export function VignetteSection({
     </>
   );
 }
-const defaultVignette: VignetteCorrection = {
-  bounds: { rect: fullCrop, angle: 0 },
-  amount: 0,
-  startRadius: 50,
-  fullStrengthRadius: 100,
-};
-const vignetteControls = [
-  ['amount', 'Amount', 'EV'],
-  ['startRadius', 'Start Radius', '%'],
-  ['fullStrengthRadius', 'Full Strength Radius', '%'],
-] as const;

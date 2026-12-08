@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { type VignetteCorrection } from '../../../../core/src/vignette';
 import {
-  vignetteGeometry,
-  vignetteRange,
-  type VignetteCorrection,
-} from '../../../../core/src/vignette';
+  projectVignetteGuides,
+  vignetteGuideValue,
+  type CropTransform,
+  type Size,
+  type VignetteControl,
+} from './vignette-guide-geometry';
 
-export type VignetteControl = 'startRadius' | 'fullStrengthRadius' | 'amount';
+export type { VignetteControl } from './vignette-guide-geometry';
 
 type GuideInteraction = {
   begin(field: VignetteControl): void;
@@ -27,18 +30,6 @@ const rings = [
     direction: -1,
   },
 ] as const;
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.max(min, Math.min(max, value));
-
-type Size = { width: number; height: number };
-type CropTransform = {
-  x: number;
-  y: number;
-  rotation: number;
-  offsetX: number;
-  offsetY: number;
-};
 
 export function VignetteGuides({
   correction,
@@ -73,60 +64,25 @@ export function VignetteGuides({
     },
     [],
   );
-  const { bounds, startRadius, fullStrengthRadius, amount } = correction;
-  const { centerX, centerY, cornerRadius } = vignetteGeometry(
-    bounds,
-    scan.width,
-    scan.height,
-  );
-  const radians = ((crop?.rotation ?? 0) * Math.PI) / 180;
-  const dx = centerX - (crop?.offsetX ?? 0);
-  const dy = centerY - (crop?.offsetY ?? 0);
-  const x =
-    view.x +
-    view.scale *
-      ((crop?.x ?? 0) + dx * Math.cos(radians) - dy * Math.sin(radians));
-  const y =
-    view.y +
-    view.scale *
-      ((crop?.y ?? 0) + dx * Math.sin(radians) + dy * Math.cos(radians));
-  const halfWidth = (bounds.rect.width * scan.width * view.scale) / 2;
-  const halfHeight = (bounds.rect.height * scan.height * view.scale) / 2;
-  const radius = (cornerRadius * view.scale) / 100;
-  const angle = bounds.angle + (crop?.rotation ?? 0);
-  const diagonalX = halfWidth * 1.4;
-  const diagonalY = halfHeight * 1.4;
-  const angleRadians = (angle * Math.PI) / 180;
-  const diagonal = {
-    x:
-      (halfWidth * Math.cos(angleRadians) -
-        halfHeight * Math.sin(angleRadians)) /
-      (100 * radius),
-    y:
-      (halfWidth * Math.sin(angleRadians) +
-        halfHeight * Math.cos(angleRadians)) /
-      (100 * radius),
-  };
-  const diagonalPoint = (percent: number) => ({
-    x: diagonal.x * radius * percent,
-    y: diagonal.y * radius * percent,
-  });
-  const start = diagonalPoint(startRadius);
-  const end = diagonalPoint(fullStrengthRadius);
-  const visibleLeft = Math.max(0, view.x);
-  const visibleRight = Math.min(
-    viewport.width,
-    view.x + image.width * view.scale,
-  );
-  const visibleBottom = Math.min(
-    viewport.height,
-    view.y + image.height * view.scale,
-  );
+  const { amount } = correction;
+  const {
+    x,
+    y,
+    halfWidth,
+    halfHeight,
+    radius,
+    angle,
+    diagonalX,
+    diagonalY,
+    diagonal,
+    start,
+    end,
+    visibleLeft,
+    visibleRight,
+    visibleBottom,
+    thumb,
+  } = projectVignetteGuides(correction, scan, image, viewport, view, crop);
   const formattedAmount = `${amount.toFixed(2)} EV`;
-  const amountMax = vignetteRange.amount.max;
-  const thumb = diagonalPoint(
-    startRadius + ((fullStrengthRadius - startRadius) * amount) / amountMax,
-  );
   const svg = useRef<SVGSVGElement>(null);
 
   const pointer = (event: PointerEvent<SVGElement>) => {
@@ -141,22 +97,10 @@ export function VignetteGuides({
     point: { x: number; y: number },
     offset: number,
   ) => {
-    if (field === 'amount') {
-      const along = (point.x * diagonal.x + point.y * diagonal.y) / radius;
-      const fraction = clamp(
-        (along - startRadius) / (fullStrengthRadius - startRadius),
-        0,
-        1,
-      );
-      const step = vignetteRange.amount.step;
-      interaction?.change(
-        field,
-        Number((Math.round((fraction * amountMax) / step) * step).toFixed(2)),
-      );
-      return;
-    }
-    const percent = Math.round(Math.hypot(point.x, point.y) / radius + offset);
-    interaction?.change(field, percent);
+    interaction?.change(
+      field,
+      vignetteGuideValue(field, point, offset, radius, diagonal, correction),
+    );
   };
   const startDrag = (
     event: PointerEvent<SVGElement>,

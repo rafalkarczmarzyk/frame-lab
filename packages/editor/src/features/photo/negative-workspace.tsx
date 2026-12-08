@@ -1,27 +1,21 @@
 import { AppMenu } from '@/components/layout/app-menu';
 import { EditorWorkspace } from '@/components/layout/editor-workspace';
 import { SidebarSection } from '@/components/layout/sidebar-section';
-import {
-  AppNotification,
-  AppNotificationStack,
-} from '@/components/ui/app-notification';
 import { Button } from '@/components/ui/button';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { IconButton } from '@/components/ui/icon-button';
 import { RangeField } from '@/components/ui/range-field';
 import { SplitButton } from '@/components/ui/split-button';
-import { platform } from '@/lib/platform';
 import type Konva from 'konva';
 import {
   ChartNoAxesColumn,
-  Check,
-  CircleAlert,
   Download,
   LoaderCircle,
   Pipette,
   RotateCcw,
 } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import {
   useCallback,
   useEffect,
@@ -33,11 +27,9 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Image as CanvasImage, Group, Layer, Rect, Stage } from 'react-konva';
 import {
   adjustmentAnalysis,
   decodeInputLevel,
-  defaultAnalysisArea,
   defaultNegativeAdjustments,
   effectiveTonalRange,
   linearScanLevels,
@@ -52,13 +44,6 @@ import {
   defaultColorPreset,
   parseColorPreset,
 } from '../../../../core/src/color-presets';
-import {
-  fullCrop,
-  mapCrop,
-  orientedCropGeometry,
-  type CropRect,
-  type FrameCrop,
-} from '../../../../core/src/frame-crop';
 import type {
   AutoEnablePhotoModule,
   PhotoModule,
@@ -67,17 +52,11 @@ import {
   changeOrientation,
   orientationFlips,
   orientedSize,
-  orientPoint,
   originalOrientation,
-  unorientPoint,
   type OrientationAction,
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
 import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
-import {
-  vignetteRange,
-  type VignetteCorrection,
-} from '../../../../core/src/vignette';
 import { ColorPresetStore } from '../presets/color-preset-store';
 import { PresetLibraryControls } from '../presets/preset-controls';
 import { adjustmentSections } from './adjustment-sections';
@@ -88,22 +67,14 @@ import {
   type CopySetting,
 } from './copy-photo-settings';
 import { CopySettingsDialog } from './copy-settings-dialog';
-import { CropOverlay } from './crop-overlay';
-import {
-  cropFromPreview,
-  previewCrop,
-  type CropPreviewAnchor,
-} from './crop-preview';
-import { EmptyPhotoCanvas } from './empty-workspace';
 import type { NegativeRollExportOptions } from './export-negative-roll';
 import { CropSection, OrientationSection } from './frame-geometry-sections';
 import { HistoryControls } from './history-controls';
 import { InputLevelsSection } from './input-levels-section';
 import { isRawSource, type LoadedPhoto } from './load-photo';
 import { NegativeConversionSection } from './negative-conversion-section';
-import { PhotoDropOverlay } from './photo-drop-overlay';
-import { PhotoHistogram } from './photo-histogram';
-import { PhotoLoadingIndicator } from './photo-loading-indicator';
+import { PhotoCanvas } from './photo-canvas';
+import { photoSamplePoint } from './photo-sample-point';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
   ExportSettingsSection,
@@ -112,47 +83,21 @@ import {
   PhotoSidebar,
 } from './photo-sidebar';
 import { PhotoZoomSlider } from './photo-zoom-slider';
-import pipetteCursorSvg from './pipette-cursor.svg?raw';
 import { RawDecoderSection } from './raw-decoder-section';
 import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import { renderPhotoOverview } from './render-photo-overview';
 import { useColorNegative } from './use-color-negative';
-import { type CropSettings, type useFrameEdits } from './use-frame-edits';
+import { type useFrameEdits } from './use-frame-edits';
 import { useNegativePreview } from './use-negative-preview';
 import { usePhotoExport } from './use-photo-export';
+import { usePhotoGeometryTools } from './use-photo-geometry-tools';
+import { usePhotoHistoryCommands } from './use-photo-history-commands';
 import { usePhotoView } from './use-photo-view';
 import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
-import { VignetteGuides, type VignetteControl } from './vignette-guides';
+import { pickerButtonClassName } from './vignette-controls';
 import { VignetteSection } from './vignette-section';
 
 const fitMargin = 16;
-const defaultVignette: VignetteCorrection = {
-  bounds: { rect: fullCrop, angle: 0 },
-  amount: 0,
-  startRadius: 50,
-  fullStrengthRadius: 100,
-};
-const vignetteControls = [
-  ['amount', 'Amount', 'EV'],
-  ['startRadius', 'Start Radius', '%'],
-  ['fullStrengthRadius', 'Full Strength Radius', '%'],
-] as const;
-const pipetteCursor = `url("${new URL('./pipette-cursor.svg', import.meta.url).href}") 8 8, crosshair`;
-const neutralSampleCursors = [
-  'M25 4l2-2v7m-2 0h4',
-  'M24 4l2-2h2l1 1v2l-5 3v1h5',
-].map((digit) => {
-  const svg = pipetteCursorSvg
-    .replace('width="32"', 'width="38"')
-    .replace('viewBox="0 0 32 32"', 'viewBox="0 0 38 32"')
-    .replace(
-      '</svg>',
-      `<g transform="translate(6 0)"><path d="${digit}" stroke="black" stroke-width="3"/><path d="${digit}" stroke="white"/></g></svg>`,
-    );
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 8 8, crosshair`;
-});
-const pickerButtonClassName =
-  'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 const emptyDimensions = { width: 1000, height: 1000 };
 
 export interface PhotoFeedback {
@@ -234,7 +179,6 @@ export function NegativeWorkspace({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
-  const overviewStart = useRef({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [histogramVisible, setHistogramVisible] = useState(false);
   const [resetAdjustmentsKey, setResetAdjustmentsKey] = useState<string | null>(
@@ -572,120 +516,58 @@ export function NegativeWorkspace({
   );
   const { width, height } = dimensions;
   const viewport = size;
-  const [cropDraft, setCropDraft] = useState<
-    (CropSettings & { key: string; previewAnchor?: CropPreviewAnchor }) | null
-  >(null);
-  const editingCrop =
-    cropDraft?.key === documentKey && !loading ? cropDraft : null;
-  const vignette = adjustments.vignette ?? defaultVignette;
-  const vignetteScope = useMemo(
-    () => ({ documentKey, loading, bounds: vignette.bounds }),
-    [documentKey, loading, vignette.bounds],
-  );
-  const [vignetteDraft, setVignetteDraft] = useState<{
-    scope: typeof vignetteScope;
-    bounds: FrameCrop;
-  }>();
-  const editingVignette =
-    vignetteDraft?.scope === vignetteScope ? vignetteDraft : undefined;
-  const [showVignetteGuides, setShowVignetteGuides] = useState(false);
-  useEffect(() => {
-    if (!editingVignette) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented)
-        setVignetteDraft(undefined);
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [editingVignette]);
-  const changeVignette = (field: VignetteControl, value: number) => {
-    if (field === 'startRadius')
-      value = Math.max(
-        0,
-        Math.min(value, Math.floor(vignette.fullStrengthRadius - 1)),
-      );
-    if (field === 'fullStrengthRadius')
-      value = Math.min(
-        vignetteRange.radius.max,
-        Math.max(value, Math.ceil(vignette.startRadius + 1)),
-      );
-    if (vignette[field] === value) return;
-    adjust({ vignette: { ...vignette, [field]: value } });
-  };
-  const areaScope = useMemo(
-    () => ({
-      documentKey,
-      negativeConversion,
-      loading,
-      source: photo?.sourceFile,
-      filmBasePoint: adjustments.filmBasePoint,
-      referenceExponent: adjustments.referenceExponent,
-      analysisArea: adjustments.analysisArea,
-      neutralPoints: adjustments.neutralPoints,
-    }),
-    [
-      documentKey,
-      negativeConversion,
-      loading,
-      photo?.sourceFile,
-      adjustments.filmBasePoint,
-      adjustments.referenceExponent,
-      adjustments.analysisArea,
-      adjustments.neutralPoints,
-    ],
-  );
-  const [areaDraft, setAreaDraft] = useState<{
-    scope: typeof areaScope;
-    original: FrameCrop;
-    area?: FrameCrop;
-    edited?: boolean;
-  }>();
-  const editingArea =
-    !loading && areaDraft?.scope === areaScope ? areaDraft : undefined;
-  const cancelArea = useCallback(() => setAreaDraft(undefined), [setAreaDraft]);
-  useEffect(() => {
-    if (!editingArea) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') cancelArea();
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [editingArea, cancelArea]);
-  const analysisDimensions =
-    previewPositive?.sourceDimensions ?? sourceDimensions;
-  const defaultArea = defaultAnalysisArea(
-    analysisDimensions.width,
-    analysisDimensions.height,
-  );
-  const draftArea = editingArea?.area ?? defaultArea;
-  const previousArea = editingArea?.original ?? defaultArea;
-  const showPreviousArea =
-    !!editingArea?.edited &&
-    (Math.abs(draftArea.angle - previousArea.angle) > 1e-8 ||
-      (['x', 'y', 'width', 'height'] as const).some(
-        (field) =>
-          Math.abs(draftArea.rect[field] - previousArea.rect[field]) > 1e-8,
-      ));
-  const rotateAnalysisArea = (angle: number) => {
-    if (!editingArea) return;
-    setAreaDraft({
-      ...editingArea,
-      edited: true,
-      area: {
-        ...draftArea,
-        angle: angle * (orientation.mirrored ? -1 : 1),
-      },
-    });
-  };
-  const saveAnalysisArea = () => {
-    if (!editingArea) return;
-    adjust(
-      { analysisArea: editingArea.area },
-      documentKey,
-      'Change analysis area',
-    );
-    cancelArea();
-  };
+  const {
+    setCropDraft,
+    editingCrop,
+    vignette,
+    vignetteScope,
+    setVignetteDraft,
+    editingVignette,
+    showVignetteGuides,
+    setShowVignetteGuides,
+    changeVignette,
+    areaScope,
+    setAreaDraft,
+    editingArea,
+    cancelArea,
+    defaultArea,
+    draftArea,
+    previousArea,
+    showPreviousArea,
+    rotateAnalysisArea,
+    saveAnalysisArea,
+    displayCrop,
+    sourceCrop,
+    displayedVignette,
+    cropGeometry,
+    cropped,
+    output,
+    cropCenterX,
+    cropCenterY,
+    cropAngle,
+    draftAngle,
+    draftPreview,
+    rotateCropDraft,
+    ratioFor,
+    changeCropRatio,
+    saveCrop,
+  } = usePhotoGeometryTools({
+    documentKey,
+    loading,
+    adjustments,
+    adjust,
+    negativeConversion,
+    photo,
+    previewPositive,
+    sourceDimensions,
+    orientation,
+    crop,
+    width,
+    height,
+    dimensions,
+    savedCrop,
+    setCrop,
+  });
   const setFilmBasePoint = (point?: NeutralPoint) => {
     commitEdit();
     adjust(
@@ -694,99 +576,6 @@ export function NegativeWorkspace({
       point ? 'Sample film base' : 'Clear film base',
     );
   };
-  const displayCrop = (rect: CropRect) =>
-    mapCrop(rect, (point) => orientPoint(point, orientation));
-  const sourceCrop = (rect: CropRect) =>
-    mapCrop(rect, (point) => unorientPoint(point, orientation));
-  const vignetteBounds = editingVignette?.bounds ?? vignette.bounds;
-  const displayedVignette = {
-    ...vignette,
-    bounds: {
-      rect: displayCrop(vignetteBounds.rect),
-      angle: vignetteBounds.angle * (orientation.mirrored ? -1 : 1),
-    },
-  };
-  const cropGeometry = useMemo(
-    () => orientedCropGeometry(sourceDimensions, orientation, crop),
-    [sourceDimensions, orientation, crop],
-  );
-  const cropped =
-    !editingCrop &&
-    !editingArea &&
-    !editingVignette &&
-    (crop.rect !== fullCrop || crop.angle !== 0);
-  const output = useMemo(
-    () => ({
-      width: cropped ? cropGeometry.width : width,
-      height: cropped ? cropGeometry.height : height,
-    }),
-    [cropped, cropGeometry, width, height],
-  );
-  const {
-    centerX: cropCenterX,
-    centerY: cropCenterY,
-    angle: cropAngle,
-  } = cropGeometry;
-  const draftAngle =
-    (editingCrop?.angle ?? 0) * (orientation.mirrored ? -1 : 1);
-  const draftPreview = editingCrop
-    ? previewCrop(
-        displayCrop(editingCrop.rect),
-        -draftAngle,
-        dimensions,
-        editingCrop.previewAnchor,
-      )
-    : undefined;
-  const rotateCropDraft = (angle: number) => {
-    setCropDraft({
-      ...(editingCrop ?? savedCrop),
-      key: documentKey,
-      angle: angle * (orientation.mirrored ? -1 : 1),
-      previewAnchor: draftPreview && {
-        source: draftPreview.sourceCenter,
-        view: draftPreview.viewCenter,
-      },
-    });
-  };
-  const ratioFor = (settings: CropSettings) => {
-    if (settings.proportion === 'free') return undefined;
-    if (settings.proportion === 'original') return width / height;
-    const [w = 1, h = 1] = settings.proportion.split(':').map(Number);
-    return settings.swapped ? h / w : w / h;
-  };
-  const changeCropRatio = (settings: CropSettings) => {
-    const ratio = ratioFor(settings);
-    const rect = displayCrop(settings.rect);
-    if (!ratio) {
-      setCropDraft({ ...settings, key: documentKey });
-      return;
-    }
-    const normalized = (ratio * height) / width;
-    const w = Math.min(rect.width, rect.height * normalized);
-    const h = w / normalized;
-    setCropDraft({
-      ...settings,
-      key: documentKey,
-      rect: sourceCrop({
-        x: rect.x + (rect.width - w) / 2,
-        y: rect.y + (rect.height - h) / 2,
-        width: w,
-        height: h,
-      }),
-    });
-  };
-  const saveCrop = (settings: CropSettings) => {
-    setCrop(settings);
-    setCropDraft(null);
-  };
-  useEffect(() => {
-    if (!editingCrop) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCropDraft(null);
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [editingCrop]);
   const disabled = !photo || loading || !ready || exporting;
   const moduleSwitchDisabled =
     disabled || !!editingCrop || !!editingArea || !!editingVignette;
@@ -893,29 +682,7 @@ export function NegativeWorkspace({
       : photo?.image;
   // Keep the decoded scan visible until the developed preview is ready.
   const displayImage = positive?.image ?? image;
-  // Keep the matte inside the image edge so the two rasterized bounds
-  // cannot reveal a bright fringe when the image falls between device pixels.
-  const matteInset = 1 / (scale * pixelRatio);
-  const showMatte =
-    photo?.mayHaveTransparency && matteInset * 2 < Math.min(width, height);
   const displayCropTransform = cropped;
-  const imageTransform = displayCropTransform
-    ? {
-        x: output.width / 2,
-        y: output.height / 2,
-        rotation: -cropAngle,
-        offsetX: cropCenterX,
-        offsetY: cropCenterY,
-      }
-    : draftPreview
-      ? {
-          x: draftPreview.anchor.view.x * width,
-          y: draftPreview.anchor.view.y * height,
-          rotation: -draftAngle,
-          offsetX: draftPreview.anchor.source.x * width,
-          offsetY: draftPreview.anchor.source.y * height,
-        }
-      : undefined;
   const compareImage =
     compareRequested &&
     comparisonRaw &&
@@ -927,74 +694,75 @@ export function NegativeWorkspace({
     !editingVignette
       ? embeddedJpeg
       : undefined;
-  const renderSource = (
-    source: CanvasImageSource | undefined,
-    embedded = false,
-  ) => {
-    const { width: sourceWidth, height: sourceHeight } = sourceDimensions;
-    let crop:
-      { x: number; y: number; width: number; height: number } | undefined;
-    if (
-      embedded &&
-      (source instanceof ImageBitmap || source instanceof HTMLImageElement)
-    ) {
-      const imageWidth =
-        source instanceof HTMLImageElement ? source.naturalWidth : source.width;
-      const imageHeight =
-        source instanceof HTMLImageElement
-          ? source.naturalHeight
-          : source.height;
-      const aspect = sourceWidth / sourceHeight;
-      const cropWidth = Math.min(imageWidth, imageHeight * aspect);
-      const cropHeight = Math.min(imageHeight, imageWidth / aspect);
-      crop = {
-        x: (imageWidth - cropWidth) / 2,
-        y: (imageHeight - cropHeight) / 2,
-        width: cropWidth,
-        height: cropHeight,
-      };
-    }
-    return (
-      <Group
-        x={width / 2}
-        y={height / 2}
-        scaleX={orientation.mirrored ? -1 : 1}
-      >
-        <Group rotation={orientation.quarterTurns * 90}>
-          <CanvasImage
-            image={source}
-            x={-sourceWidth / 2}
-            y={-sourceHeight / 2}
-            width={sourceWidth}
-            height={sourceHeight}
-            crop={crop}
-          />
-        </Group>
-      </Group>
-    );
-  };
-  const displayScale = scale;
-  const displayX = x;
-  const displayY = y;
-  const comparisonWidth = displaySize.width * displayScale;
-  const comparisonX = displayX + (comparisonWidth * comparisonSplit) / 100;
-  const comparisonTop = Math.max(0, displayY);
-  const comparisonBottom = Math.min(
-    viewport.height,
-    displayY + displaySize.height * displayScale,
-  );
-  const comparisonLabelTop = comparisonTop + 16;
-  const comparisonLabels = (
-    [
-      [embeddedSideLabel, displayX, comparisonX],
-      ['RAW', comparisonX, displayX + comparisonWidth],
-    ] as const
-  ).map(([label, start, end]) => {
-    const left = Math.max(0, start);
-    return { label, left, width: Math.min(viewport.width, end) - left };
-  });
   const updateComparisonSplit = (value: number) =>
     setComparisonSplit(Math.max(0, Math.min(100, Math.round(value))));
+  const pickPhotoSample = (event: MouseEvent<HTMLDivElement>) => {
+    if (
+      editingCrop ||
+      editingArea ||
+      editingVignette ||
+      (!pickingFilmBase && !activeColorPicker && !neutralPicker)
+    )
+      return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const localX = event.clientX - rect.left;
+    const localY = event.clientY - rect.top;
+    const source = photoSamplePoint({
+      local: { x: localX, y: localY },
+      view: { x, y, scale },
+      viewport,
+      output,
+      scan: dimensions,
+      crop: cropped ? cropGeometry : undefined,
+      orientation,
+      revealFilmEdge: pickingFilmBase,
+      canMapSource: pickingFilmBase || !!positive,
+    });
+    if (source === undefined) return;
+    if (!source) {
+      showPhotoFeedback(
+        pickingFilmBase
+          ? 'Click inside the scan on the unexposed film edge.'
+          : 'Click inside the photo to sample a color.',
+        'error',
+      );
+      return;
+    }
+    if (pickingFilmBase) {
+      setFilmBasePoint(source);
+      return;
+    }
+    if (!positive) return;
+    if (neutralPicker) {
+      if (!neutralPicker.first) {
+        setNeutralPicker({ first: source });
+        return;
+      }
+      commitEdit();
+      adjust(
+        {
+          neutralPoints: [neutralPicker.first, source],
+          redRatio: 1,
+          blueRatio: 1,
+        },
+        documentKey,
+        'Sample neutral spots',
+      );
+      setNeutralPicker({});
+      return;
+    }
+    if (!activeColorPicker) return;
+    commitEdit();
+    adjust(
+      {
+        colorSample: { mode: activeColorPicker, point: source },
+        temperature: 0,
+        tint: 0,
+      },
+      documentKey,
+      'Sample color',
+    );
+  };
   const [croppedOverview, setCroppedOverview] = useState('');
   const overviewSource = positive?.image;
   useEffect(() => {
@@ -1033,76 +801,11 @@ export function NegativeWorkspace({
     !!editingCrop ||
     !!editingArea ||
     !!editingVignette;
-  const historyCommand = useRef({ historyDisabled, restoreHistory });
-  useLayoutEffect(() => {
-    historyCommand.current = { historyDisabled, restoreHistory };
-  }, [historyDisabled, restoreHistory]);
-  useEffect(() => {
-    const run = (direction: 'undo' | 'redo') => {
-      const command = historyCommand.current;
-      if (!command.historyDisabled) command.restoreHistory(direction);
-    };
-    const allowsTextUndo = (target: EventTarget | null) =>
-      target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLInputElement &&
-          ![
-            'number',
-            'range',
-            'color',
-            'checkbox',
-            'radio',
-            'button',
-            'file',
-          ].includes(target.type)));
-    const keydown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        !(event.metaKey || event.ctrlKey)
-      )
-        return;
-      const key = event.key.toLowerCase();
-      const direction =
-        key === 'z'
-          ? event.shiftKey
-            ? 'redo'
-            : 'undo'
-          : key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey
-            ? 'redo'
-            : null;
-      if (
-        !direction ||
-        allowsTextUndo(event.target) ||
-        (event.target instanceof Element && event.target.closest('dialog'))
-      )
-        return;
-      event.preventDefault();
-      run(direction);
-    };
-    window.addEventListener('keydown', keydown, true);
-    const unsubscribe = platform().onHistoryCommand?.((direction) => {
-      const target = document.activeElement;
-      if (target?.closest('dialog')) return;
-      if (allowsTextUndo(target)) document.execCommand(direction);
-      else run(direction);
-    });
-    return () => {
-      window.removeEventListener('keydown', keydown, true);
-      unsubscribe?.();
-    };
-  }, []);
-  const { canUndo, canRedo, undoLabel, redoLabel } = historyStatus;
-  useEffect(() => {
-    platform().updateHistoryMenu?.({
-      canUndo: canUndo && !historyDisabled,
-      canRedo: canRedo && !historyDisabled,
-      undoLabel,
-      redoLabel,
-    });
-  }, [canUndo, canRedo, undoLabel, redoLabel, historyDisabled]);
+  const { canUndo, canRedo, undoLabel, redoLabel } = usePhotoHistoryCommands(
+    historyDisabled,
+    restoreHistory,
+    historyStatus,
+  );
   const exportStatus = exporting
     ? 'Exporting…'
     : loading
@@ -1390,546 +1093,90 @@ export function NegativeWorkspace({
           </span>,
           exportTarget,
         )}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-workspace-base">
-        <div
-          ref={host}
-          data-photo-canvas
-          data-view-pan-intent={!!navigation.cursor}
-          data-view-scale={scale}
-          data-view-x={x}
-          data-view-y={y}
-          data-view-mode={fit ? 'fit' : 'manual'}
-          tabIndex={photo ? 0 : undefined}
-          aria-label="Photo viewport"
-          style={{
-            cursor:
-              navigation.cursor ??
-              (neutralPicker
-                ? neutralSampleCursors[neutralPicker.first ? 1 : 0]
-                : activeColorPicker || pickingFilmBase
-                  ? pipetteCursor
-                  : undefined),
-          }}
-          onClick={(event) => {
-            if (
-              editingCrop ||
-              editingArea ||
-              editingVignette ||
-              (!pickingFilmBase && !activeColorPicker && !neutralPicker)
-            )
-              return;
-            const rect = event.currentTarget.getBoundingClientRect();
-            const localX = event.clientX - rect.left;
-            const localY = event.clientY - rect.top;
-            const u = (localX - displayX) / (displaySize.width * displayScale);
-            const v = (localY - displayY) / (displaySize.height * displayScale);
-            if (
-              localX < 0 ||
-              localY < 0 ||
-              localX >= viewport.width ||
-              localY >= viewport.height ||
-              (!pickingFilmBase && (u < 0 || v < 0 || u >= 1 || v >= 1))
-            ) {
-              showPhotoFeedback(
-                pickingFilmBase
-                  ? 'Click inside the scan on the unexposed film edge.'
-                  : 'Click inside the photo to sample a color.',
-                'error',
-              );
-              return;
-            }
-            if (!pickingFilmBase && !positive) return;
-            const radians = (cropAngle * Math.PI) / 180;
-            const dx = (u - 0.5) * output.width;
-            const dy = (v - 0.5) * output.height;
-            const point = cropped
-              ? {
-                  x:
-                    (cropCenterX +
-                      dx * Math.cos(radians) -
-                      dy * Math.sin(radians)) /
-                    width,
-                  y:
-                    (cropCenterY +
-                      dx * Math.sin(radians) +
-                      dy * Math.cos(radians)) /
-                    height,
-                }
-              : { x: u, y: v };
-            if (point.x < 0 || point.x >= 1 || point.y < 0 || point.y >= 1) {
-              showPhotoFeedback(
-                pickingFilmBase
-                  ? 'Click inside the scan on the unexposed film edge.'
-                  : 'Click inside the photo to sample a color.',
-                'error',
-              );
-              return;
-            }
-            const source = unorientPoint(point, orientation);
-            if (pickingFilmBase) {
-              setFilmBasePoint(source);
-              return;
-            }
-            if (!positive) return;
-            if (neutralPicker) {
-              if (!neutralPicker.first) {
-                setNeutralPicker({ first: source });
-                return;
-              }
-              commitEdit();
-              adjust(
-                {
-                  neutralPoints: [neutralPicker.first, source],
-                  redRatio: 1,
-                  blueRatio: 1,
-                },
-                documentKey,
-                'Sample neutral spots',
-              );
-              setNeutralPicker({});
-              return;
-            }
-            if (!activeColorPicker) return;
-            commitEdit();
-            adjust(
-              {
-                colorSample: { mode: activeColorPicker, point: source },
-                temperature: 0,
-                tint: 0,
-              },
-              documentKey,
-              'Sample color',
-            );
-          }}
-          className={`relative flex min-h-[40vh] min-w-0 flex-1 flex-col overflow-hidden outline-none md:min-h-0 ${compareImage ? 'select-none' : ''}`}
-        >
-          {(neutralPicker
-            ? neutralPicker.first
-              ? [neutralPicker.first]
-              : adjustments.neutralPoints
-            : [
-                pickingFilmBase
-                  ? adjustments.filmBasePoint
-                  : activeColorPicker
-                    ? adjustments.colorSample?.mode === activeColorPicker
-                      ? adjustments.colorSample?.point
-                      : undefined
-                    : undefined,
-              ]
-          )?.map((point, index) => {
-            if (!point) return null;
-            const oriented = orientPoint(point, orientation);
-            let u = oriented.x;
-            let v = oriented.y;
-            if (displayCropTransform) {
-              const radians = (cropAngle * Math.PI) / 180;
-              const dx = u * width - cropCenterX;
-              const dy = v * height - cropCenterY;
-              u =
-                0.5 +
-                (dx * Math.cos(radians) + dy * Math.sin(radians)) /
-                  output.width;
-              v =
-                0.5 +
-                (-dx * Math.sin(radians) + dy * Math.cos(radians)) /
-                  output.height;
-            }
-            if (!pickingFilmBase && (u < 0 || u >= 1 || v < 0 || v >= 1))
-              return null;
-            return (
-              <span
-                key={index}
-                aria-hidden="true"
-                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-sample-marker-base ring-1 ring-sample-marker-ring"
-                style={{
-                  left: displayX + u * displaySize.width * displayScale,
-                  top: displayY + v * displaySize.height * displayScale,
-                }}
-              >
-                {neutralPicker && (
-                  <span className="absolute -top-2.5 left-2.5 text-xs leading-none font-semibold text-white [text-shadow:0_0_2px_black,0_1px_2px_black]">
-                    {index + 1}
-                  </span>
-                )}
-              </span>
-            );
-          })}
-          {photoFeedback && (
-            <div
-              key={photoFeedback.revision}
-              className="photo-settings-feedback"
-              data-tone={photoFeedback.tone}
-              role={photoFeedback.tone === 'error' ? 'alert' : 'status'}
-            >
-              <div className="settings-feedback-toast flex items-center gap-3 text-2xl font-medium">
-                {photoFeedback.tone === 'error' ? (
-                  <CircleAlert className="size-6 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Check className="size-6 shrink-0" aria-hidden="true" />
-                )}
-                <span>{photoFeedback.message}</span>
-              </div>
-            </div>
-          )}
-          {photo ? (
-            <>
-              {(detailLoading === photo || rawDetailPending) && (
-                <div
-                  role="status"
-                  className="pointer-events-none absolute bottom-3 right-3 z-20 w-40 rounded-md bg-panel-base px-3 py-2 text-xs text-content-primary"
-                >
-                  <p>Loading RAW detail…</p>
-                  <div
-                    aria-hidden="true"
-                    className="mt-1.5 h-1 overflow-hidden rounded-full bg-input-base"
-                  >
-                    <div className="h-full w-1/3 rounded-full bg-accent-color motion-safe:animate-[raw-detail-progress_1.2s_ease-in-out_infinite_alternate]" />
-                  </div>
-                </div>
-              )}
-              {loadingLabel && (
-                <PhotoLoadingIndicator
-                  label={loadingLabel}
-                  onCancel={onCancelLoading}
-                />
-              )}
-              {draggingPhoto && <PhotoDropOverlay />}
-              <div
-                role="img"
-                aria-label={
-                  compareImage
-                    ? `${embeddedLabel} on the left and RAW on the right: ${photo.document.photo.name}`
-                    : `Photo preview: ${photo.document.photo.name}`
-                }
-              >
-                <Stage width={size.width} height={size.height}>
-                  <Layer ref={layer} listening={false}>
-                    <Group
-                      x={displayX}
-                      y={displayY}
-                      scaleX={displayScale}
-                      scaleY={displayScale}
-                      clipWidth={
-                        pickingFilmBase || draftPreview
-                          ? undefined
-                          : displaySize.width
-                      }
-                      clipHeight={
-                        pickingFilmBase || draftPreview
-                          ? undefined
-                          : displaySize.height
-                      }
-                    >
-                      {displayCropTransform && (
-                        <Rect
-                          width={output.width}
-                          height={output.height}
-                          fill="black"
-                        />
-                      )}
-                      {draftPreview && (
-                        <Rect
-                          x={draftPreview.rect.x * width}
-                          y={draftPreview.rect.y * height}
-                          width={draftPreview.rect.width * width}
-                          height={draftPreview.rect.height * height}
-                          fill="black"
-                        />
-                      )}
-                      <Group {...imageTransform}>
-                        {showMatte && (
-                          <Rect
-                            x={matteInset}
-                            y={matteInset}
-                            width={width - matteInset * 2}
-                            height={height - matteInset * 2}
-                            fill={alphaMatte}
-                          />
-                        )}
-                        {renderSource(
-                          compareImage ? comparisonRaw?.image : displayImage,
-                          !compareImage && !positive && !!photo.embeddedPreview,
-                        )}
-                      </Group>
-                      {compareImage && (
-                        <>
-                          <Group
-                            clipWidth={
-                              (displaySize.width * comparisonSplit) / 100
-                            }
-                            clipHeight={displaySize.height}
-                          >
-                            {displayCropTransform && (
-                              <Rect
-                                width={output.width}
-                                height={output.height}
-                                fill="black"
-                              />
-                            )}
-                            <Group {...imageTransform}>
-                              {renderSource(compareImage, true)}
-                            </Group>
-                          </Group>
-                        </>
-                      )}
-                    </Group>
-                  </Layer>
-                </Stage>
-              </div>
-              {compareImage &&
-                comparisonLabelTop + 32 <= comparisonBottom &&
-                comparisonLabels.map(
-                  ({ label, left, width }) =>
-                    width >= 88 && (
-                      <div
-                        key={label}
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute z-10 flex px-4 ${label === 'RAW' ? 'justify-end' : ''}`}
-                        style={{ left, top: comparisonLabelTop, width }}
-                      >
-                        <span className="settings-feedback-toast text-2xl font-medium">
-                          {label}
-                        </span>
-                      </div>
-                    ),
-                )}
-              {compareImage && comparisonBottom > comparisonTop && (
-                <div
-                  role="slider"
-                  tabIndex={0}
-                  aria-label={`${embeddedLabel} comparison split`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={comparisonSplit}
-                  aria-valuetext={`${comparisonSplit}% ${embeddedSideLabel}`}
-                  data-dragging={draggingComparison}
-                  className="group absolute z-10 flex w-6 -translate-x-1/2 touch-none cursor-ew-resize items-center justify-center outline-none"
-                  style={{
-                    left: Math.max(
-                      1,
-                      Math.min(viewport.width - 1, comparisonX),
-                    ),
-                    top: comparisonTop,
-                    height: comparisonBottom - comparisonTop,
-                    visibility:
-                      !draggingComparison &&
-                      (comparisonX < 0 || comparisonX > viewport.width)
-                        ? 'hidden'
-                        : undefined,
-                  }}
-                  onPointerDown={(event) => {
-                    if (event.button !== 0 || !event.isPrimary) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    setDraggingComparison(true);
-                  }}
-                  onPointerMove={(event) => {
-                    if (!event.currentTarget.hasPointerCapture(event.pointerId))
-                      return;
-                    const bounds = host.current?.getBoundingClientRect();
-                    if (bounds && comparisonWidth > 0) {
-                      updateComparisonSplit(
-                        ((event.clientX - bounds.left - displayX) /
-                          comparisonWidth) *
-                          100,
-                      );
-                    }
-                  }}
-                  onLostPointerCapture={() => setDraggingComparison(false)}
-                  onKeyDown={(event) => {
-                    const values: Record<string, number> = {
-                      ArrowLeft: comparisonSplit - 1,
-                      ArrowDown: comparisonSplit - 1,
-                      ArrowRight: comparisonSplit + 1,
-                      ArrowUp: comparisonSplit + 1,
-                      Home: 0,
-                      End: 100,
-                    };
-                    const value = values[event.key];
-                    if (typeof value !== 'number') return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    updateComparisonSplit(value);
-                  }}
-                >
-                  <div className="pointer-events-none absolute inset-y-0 w-px bg-content-primary opacity-0 shadow-sm group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging=true]:opacity-100" />
-                  <div className="pointer-events-none relative size-4 rounded-full border border-content-primary bg-panel-base opacity-0 shadow-sm group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging=true]:opacity-100" />
-                </div>
-              )}
-              {compareImage && (
-                <AppNotificationStack>
-                  <AppNotification
-                    action={{
-                      label: 'Close comparison',
-                      onClick: () => setComparisonFile(undefined),
-                    }}
-                  >
-                    RAW Decoder vs. {embeddedLabel} (Preview Only)
-                  </AppNotification>
-                </AppNotificationStack>
-              )}
-              {editingArea && (
-                <CropOverlay
-                  key={areaViewKey}
-                  label="Analysis area selection"
-                  overscan={0}
-                  rect={displayCrop(draftArea.rect)}
-                  referenceArea={
-                    showPreviousArea
-                      ? {
-                          rect: displayCrop(previousArea.rect),
-                          angle:
-                            previousArea.angle *
-                            (orientation.mirrored ? -1 : 1),
-                        }
-                      : undefined
-                  }
-                  angle={draftArea.angle * (orientation.mirrored ? -1 : 1)}
-                  onRotate={rotateAnalysisArea}
-                  width={width * scale}
-                  height={height * scale}
-                  x={x}
-                  y={y}
-                  onChange={(rect) => {
-                    setAreaDraft({
-                      ...editingArea,
-                      edited: true,
-                      area: {
-                        ...draftArea,
-                        rect: sourceCrop(rect),
-                      },
-                    });
-                  }}
-                />
-              )}
-              {editingVignette && (
-                <CropOverlay
-                  key={boundsViewKey}
-                  label="Exposed frame bounds"
-                  rect={displayedVignette.bounds.rect}
-                  angle={displayedVignette.bounds.angle}
-                  maskBounds={{ x: -x, y: -y, ...size }}
-                  width={width * scale}
-                  height={height * scale}
-                  x={x}
-                  y={y}
-                  onRotate={(angle) =>
-                    setVignetteDraft({
-                      ...editingVignette,
-                      bounds: {
-                        ...editingVignette.bounds,
-                        angle: angle * (orientation.mirrored ? -1 : 1),
-                      },
-                    })
-                  }
-                  onChange={(rect) =>
-                    setVignetteDraft({
-                      ...editingVignette,
-                      bounds: {
-                        ...editingVignette.bounds,
-                        rect: sourceCrop(rect),
-                      },
-                    })
-                  }
-                />
-              )}
-              {!loading &&
-                !editingArea &&
-                !editingCrop &&
-                !pickingFilmBase &&
-                !activeColorPicker &&
-                !neutralPicker &&
-                (editingVignette ||
-                  (showVignetteGuides && renderAdjustments.vignette)) && (
-                  <VignetteGuides
-                    key={documentKey}
-                    correction={displayedVignette}
-                    scan={dimensions}
-                    image={displaySize}
-                    viewport={size}
-                    view={{ x, y, scale }}
-                    crop={imageTransform}
-                    editing={!!editingVignette}
-                    interaction={
-                      editingVignette || disabled
-                        ? undefined
-                        : {
-                            begin: (field) =>
-                              beginEdit(
-                                vignetteControls.find(
-                                  ([control]) => control === field,
-                                )![1],
-                              ),
-                            change: changeVignette,
-                            finish: (cancel) =>
-                              cancel ? cancelEdit() : commitEdit(),
-                          }
-                    }
-                  />
-                )}
-              {editingCrop && draftPreview && (
-                <CropOverlay
-                  key={documentKey}
-                  fixedFrame
-                  showThirds
-                  maskBounds={{
-                    x: -x,
-                    y: -y,
-                    width: size.width,
-                    height: size.height,
-                  }}
-                  rect={draftPreview.rect}
-                  ratio={ratioFor(editingCrop)}
-                  angle={draftAngle}
-                  onRotate={rotateCropDraft}
-                  width={width * scale}
-                  height={height * scale}
-                  x={x}
-                  y={y}
-                  onChange={(rect) =>
-                    setCropDraft({
-                      ...editingCrop,
-                      previewAnchor: draftPreview.anchor,
-                      rect: sourceCrop(
-                        cropFromPreview(
-                          rect,
-                          -draftAngle,
-                          dimensions,
-                          draftPreview.anchor,
-                        ),
-                      ),
-                    })
-                  }
-                />
-              )}
-            </>
-          ) : (
-            <EmptyPhotoCanvas
-              {...{ loadingLabel, onCancelLoading, draggingPhoto }}
-            />
-          )}
-        </div>
-        <div
-          id={histogramId}
-          hidden={!histogramVisible || !photo}
-          className="pointer-events-none absolute top-3 left-3 z-10 w-64 max-w-[calc(100%-1.5rem)]"
-        >
-          <PhotoHistogram
-            scan={scanHistogram}
-            positive={previewPositive?.positiveHistogram}
-            hasPhoto={!!photo}
-            inverted={true}
-            scanEdits={!!renderAdjustments.bypassInversion}
-            error={
-              conversion && 'error' in conversion ? conversion.error : undefined
-            }
-          />
-        </div>
-        {filmRoll?.(rollThumbnails, (item) =>
-          settingsActions('film', item.id, item.name),
-        )}
-      </div>
+      <PhotoCanvas
+        host={host}
+        navigation={navigation}
+        scale={scale}
+        sourceDimensions={sourceDimensions}
+        x={x}
+        y={y}
+        fit={fit}
+        photo={photo}
+        neutralPicker={neutralPicker}
+
+        activeColorPicker={activeColorPicker}
+        pickingFilmBase={pickingFilmBase}
+        pickPhotoSample={pickPhotoSample}
+        compareImage={compareImage}
+        adjustments={adjustments}
+        orientation={orientation}
+        displayCropTransform={displayCropTransform}
+        cropAngle={cropAngle}
+        width={width}
+        cropCenterX={cropCenterX}
+        height={height}
+        cropCenterY={cropCenterY}
+        output={output}
+        displaySize={displaySize}
+        photoFeedback={photoFeedback}
+        detailLoading={detailLoading}
+        rawDetailPending={rawDetailPending}
+        loadingLabel={loadingLabel}
+        onCancelLoading={onCancelLoading}
+        draggingPhoto={draggingPhoto}
+        embeddedLabel={embeddedLabel}
+        size={size}
+        layer={layer}
+        draftPreview={draftPreview}
+        alphaMatte={alphaMatte}
+        comparisonRaw={comparisonRaw}
+        displayImage={displayImage}
+        positive={positive}
+        comparisonSplit={comparisonSplit}
+        embeddedSideLabel={embeddedSideLabel}
+        draggingComparison={draggingComparison}
+        viewport={viewport}
+        setDraggingComparison={setDraggingComparison}
+        updateComparisonSplit={updateComparisonSplit}
+        setComparisonFile={setComparisonFile}
+        editingArea={editingArea}
+        areaViewKey={areaViewKey}
+        displayCrop={displayCrop}
+        draftArea={draftArea}
+        showPreviousArea={showPreviousArea}
+        previousArea={previousArea}
+        rotateAnalysisArea={rotateAnalysisArea}
+        setAreaDraft={setAreaDraft}
+        sourceCrop={sourceCrop}
+        editingVignette={editingVignette}
+        boundsViewKey={boundsViewKey}
+        displayedVignette={displayedVignette}
+
+        setVignetteDraft={setVignetteDraft}
+        loading={loading}
+        editingCrop={editingCrop}
+        showVignetteGuides={showVignetteGuides}
+        renderAdjustments={renderAdjustments}
+        documentKey={documentKey}
+        dimensions={dimensions}
+        disabled={disabled}
+        beginEdit={beginEdit}
+        changeVignette={changeVignette}
+        cancelEdit={cancelEdit}
+        commitEdit={commitEdit}
+        ratioFor={ratioFor}
+        draftAngle={draftAngle}
+        rotateCropDraft={rotateCropDraft}
+        setCropDraft={setCropDraft}
+        histogramId={histogramId}
+        histogramVisible={histogramVisible}
+        scanHistogram={scanHistogram}
+        previewPositive={previewPositive}
+        conversion={conversion}
+        filmRoll={filmRoll}
+        rollThumbnails={rollThumbnails}
+        settingsActions={settingsActions}
+      />
       {presetPanelOpen && (
         <div
           ref={setPresetPanelHost}
@@ -2154,7 +1401,6 @@ export function NegativeWorkspace({
         fit={fit}
         loading={loading}
         disabled={disabled}
-        overviewStart={overviewStart}
         x={x}
         y={y}
         canClearEdits={canClearEdits}

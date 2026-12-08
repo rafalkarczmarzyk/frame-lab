@@ -16,10 +16,10 @@ import { Download, Tags } from 'lucide-react';
 import {
   Fragment,
   useId,
+  useRef,
   type Dispatch,
   type JSX,
   type ReactNode,
-  type RefObject,
   type SetStateAction,
 } from 'react';
 import {
@@ -298,7 +298,6 @@ export function PhotoSidebar({
   fit,
   loading,
   disabled,
-  overviewStart,
   x,
   y,
   canClearEdits,
@@ -323,7 +322,6 @@ export function PhotoSidebar({
   fit: boolean;
   loading: boolean;
   disabled: boolean;
-  overviewStart: RefObject<{ x: number; y: number }>;
   x: number;
   y: number;
   canClearEdits: boolean;
@@ -338,6 +336,7 @@ export function PhotoSidebar({
   ) => JSX.Element;
   editActions: ReactNode;
 }) {
+  const overviewStart = useRef({ x: 0, y: 0 });
   return (
     <ToolSidebar aria-label="Photo tools">
       <div
