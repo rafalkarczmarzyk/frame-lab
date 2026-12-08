@@ -68,6 +68,10 @@ film-base value without coordinates falls back to **Auto**.
 
 ## Bypassing a processing module
 
+The sidebar follows the first operation performed by each module. RAW decoding
+and negative conversion come first, followed by color, tone, levels and vignette.
+Orientation and crop follow image corrections.
+
 New photos start with all modules off. The first edit or applied sample turns
 on its module. Crop turns on when you apply a changed crop. Opening a picker
 without applying a sample leaves the switch as it was.

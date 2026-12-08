@@ -18,7 +18,7 @@ export const ImportedSeries: Story = {
     docs: {
       description: {
         story:
-          'Loads three scans into the photo session. Enable Negative Conversion on the active frame. Use Pick film base or Pick neutral spots to sample the scan, and Clear sample to reset the corresponding group. Adjust Reference Exponent, then switch frames to see the independent conversion settings. The Reference Exponent numeric field supports 0.01 steps. Open Crop and choose Edit crop to inspect the rule-of-thirds overlay. Open Vignette Correction and choose Set Frame Bounds to move, resize, or rotate the exposed frame. Apply the bounds, turn on Show Guides, then drag the colored radius guides and the diagonal Amount slider to compare the readout at the bottom of the photo with the sidebar values.',
+          'Loads three scans into the photo session. The sidebar composes the photo tools in pipeline order. Copy settings in the sidebar footer and film roll uses that same group order. Enable Negative Conversion on the active frame. Use Pick film base or Pick neutral spots to sample the scan, and Clear sample to reset the corresponding group. Adjust Reference Exponent, then switch frames to see the independent conversion settings. The Reference Exponent numeric field supports 0.01 steps. Open Crop and choose Edit crop to inspect the rule-of-thirds overlay. Open Vignette Correction and choose Set Frame Bounds to move, resize, or rotate the exposed frame. Apply the bounds, turn on Show Guides, then drag the colored radius guides and the diagonal Amount slider to compare the readout at the bottom of the photo with the sidebar values.',
       },
     },
   },

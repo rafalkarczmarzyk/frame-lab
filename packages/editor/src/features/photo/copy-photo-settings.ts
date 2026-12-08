@@ -1,3 +1,4 @@
+import { photoSidebarOrder } from './photo-sidebar-order';
 import {
   snapshotColorSettings,
   defaultNegativeAdjustments,
@@ -27,23 +28,19 @@ type CopyableSettings = ColorSettings &
 export type CopySetting = keyof CopyableSettings;
 export type CopiedPhotoSettings = Partial<CopyableSettings>;
 
-export const copySettingGroups: readonly {
+const [color, tone, colorByTone] = adjustmentSections;
+
+type CopySettingGroup = {
   title: string;
   module?: AutoEnablePhotoModule;
   rawOnly?: boolean;
   controls: readonly (readonly [CopySetting, string])[];
-}[] = [
-  {
-    title: 'Orientation',
-    module: 'orientation',
-    controls: [['orientation', 'Rotation and flips']],
-  },
-  {
-    title: 'Crop',
-    module: 'crop',
-    controls: [['crop', 'Bounds, aspect ratio and angle']],
-  },
-  {
+};
+
+const groupsBySection: Partial<
+  Record<(typeof photoSidebarOrder)[number], CopySettingGroup>
+> = {
+  'raw-decoder': {
     title: 'RAW Decoder',
     rawOnly: true,
     controls: [
@@ -51,12 +48,14 @@ export const copySettingGroups: readonly {
       ['baselineExposure', 'Baseline Exposure'],
     ],
   },
-  {
+  inversion: {
     title: 'Negative Conversion',
     module: 'inversion',
     controls: [['process', 'Conversion Type'], ...conversionControls],
   },
-  {
+  color,
+  tone,
+  'input-levels': {
     title: 'Input Levels',
     module: 'input-levels',
     controls: [
@@ -65,18 +64,33 @@ export const copySettingGroups: readonly {
       ['whitePoint', 'White Point'],
     ],
   },
-  {
+  vignette: {
     title: 'Vignette Correction',
     module: 'vignette',
     controls: [['vignette', 'Frame bounds, amount and radii']],
   },
-  ...adjustmentSections,
-  {
+  'color-by-tone': colorByTone,
+  orientation: {
+    title: 'Orientation',
+    module: 'orientation',
+    controls: [['orientation', 'Rotation and flips']],
+  },
+  crop: {
+    title: 'Crop',
+    module: 'crop',
+    controls: [['crop', 'Bounds, aspect ratio and angle']],
+  },
+  metadata: {
     title: 'Metadata',
     module: 'metadata',
     controls: [['metadata', 'Camera, lens, film and author']],
   },
-];
+};
+
+export const copySettingGroups = photoSidebarOrder.flatMap((id) => {
+  const group = groupsBySection[id];
+  return group ? [group] : [];
+});
 
 export function copySettingsSnapshot(frame: FrameEdits): CopyableSettings {
   const adjustments: NegativeAdjustments =
