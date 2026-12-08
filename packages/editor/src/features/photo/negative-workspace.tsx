@@ -88,8 +88,10 @@ import { usePhotoSamplers } from './use-photo-samplers';
 import { usePhotoView } from './use-photo-view';
 import { useRawComparison } from './use-raw-comparison';
 import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
-import { pickerButtonClassName } from './vignette-controls';
 import { VignetteSection } from './vignette-section';
+
+const pickerButtonClassName =
+  'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 
 const fitMargin = 16;
 const emptyDimensions = { width: 1000, height: 1000 };

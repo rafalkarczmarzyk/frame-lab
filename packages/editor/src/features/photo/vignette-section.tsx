@@ -10,6 +10,7 @@ import {
 } from '../../../../core/src/color-negative';
 import type { PhotoModule } from '../../../../core/src/photo-modules';
 import {
+  defaultVignette,
   vignetteRange,
   type VignetteCorrection,
 } from '../../../../core/src/vignette';
@@ -17,7 +18,7 @@ import { type CropPreviewAnchor } from './crop-preview';
 import { type LoadedPhoto } from './load-photo';
 import type { AreaDraft, Preview, VignetteDraft } from './photo-sidebar-types';
 import { type CropSettings } from './use-frame-edits';
-import { defaultVignette, vignetteControls } from './vignette-controls';
+import { vignetteControls } from './vignette-controls';
 import { type VignetteControl } from './vignette-guides';
 export function VignetteSection({
   photo,

@@ -95,4 +95,13 @@ contain color and tone settings, separately from the frame's edit file.
 The schemas and the shared renderer are the technical references for validation
 and numeric behavior. See [photo-edits.ts](../packages/core/src/photo-edits.ts),
 [photo-modules.ts](../packages/core/src/photo-modules.ts) and
-[color-negative.ts](../packages/core/src/color-negative.ts).
+[color-negative.ts](../packages/core/src/color-negative.ts). The last file
+exposes the shared entry points. Defaults and input levels are in
+[negative-adjustments.ts](../packages/core/src/negative-adjustments.ts).
+Frame calibration and saved samples are in
+[negative-calibration.ts](../packages/core/src/negative-calibration.ts) and
+[negative-samples.ts](../packages/core/src/negative-samples.ts). Sampled color
+and pixel rendering prepare the same inversion curves through
+[negative-inversion.ts](../packages/core/src/negative-inversion.ts).
+The 8-bit and 16-bit paths share the loop in
+[negative-render.ts](../packages/core/src/negative-render.ts).

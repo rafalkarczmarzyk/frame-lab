@@ -12,12 +12,11 @@ import {
   unorientPoint,
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
-import { vignetteRange } from '../../../../core/src/vignette';
+import { defaultVignette, vignetteRange } from '../../../../core/src/vignette';
 import { previewCrop, type CropPreviewAnchor } from './crop-preview';
 import { type LoadedPhoto } from './load-photo';
 import type { Preview } from './photo-sidebar-types';
 import { type CropSettings } from './use-frame-edits';
-import { defaultVignette } from './vignette-controls';
 import { type VignetteControl } from './vignette-guides';
 export function usePhotoGeometryTools({
   documentKey,

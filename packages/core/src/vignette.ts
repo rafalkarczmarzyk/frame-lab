@@ -1,4 +1,4 @@
-import type { FrameCrop } from './frame-crop';
+import { fullCrop, type FrameCrop } from './frame-crop';
 
 export interface VignetteCorrection {
   bounds: FrameCrop;
@@ -6,6 +6,13 @@ export interface VignetteCorrection {
   startRadius: number;
   fullStrengthRadius: number;
 }
+
+export const defaultVignette: VignetteCorrection = {
+  bounds: { rect: fullCrop, angle: 0 },
+  amount: 0,
+  startRadius: 50,
+  fullStrengthRadius: 100,
+};
 
 export const vignetteRange = {
   amount: { min: 0, max: 4, step: 0.05 },
