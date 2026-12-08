@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Use consistent spacing between sections in the photo sidebar.
 - Prevent text selection while dragging the RAW comparison divider.
 - Allow JPG and PNG import over LAN HTTP and explain the secure-origin requirement for web RAW import.
 

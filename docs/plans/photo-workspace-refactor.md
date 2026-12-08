@@ -204,6 +204,7 @@ bez zapisywania pustego ZIP.
 
 Wszystkie pięć etapów zaimplementowano. Odbiór ręczny AC-01–AC-06 pozostaje
 otwarty dla webu i desktopu.
+Wygląd jednolitych odstępów w sidebarze został zaakceptowany.
 
 - TypeScript, lint całego repozytorium i kontrola tokenów przeszły.
 - Vitest zakończył 578 testów pomyślnie. Chromium zakończył 4 scenariusze E2E

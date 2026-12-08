@@ -21,6 +21,7 @@ interface SidebarSectionProps {
   children: ReactNode;
   surface?: 'default' | 'container';
   contentPadding?: 'default' | 'none';
+  dataAttributes?: Record<`data-${string}`, string>;
   moduleSwitch?: {
     checked: boolean;
     onCheckedChange(checked: boolean): void;
@@ -42,14 +43,15 @@ export function SidebarSection({
   children,
   surface = 'default',
   contentPadding = 'default',
+  dataAttributes,
   moduleSwitch,
 }: SidebarSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const Root = collapsible ? 'details' : 'section';
   const Heading = collapsible ? 'summary' : 'div';
-  const hasSwitch = !!moduleSwitch && !hideHeading;
-  const section = (
+  return (
     <Root
+      {...dataAttributes}
       data-section={id}
       aria-label={hideHeading ? title : undefined}
       open={collapsible ? open : undefined}
@@ -61,7 +63,7 @@ export function SidebarSection({
     >
       {!hideHeading && (
         <Heading
-          className={`control-disclosure flex ${collapsible ? 'cursor-pointer' : ''} list-none items-center gap-3 px-4 py-3.5 ${hasSwitch && !collapsible ? 'pr-20' : ''} text-xs font-semibold [&::-webkit-details-marker]:hidden`}
+          className={`control-disclosure flex ${collapsible ? 'cursor-pointer' : ''} list-none items-center gap-3 px-4 py-3.5 text-xs font-semibold [&::-webkit-details-marker]:hidden`}
         >
           {icon && (
             <span
@@ -94,7 +96,15 @@ export function SidebarSection({
               </span>
             )}
           </span>
-          {hasSwitch && collapsible && <span className="w-11 shrink-0" />}
+          {moduleSwitch && (
+            <Switch
+              label={`${title} enabled`}
+              checked={moduleSwitch.checked}
+              disabled={moduleSwitch.disabled}
+              onCheckedChange={moduleSwitch.onCheckedChange}
+              hideLabel
+            />
+          )}
           {collapsible && (
             <ChevronDown
               aria-hidden="true"
@@ -124,19 +134,5 @@ export function SidebarSection({
         )}
       </div>
     </Root>
-  );
-  if (!hasSwitch || !moduleSwitch) return section;
-  return (
-    <div className="relative flow-root">
-      <Switch
-        label={`${title} enabled`}
-        checked={moduleSwitch.checked}
-        disabled={moduleSwitch.disabled}
-        onCheckedChange={moduleSwitch.onCheckedChange}
-        hideLabel
-        className={`absolute z-10 top-[27px] ${collapsible ? 'right-[54px]' : 'right-7'}`}
-      />
-      {section}
-    </div>
   );
 }

@@ -29,7 +29,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Native details/summary. Independent sections keep their content mounted. Open state belongs to the current workspace and resets on reload.',
+          'Native details/summary. Independent sections keep their content mounted. Open state belongs to the current workspace and resets on reload. Module switches sit in the header and can be used while the section is collapsed.',
       },
     },
   },

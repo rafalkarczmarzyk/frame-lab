@@ -11,6 +11,7 @@ import { RangeField } from '@/components/ui/range-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select } from '@/components/ui/select';
 import { defaultExportQuality } from '@/lib/export-preferences';
+import { cn } from '@/lib/utils';
 import { formatBytes } from '@/lib/format-bytes';
 import { Download, Tags } from 'lucide-react';
 import {
@@ -340,11 +341,10 @@ export function PhotoSidebar({
   return (
     <ToolSidebar aria-label="Photo tools">
       <div
-        className={
-          photo && activePhotoId
-            ? 'min-h-0 flex-1 overflow-y-auto pb-20'
-            : 'min-h-0 flex-1 overflow-y-auto'
-        }
+        className={cn(
+          'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 [&>[data-section]]:m-0 [&>*]:shrink-0',
+          photo && activePhotoId && 'pb-20',
+        )}
       >
         <PhotoNavigator
           panMargin={0.25}
@@ -385,7 +385,7 @@ export function PhotoSidebar({
           <Fragment key={id}>{sections[id]}</Fragment>
         ))}
         {photo && (
-          <div className="mx-3 mb-3 grid gap-2">
+          <>
             <Button
               className="w-full"
               size="sm"
@@ -410,21 +410,16 @@ export function PhotoSidebar({
             >
               Clear all edits…
             </Button>
-          </div>
+          </>
         )}
       </div>
       {photo && activePhotoId && (
-        <ToolSidebarFooter aria-label="Photo settings actions">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              {settingsActions(
-                'sidebar',
-                activePhotoId,
-                photo.document.photo.name,
-              )}
-            </div>
-            {editActions}
-          </div>
+        <ToolSidebarFooter
+          aria-label="Photo settings actions"
+          className="flex items-center gap-2"
+        >
+          {settingsActions('sidebar', activePhotoId, photo.document.photo.name)}
+          {editActions}
         </ToolSidebarFooter>
       )}
     </ToolSidebar>

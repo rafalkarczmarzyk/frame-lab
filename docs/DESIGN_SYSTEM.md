@@ -96,7 +96,8 @@ na otwarciu i powrót fokusu po zamknięciu. Szczegóły pokazują stories
 ### Sidebar i dodatkowe opcje
 
 Sidebar grupuje ustawienia według obiektu i zadania. `SidebarSection` zapewnia
-zwijane sekcje; nie twórz własnego accordionu. Pomocnicze narzędzia otwierają
+zwijane sekcje. W edytorze zdjęć moduły są bezpośrednimi elementami
+pionowego kontenera flex. Odstęp 12 px określa kontener. Pomocnicze narzędzia otwierają
 się w `FloatingPanel`, gdy zawierają picker, wyszukiwanie lub większą listę.
 `ActionMenu` służy do krótkich poleceń dotyczących jednego obiektu. Picker nie
 powinien rozpychać sidebara ani zmieniać rozmiaru canvasu. Zamknięcie Escape,

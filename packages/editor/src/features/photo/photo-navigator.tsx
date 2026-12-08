@@ -90,143 +90,142 @@ export function PhotoNavigator({
   const thumbScale = Math.min(260 / photo.width, 160 / photo.height);
   const area = visiblePhoto(view, photo, viewport);
   return (
-    <div data-photo-view-controls>
-      <SidebarSection
-        id={id}
-        title="Navigator"
-        icon={<ShipWheel />}
-        defaultOpen={defaultOpen}
-        iconTone="position"
-      >
-        <div className="space-y-3">
-          <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-workspace-base">
-            {disabled ? (
-              <p
-                role="status"
-                className="px-3 text-center text-xs text-content-muted"
-              >
-                {status === 'empty'
-                  ? 'Open a photo to navigate'
-                  : status === 'busy'
-                    ? 'Preparing preview…'
-                    : 'Could not load preview'}
-              </p>
-            ) : (
+    <SidebarSection
+      id={id}
+      dataAttributes={{ 'data-photo-view-controls': '' }}
+      title="Navigator"
+      icon={<ShipWheel />}
+      defaultOpen={defaultOpen}
+      iconTone="position"
+    >
+      <div className="space-y-3">
+        <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-workspace-base">
+          {disabled ? (
+            <p
+              role="status"
+              className="px-3 text-center text-xs text-content-muted"
+            >
+              {status === 'empty'
+                ? 'Open a photo to navigate'
+                : status === 'busy'
+                  ? 'Preparing preview…'
+                  : 'Could not load preview'}
+            </p>
+          ) : (
+            <div
+              className="relative cursor-grab touch-none [container-type:size] active:cursor-grabbing"
+              style={{
+                width: photo.width * thumbScale,
+                height: photo.height * thumbScale,
+              }}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                onPanStart?.();
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = (event.clientX - rect.left) / thumbScale;
+                const y = (event.clientY - rect.top) / thumbScale;
+                const inside =
+                  x >= area.x &&
+                  x <= area.x + area.width &&
+                  y >= area.y &&
+                  y <= area.y + area.height;
+                const startX = inside
+                  ? view.x
+                  : viewport.width / 2 - x * view.scale;
+                const startY = inside
+                  ? view.y
+                  : viewport.height / 2 - y * view.scale;
+                const centered = constrainView(
+                  { scale: view.scale, x: startX, y: startY },
+                  photo,
+                  viewport,
+                  panMargin,
+                );
+                drag.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                  startX: centered.x,
+                  startY: centered.y,
+                };
+                if (!inside) onPan(centered.x, centered.y);
+                captured.current = {
+                  element: event.currentTarget,
+                  pointer: event.pointerId,
+                };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (!drag.current) return;
+                onPan(
+                  drag.current.startX -
+                    ((event.clientX - drag.current.x) / thumbScale) *
+                      view.scale,
+                  drag.current.startY -
+                    ((event.clientY - drag.current.y) / thumbScale) *
+                      view.scale,
+                );
+              }}
+              onPointerUp={release}
+              onPointerCancel={() => {
+                drag.current = null;
+                onPanCancel?.();
+              }}
+              onLostPointerCapture={() => {
+                drag.current = null;
+              }}
+            >
+              <img
+                src={preview}
+                alt="Composition overview"
+                draggable={false}
+                className="pointer-events-none block h-full w-full select-none object-cover"
+                style={orientedImageStyle(orientation)}
+              />
               <div
-                className="relative cursor-grab touch-none [container-type:size] active:cursor-grabbing"
+                className="pointer-events-none absolute border-2 border-content-primary"
                 style={{
-                  width: photo.width * thumbScale,
-                  height: photo.height * thumbScale,
+                  left: area.x * thumbScale,
+                  top: area.y * thumbScale,
+                  width: area.width * thumbScale,
+                  height: area.height * thumbScale,
                 }}
-                onPointerDown={(event) => {
-                  if (event.button !== 0) return;
-                  onPanStart?.();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const x = (event.clientX - rect.left) / thumbScale;
-                  const y = (event.clientY - rect.top) / thumbScale;
-                  const inside =
-                    x >= area.x &&
-                    x <= area.x + area.width &&
-                    y >= area.y &&
-                    y <= area.y + area.height;
-                  const startX = inside
-                    ? view.x
-                    : viewport.width / 2 - x * view.scale;
-                  const startY = inside
-                    ? view.y
-                    : viewport.height / 2 - y * view.scale;
-                  const centered = constrainView(
-                    { scale: view.scale, x: startX, y: startY },
-                    photo,
-                    viewport,
-                    panMargin,
-                  );
-                  drag.current = {
-                    x: event.clientX,
-                    y: event.clientY,
-                    startX: centered.x,
-                    startY: centered.y,
-                  };
-                  if (!inside) onPan(centered.x, centered.y);
-                  captured.current = {
-                    element: event.currentTarget,
-                    pointer: event.pointerId,
-                  };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={(event) => {
-                  if (!drag.current) return;
-                  onPan(
-                    drag.current.startX -
-                      ((event.clientX - drag.current.x) / thumbScale) *
-                        view.scale,
-                    drag.current.startY -
-                      ((event.clientY - drag.current.y) / thumbScale) *
-                        view.scale,
-                  );
-                }}
-                onPointerUp={release}
-                onPointerCancel={() => {
-                  drag.current = null;
-                  onPanCancel?.();
-                }}
-                onLostPointerCapture={() => {
-                  drag.current = null;
-                }}
-              >
-                <img
-                  src={preview}
-                  alt="Composition overview"
-                  draggable={false}
-                  className="pointer-events-none block h-full w-full select-none object-cover"
-                  style={orientedImageStyle(orientation)}
-                />
-                <div
-                  className="pointer-events-none absolute border-2 border-content-primary"
-                  style={{
-                    left: area.x * thumbScale,
-                    top: area.y * thumbScale,
-                    width: area.width * thumbScale,
-                    height: area.height * thumbScale,
-                  }}
-                />
-              </div>
-            )}
-          </div>
-          <InlineInputGroup
-            label="Photo zoom controls"
-            className="control-segments"
-          >
-            <Button
-              variant="segment"
-              className="flex-1"
-              disabled={disabled}
-              aria-pressed={!disabled && mode === 'fit'}
-              onClick={() => onZoom('fit')}
-            >
-              Fit
-            </Button>
-            <Button
-              variant="segment"
-              className="flex-1"
-              disabled={disabled}
-              aria-pressed={!disabled && Math.abs(view.scale - 1) < 1e-8}
-              onClick={() => onZoom(1)}
-            >
-              100%
-            </Button>
-          </InlineInputGroup>
-          <PhotoZoomSlider
-            fit={mode === 'fit'}
-            fitMargin={fitMargin}
-            scale={view.scale}
-            photo={photo}
-            viewport={viewport}
-            disabled={disabled}
-            onZoom={onZoom}
-          />
+              />
+            </div>
+          )}
         </div>
-      </SidebarSection>
-    </div>
+        <InlineInputGroup
+          label="Photo zoom controls"
+          className="control-segments"
+        >
+          <Button
+            variant="segment"
+            className="flex-1"
+            disabled={disabled}
+            aria-pressed={!disabled && mode === 'fit'}
+            onClick={() => onZoom('fit')}
+          >
+            Fit
+          </Button>
+          <Button
+            variant="segment"
+            className="flex-1"
+            disabled={disabled}
+            aria-pressed={!disabled && Math.abs(view.scale - 1) < 1e-8}
+            onClick={() => onZoom(1)}
+          >
+            100%
+          </Button>
+        </InlineInputGroup>
+        <PhotoZoomSlider
+          fit={mode === 'fit'}
+          fitMargin={fitMargin}
+          scale={view.scale}
+          photo={photo}
+          viewport={viewport}
+          disabled={disabled}
+          onZoom={onZoom}
+        />
+      </div>
+    </SidebarSection>
   );
 }

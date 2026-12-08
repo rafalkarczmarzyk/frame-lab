@@ -22,8 +22,9 @@ export function PhotoSettingsActions({
   };
   if (placement === 'sidebar')
     return (
-      <div className="grid grid-cols-2 gap-2">
+      <>
         <Button
+          className="min-w-0 flex-1"
           variant="outline"
           size="sm"
           icon={<Copy aria-hidden="true" />}
@@ -34,6 +35,7 @@ export function PhotoSettingsActions({
           Copy settings
         </Button>
         <Button
+          className="min-w-0 flex-1"
           variant="outline"
           size="sm"
           icon={<ClipboardPaste aria-hidden="true" />}
@@ -42,7 +44,7 @@ export function PhotoSettingsActions({
         >
           Paste settings
         </Button>
-      </div>
+      </>
     );
 
   return (

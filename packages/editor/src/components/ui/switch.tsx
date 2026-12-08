@@ -27,7 +27,7 @@ export function Switch({
   const controlId = id ?? generatedId;
   const descriptionId = `${controlId}-description`;
   return (
-    <div
+    <span
       className={cn(
         hideLabel
           ? 'inline-flex'
@@ -35,7 +35,7 @@ export function Switch({
         className,
       )}
     >
-      <div className={hideLabel ? 'sr-only' : 'min-w-0'}>
+      <span className={hideLabel ? 'sr-only' : 'min-w-0'}>
         <label
           htmlFor={controlId}
           className={cn(
@@ -46,14 +46,14 @@ export function Switch({
           {label}
         </label>
         {description && (
-          <div
+          <span
             id={descriptionId}
-            className="mt-1 leading-5 text-content-secondary"
+            className="mt-1 block leading-5 text-content-secondary"
           >
             {description}
-          </div>
+          </span>
         )}
-      </div>
+      </span>
       <button
         id={controlId}
         type="button"
@@ -67,6 +67,6 @@ export function Switch({
       >
         <span className="glass-switch-thumb" />
       </button>
-    </div>
+    </span>
   );
 }
