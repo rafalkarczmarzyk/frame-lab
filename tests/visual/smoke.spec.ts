@@ -36,7 +36,6 @@ test('multi-frame roll with a portrait selected', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Fit', exact: true }),
   ).toBeEnabled();
-  await page.locator('details[data-section="crop"] > summary').click();
   await page.getByLabel('Crop aspect ratio').click();
   await page.getByRole('option', { name: '1:1', exact: true }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();

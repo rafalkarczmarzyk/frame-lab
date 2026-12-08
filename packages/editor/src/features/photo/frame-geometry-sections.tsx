@@ -185,7 +185,6 @@ export function CropSection({
           moduleSwitch={moduleSwitch('crop', 'Crop')}
           iconTone="sizing"
           icon={<Crop />}
-          defaultOpen={false}
         >
           <Select
             aria-label="Crop aspect ratio"

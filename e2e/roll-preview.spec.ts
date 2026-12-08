@@ -23,7 +23,6 @@ test('film roll retains the developed crop while switching frames', async ({
 
   await expect(secondFrame).toBeVisible();
   await expect.poll(ratio).toBeGreaterThan(1.2);
-  await page.locator('details[data-section="crop"] > summary').click();
   await page.getByLabel('Crop aspect ratio').click();
   await page.getByRole('option', { name: '1:1', exact: true }).click();
   await expect.poll(ratio).toBeGreaterThan(1.2);

@@ -65,9 +65,9 @@ i `use-frame-edits.ts` pokazują drogę od opisu kontrolki do wklejenia ustawie�
    obsługę resetu oraz początek, zatwierdzenie i anulowanie gestu suwaka.
 2. Umieść kolejność w jednym module konfiguracji edytora w `.ts`. Sidebar
    przypisuje identyfikatorom komponenty, a dialog wybiera z tej samej listy
-   grupy posiadające pola do kopiowania. Kolejność bazowa to Photo info →
-   RAW Decoder → Negative Conversion → Color → Tone → Input Levels →
-   Vignette Correction → Color by tone → Orientation → Crop → Metadata →
+   grupy posiadające pola do kopiowania. Kolejność w edytorze to Photo info →
+   RAW Decoder → Negative Conversion → Orientation → Crop → Color → Tone →
+   Input Levels → Vignette Correction → Color by tone → Metadata →
    Export settings. Photo info, Export settings i akcje stopki występują
    wyłącznie w sidebarze. Zachowaj istniejące warunki dla pustej sesji i rastra.
 3. Prześledź `copySettingsSnapshot → CopySettingsDialog → pasteSettings`.

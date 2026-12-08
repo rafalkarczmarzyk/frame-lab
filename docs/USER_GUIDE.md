@@ -68,9 +68,9 @@ film-base value without coordinates falls back to **Auto**.
 
 ## Bypassing a processing module
 
-The sidebar follows the first operation performed by each module. RAW decoding
-and negative conversion come first, followed by color, tone, levels and vignette.
-Orientation and crop follow image corrections.
+After **Negative Conversion**, use **Orientation** to rotate or flip the scan
+and **Crop** to trim its edges before adjusting color and tone.
+**Copy settings** lists these groups in the same order.
 
 New photos start with all modules off. The first edit or applied sample turns
 on its module. Crop turns on when you apply a changed crop. Opening a picker

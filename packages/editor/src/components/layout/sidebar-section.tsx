@@ -103,6 +103,13 @@ export function SidebarSection({
               disabled={moduleSwitch.disabled}
               onCheckedChange={moduleSwitch.onCheckedChange}
               hideLabel
+              tooltip={
+                moduleSwitch.disabled
+                  ? `${title} is currently unavailable`
+                  : moduleSwitch.checked
+                    ? `Disable ${title} and keep its settings`
+                    : `Enable ${title}`
+              }
             />
           )}
           {collapsible && (

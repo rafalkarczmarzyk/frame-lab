@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { Tooltip } from './tooltip';
 
 export interface SwitchProps {
   checked: boolean;
@@ -10,6 +11,7 @@ export interface SwitchProps {
   id?: string;
   className?: string;
   hideLabel?: boolean;
+  tooltip?: string;
 }
 
 /** Controlled, keyboard-accessible switch with a shared glass material. */
@@ -22,10 +24,26 @@ export function Switch({
   id,
   className,
   hideLabel = false,
+  tooltip,
 }: SwitchProps) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const descriptionId = `${controlId}-description`;
+  const control = (
+    <button
+      id={controlId}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-describedby={description ? descriptionId : undefined}
+      disabled={disabled}
+      onClick={() => onCheckedChange(!checked)}
+      className="glass-switch shrink-0"
+    >
+      <span className="glass-switch-thumb" />
+    </button>
+  );
   return (
     <span
       className={cn(
@@ -54,19 +72,13 @@ export function Switch({
           </span>
         )}
       </span>
-      <button
-        id={controlId}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        aria-describedby={description ? descriptionId : undefined}
-        disabled={disabled}
-        onClick={() => onCheckedChange(!checked)}
-        className="glass-switch shrink-0"
-      >
-        <span className="glass-switch-thumb" />
-      </button>
+      {tooltip ? (
+        <Tooltip content={tooltip} disabledTrigger={disabled}>
+          {control}
+        </Tooltip>
+      ) : (
+        control
+      )}
     </span>
   );
 }

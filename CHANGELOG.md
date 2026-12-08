@@ -18,7 +18,9 @@
 
 - Recompute picked photo samples and analysis areas from their saved locations when the input changes. Older edit files with saved coordinates are migrated on load. Earlier versions cannot read edit files containing the new sample fields.
 
-- Order sidebar modules and Copy settings groups by where each module first acts in the photo pipeline.
+- Place Orientation and Crop after Negative Conversion in the sidebar and Copy settings so you can prepare the frame before adjusting color and tone.
+- Open Crop by default in the photo sidebar.
+- Show what each sidebar module switch does on hover or keyboard focus.
 - Start new frames with modules off. The first edit or applied sample enables an unused module. A manual switch change preserves the chosen state during later edits. Choose the negative conversion algorithm under Conversion Type. Saved edits record disabled modules. Files without that list open with those modules enabled.
 - Rebalance the Emulsion theme palette for clearer separation between sidebar sections and control groups.
 

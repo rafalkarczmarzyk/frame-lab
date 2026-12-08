@@ -78,7 +78,6 @@ test('exports a cropped 16-bit TIFF and preserves individual frame settings in Z
       buffer: Buffer.from(data, 'base64'),
     })),
   );
-  await page.locator('details[data-section="crop"] > summary').click();
   await page.getByLabel('Crop aspect ratio').click();
   await page.getByRole('option', { name: '1:1', exact: true }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
