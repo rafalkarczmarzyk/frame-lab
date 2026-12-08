@@ -1,12 +1,10 @@
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { IconButton } from '@/components/ui/icon-button';
-import { InlineInputGroup } from '@/components/ui/inline-input-group';
 import { NumberField } from '@/components/ui/number-field';
 import { RangeField } from '@/components/ui/range-field';
 import { Select } from '@/components/ui/select';
-import { Crop, Lightbulb, Pipette, RotateCcw } from 'lucide-react';
+import { Crop, Lightbulb, RotateCcw } from 'lucide-react';
 import { type Dispatch, type SetStateAction } from 'react';
 import {
   defaultNegativeAdjustments,
@@ -19,6 +17,7 @@ import { type FrameCrop } from '../../../../core/src/frame-crop';
 import type { PhotoModule } from '../../../../core/src/photo-modules';
 import { type PhotoOrientation } from '../../../../core/src/photo-orientation';
 import { type CropPreviewAnchor } from './crop-preview';
+import { PhotoSampleField } from './photo-sample-field';
 import { type LoadedPhoto } from './load-photo';
 import type {
   AreaDraft,
@@ -252,55 +251,46 @@ export function NegativeConversionSection({
             ))}
           {photo && (
             <div className="space-y-2 pb-1">
-              <Field label="Pick film base">
-                {(id) => (
-                  <InlineInputGroup className="control-segments w-full justify-between">
-                    <IconButton
-                      id={id}
-                      label="Pick film base"
-                      tooltip="Sample a clean, unexposed area of the film edge."
-                      className="control-segment"
-                      aria-pressed={pickingFilmBase}
-                      disabled={
-                        disabled ||
-                        !!editingCrop ||
-                        !!editingArea ||
-                        !!editingVignette ||
-                        !positive
-                      }
-                      onClick={() => {
-                        if (pickingFilmBase) {
-                          cancelFilmBasePicker();
-                          return;
-                        }
-                        setColorPicker(null);
+              <PhotoSampleField
+                label="Pick film base"
+                tooltip="Sample a clean, unexposed area of the film edge."
+                active={pickingFilmBase}
+                disabled={
+                  disabled ||
+                  !!editingCrop ||
+                  !!editingArea ||
+                  !!editingVignette ||
+                  !positive
+                }
+                onPick={() => {
+                  if (pickingFilmBase) {
+                    cancelFilmBasePicker();
+                    return;
+                  }
+                  setColorPicker(null);
 
-                        cancelNeutralPicker();
-                        setFilmBasePicker(documentKey);
-                      }}
-                    >
-                      {!pickingFilmBase && <Pipette aria-hidden="true" />}
-                    </IconButton>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label="Clear film base sample"
-                      className="gap-1 px-2 text-xs"
-                      disabled={
-                        disabled ||
-                        !!editingArea ||
-                        !!editingVignette ||
-                        !(adjustments.filmBasePoint || adjustments.filmBase)
-                      }
-                      onClick={() => {
-                        setFilmBasePoint();
-                      }}
-                    >
-                      Clear sample
-                    </Button>
-                  </InlineInputGroup>
-                )}
-              </Field>
+                  cancelNeutralPicker();
+                  setFilmBasePicker(documentKey);
+                }}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label="Clear film base sample"
+                  className="gap-1 px-2 text-xs"
+                  disabled={
+                    disabled ||
+                    !!editingArea ||
+                    !!editingVignette ||
+                    !(adjustments.filmBasePoint || adjustments.filmBase)
+                  }
+                  onClick={() => {
+                    setFilmBasePoint();
+                  }}
+                >
+                  Clear sample
+                </Button>
+              </PhotoSampleField>
             </div>
           )}
           {photo && (
@@ -325,61 +315,52 @@ export function NegativeConversionSection({
           )}
           {photo && (
             <>
-              <Field label="Pick neutral spots">
-                {(id) => (
-                  <InlineInputGroup className="control-segments w-full justify-between">
-                    <IconButton
-                      id={id}
-                      label="Pick neutral spots"
-                      tooltip="Sample two neutral gray areas of different brightness."
-                      className="control-segment"
-                      disabled={
-                        disabled ||
-                        !positive ||
-                        !!editingCrop ||
-                        !!editingArea ||
-                        !!editingVignette
-                      }
-                      aria-pressed={!!neutralPicker}
-                      onClick={() => {
-                        cancelFilmBasePicker();
-                        setColorPicker(null);
-                        if (neutralPicker) cancelNeutralPicker();
-                        else setNeutralPicker({});
-                      }}
-                    >
-                      {!neutralPicker && <Pipette aria-hidden="true" />}
-                    </IconButton>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1 px-2 text-xs"
-                      aria-label="Clear neutral spots sample"
-                      disabled={
-                        disabled ||
-                        !!editingArea ||
-                        !!editingVignette ||
-                        !adjustments.neutralPoints
-                      }
-                      onClick={() => {
-                        if (neutralPicker) setNeutralPicker({});
-                        adjust(
-                          {
-                            redRatio: 1,
-                            blueRatio: 1,
-                            neutralGains: undefined,
-                            neutralPoints: undefined,
-                          },
-                          documentKey,
-                          'Clear neutral spots sample',
-                        );
-                      }}
-                    >
-                      Clear sample
-                    </Button>
-                  </InlineInputGroup>
-                )}
-              </Field>
+              <PhotoSampleField
+                label="Pick neutral spots"
+                tooltip="Sample two neutral gray areas of different brightness."
+                disabled={
+                  disabled ||
+                  !positive ||
+                  !!editingCrop ||
+                  !!editingArea ||
+                  !!editingVignette
+                }
+                active={!!neutralPicker}
+                onPick={() => {
+                  cancelFilmBasePicker();
+                  setColorPicker(null);
+                  if (neutralPicker) cancelNeutralPicker();
+                  else setNeutralPicker({});
+                }}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1 px-2 text-xs"
+                  aria-label="Clear neutral spots sample"
+                  disabled={
+                    disabled ||
+                    !!editingArea ||
+                    !!editingVignette ||
+                    !adjustments.neutralPoints
+                  }
+                  onClick={() => {
+                    if (neutralPicker) setNeutralPicker({});
+                    adjust(
+                      {
+                        redRatio: 1,
+                        blueRatio: 1,
+                        neutralGains: undefined,
+                        neutralPoints: undefined,
+                      },
+                      documentKey,
+                      'Clear neutral spots sample',
+                    );
+                  }}
+                >
+                  Clear sample
+                </Button>
+              </PhotoSampleField>
               {(
                 [
                   ['redRatio', 'Red Ratio'],

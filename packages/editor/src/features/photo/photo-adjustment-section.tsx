@@ -1,14 +1,12 @@
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { RangeField } from '@/components/ui/range-field';
-import { Pipette, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { defaultNegativeAdjustments } from '../../../../core/src/color-negative';
 import type { PhotoModule } from '../../../../core/src/photo-modules';
 import { adjustmentSections } from './adjustment-sections';
 import type { AreaDraft, Preview, VignetteDraft } from './photo-sidebar-types';
-const pickerButtonClassName =
-  'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
+import { PhotoSampleField } from './photo-sample-field';
 export function PhotoAdjustmentSection({
   section,
   moduleSwitch,
@@ -79,40 +77,33 @@ export function PhotoAdjustmentSection({
       icon={<Icon />}
     >
       {title === 'Color' && (
-        <div className="mb-3 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['neutral', 'Pick neutral'],
-                ['skin-tone', 'Pick skin tone'],
-              ] as const
-            ).map(([mode, label]) => (
-              <div key={mode} className="flex items-center gap-2">
-                <IconButton
-                  label={label}
-                  tooltip={
-                    mode === 'skin-tone'
-                      ? 'Sample an evenly lit area of skin.'
-                      : 'Sample a neutral gray area with visible detail.'
-                  }
-                  className={pickerButtonClassName}
-                  aria-pressed={activeColorPicker === mode}
-                  disabled={!positive || !!editingArea || !!editingVignette}
-                  onClick={() => {
-                    cancelFilmBasePicker();
-                    cancelNeutralPicker();
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          {(
+            [
+              ['neutral', 'Pick neutral'],
+              ['skin-tone', 'Pick skin tone'],
+            ] as const
+          ).map(([mode, label]) => (
+            <PhotoSampleField
+              key={mode}
+              label={label}
+              tooltip={
+                mode === 'skin-tone'
+                  ? 'Sample an evenly lit area of skin.'
+                  : 'Sample a neutral gray area with visible detail.'
+              }
+              active={activeColorPicker === mode}
+              disabled={!positive || !!editingArea || !!editingVignette}
+              onPick={() => {
+                cancelFilmBasePicker();
+                cancelNeutralPicker();
 
-                    setColorPicker(
-                      activeColorPicker === mode ? null : { documentKey, mode },
-                    );
-                  }}
-                >
-                  {activeColorPicker !== mode && <Pipette aria-hidden="true" />}
-                </IconButton>
-                <span className="text-xs">{label}</span>
-              </div>
-            ))}
-          </div>
+                setColorPicker(
+                  activeColorPicker === mode ? null : { documentKey, mode },
+                );
+              }}
+            />
+          ))}
         </div>
       )}
       {title === 'Color' &&
