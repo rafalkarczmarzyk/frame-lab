@@ -94,7 +94,7 @@ export function PhotoCanvas({
   viewport,
   setDraggingComparison,
   updateComparisonSplit,
-  setComparisonFile,
+  closeComparison,
   editingArea,
   areaViewKey,
   displayCrop,
@@ -203,9 +203,7 @@ export function PhotoCanvas({
     import('react').SetStateAction<boolean>
   >;
   updateComparisonSplit: (value: number) => void;
-  setComparisonFile: import('react').Dispatch<
-    import('react').SetStateAction<File | undefined>
-  >;
+  closeComparison: () => void;
   editingArea: AreaDraft | undefined;
   areaViewKey: string;
   displayCrop: (rect: CropRect) => CropRect;
@@ -665,7 +663,7 @@ export function PhotoCanvas({
                 <AppNotification
                   action={{
                     label: 'Close comparison',
-                    onClick: () => setComparisonFile(undefined),
+                    onClick: closeComparison,
                   }}
                 >
                   RAW Decoder vs. {embeddedLabel} (Preview Only)

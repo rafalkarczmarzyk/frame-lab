@@ -1,11 +1,7 @@
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { RangeField } from '@/components/ui/range-field';
 import { Switch } from '@/components/ui/switch';
-import { type Dispatch, type SetStateAction } from 'react';
-import {
-  type ColorPickerMode,
-  type NegativeAdjustments,
-} from '../../../../core/src/color-negative';
+import { type NegativeAdjustments } from '../../../../core/src/color-negative';
 import { rawBaselineRange } from '../../../../core/src/raw-preview-match';
 import type { ConversionResult, Preview } from './photo-sidebar-types';
 export function RawDecoderSection({
@@ -13,14 +9,9 @@ export function RawDecoderSection({
   embeddedPreviewType,
   embeddedLabel,
   compareRequested,
+  toggleComparison,
   moduleSwitchDisabled,
   positive,
-  cancelFilmBasePicker,
-  cancelNeutralPicker,
-  setColorPicker,
-  setComparisonSplit,
-  setDraggingComparison,
-  setComparisonFile,
   comparisonResult,
   embeddedIsJpeg,
   rawDecoder,
@@ -34,19 +25,9 @@ export function RawDecoderSection({
   embeddedPreviewType: string | undefined;
   embeddedLabel: 'Embedded JPG' | 'Embedded Preview';
   compareRequested: boolean;
+  toggleComparison: (checked: boolean) => void;
   moduleSwitchDisabled: boolean;
   positive: Preview | undefined;
-  cancelFilmBasePicker: () => void;
-  cancelNeutralPicker: () => void;
-  setColorPicker: Dispatch<
-    SetStateAction<{
-      documentKey: string;
-      mode: ColorPickerMode;
-    } | null>
-  >;
-  setComparisonSplit: Dispatch<SetStateAction<number>>;
-  setDraggingComparison: Dispatch<SetStateAction<boolean>>;
-  setComparisonFile: Dispatch<SetStateAction<File | undefined>>;
   comparisonResult: ConversionResult | undefined;
   embeddedIsJpeg: boolean;
   rawDecoder: import('../../../../core/src/raw-preview-match').RawDecoderSettings;
@@ -80,16 +61,7 @@ export function RawDecoderSection({
                   label={`Compare with ${embeddedLabel}`}
                   checked={compareRequested}
                   disabled={moduleSwitchDisabled || !positive}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      cancelFilmBasePicker();
-                      cancelNeutralPicker();
-                      setColorPicker(null);
-                      setComparisonSplit(50);
-                      setDraggingComparison(false);
-                    }
-                    setComparisonFile(checked ? rawFile : undefined);
-                  }}
+                  onCheckedChange={toggleComparison}
                 />
                 {compareRequested &&
                   comparisonResult &&

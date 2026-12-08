@@ -206,7 +206,9 @@ bez zapisywania pustego ZIP.
 - Etap 1 zaimplementowany. TypeScript przeszedł. AC-01 czeka na odbiór ręczny.
 - Etap 2 zaimplementowany. TypeScript, lint zmienionych plików i kontrola
   tokenów przeszły. AC-02 czeka na odbiór ręczny.
-- Etapy 3–5 i AC-03–AC-06 w toku.
+- Etap 3 zaimplementowany. TypeScript i lint zmienionych plików przeszły.
+  AC-03 czeka na odbiór ręczny.
+- Etapy 4–5 i AC-04–AC-06 w toku.
 Przy odbiorze etapów 2–4 sprawdź też granice zależności w diffie: widok
 rysuje wykres z gotowych danych i przekazuje zdarzenia, hook koordynuje pracę,
 a pomiar histogramu, przeliczanie punktów obrazu, kalibracja i render pikseli

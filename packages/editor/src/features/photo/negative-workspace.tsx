@@ -15,9 +15,7 @@ import {
   Pipette,
   RotateCcw,
 } from 'lucide-react';
-import type { MouseEvent } from 'react';
 import {
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -36,9 +34,7 @@ import {
   midtoneGammaRange,
   minimumTonalSpan,
   snapshotColorSettings,
-  type ColorPickerMode,
   type ColorSettings,
-  type NeutralPoint,
 } from '../../../../core/src/color-negative';
 import {
   defaultColorPreset,
@@ -56,7 +52,6 @@ import {
   type OrientationAction,
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
-import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { ColorPresetStore } from '../presets/color-preset-store';
 import { PresetLibraryControls } from '../presets/preset-controls';
 import { adjustmentSections } from './adjustment-sections';
@@ -74,7 +69,6 @@ import { InputLevelsSection } from './input-levels-section';
 import { isRawSource, type LoadedPhoto } from './load-photo';
 import { NegativeConversionSection } from './negative-conversion-section';
 import { PhotoCanvas } from './photo-canvas';
-import { photoSamplePoint } from './photo-sample-point';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
   ExportSettingsSection,
@@ -84,15 +78,15 @@ import {
 } from './photo-sidebar';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { RawDecoderSection } from './raw-decoder-section';
-import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import { renderPhotoOverview } from './render-photo-overview';
-import { useColorNegative } from './use-color-negative';
 import { type useFrameEdits } from './use-frame-edits';
 import { useNegativePreview } from './use-negative-preview';
 import { usePhotoExport } from './use-photo-export';
 import { usePhotoGeometryTools } from './use-photo-geometry-tools';
 import { usePhotoHistoryCommands } from './use-photo-history-commands';
+import { usePhotoSamplers } from './use-photo-samplers';
 import { usePhotoView } from './use-photo-view';
+import { useRawComparison } from './use-raw-comparison';
 import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
 import { pickerButtonClassName } from './vignette-controls';
 import { VignetteSection } from './vignette-section';
@@ -229,21 +223,6 @@ export function NegativeWorkspace({
           : 'Flip';
     orient(changeOrientation(savedOrientation, action), label);
   };
-  const [colorPicker, setColorPicker] = useState<{
-    documentKey: string;
-    mode: ColorPickerMode;
-  } | null>(null);
-  const [filmBasePicker, setFilmBasePicker] = useState<string | null>(null);
-  const cancelFilmBasePicker = useCallback(() => setFilmBasePicker(null), []);
-  const pickingFilmBase = !!photo && filmBasePicker === documentKey;
-  useEffect(() => {
-    if (!pickingFilmBase) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') cancelFilmBasePicker();
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [pickingFilmBase, cancelFilmBasePicker]);
   const {
     format: exportFormat,
     setFormat: setExportFormat,
@@ -327,108 +306,24 @@ export function NegativeWorkspace({
     detailFile,
     setDetailFile,
   } = useNegativePreview(photo, exportPhotos, renderAdjustments);
-  const embeddedPreviewType =
-    photo?.embeddedPreviewType ?? previewPositive?.embeddedPreviewType;
-  const embeddedIsJpeg = embeddedPreviewType === 'image/jpeg';
-  const embeddedLabel = embeddedIsJpeg ? 'Embedded JPG' : 'Embedded Preview';
-  const embeddedSideLabel = embeddedIsJpeg ? 'JPG' : 'Preview';
-  const [comparisonFile, setComparisonFile] = useState<File>();
-  const [comparisonSplit, setComparisonSplit] = useState(50);
-  const [draggingComparison, setDraggingComparison] = useState(false);
-  const [comparisonBitmap, setComparisonBitmap] = useState<{
-    file: File;
-    image: ImageBitmap;
-  }>();
-  const compareRequested =
-    !!rawFile && comparisonFile === rawFile && !!embeddedPreviewType;
-  const embeddedJpeg = photo?.embeddedPreview
-    ? photo.image
-    : comparisonBitmap?.file === rawFile
-      ? comparisonBitmap?.image
-      : undefined;
-  useEffect(() => {
-    if (!compareRequested || !rawFile || photo?.embeddedPreview) return;
-    let active = true;
-    let bitmap: ImageBitmap | undefined;
-    void readRawEmbeddedPreview(rawFile)
-      .then(async (reference) => {
-        if (!active) return;
-        if (!reference) throw Error('The embedded preview is unavailable.');
-        bitmap = await createImageBitmap(reference.image);
-        if (active) setComparisonBitmap({ file: rawFile, image: bitmap });
-        else bitmap.close();
-      })
-      .catch(() => {
-        if (active) setComparisonFile(undefined);
-      });
-    return () => {
-      active = false;
-      bitmap?.close();
-      setComparisonBitmap(undefined);
-    };
-  }, [compareRequested, rawFile, photo?.embeddedPreview]);
-  const rawDecoder = adjustments.rawDecoder ?? defaultRawDecoder;
-  const comparisonAdjustments = useMemo(
-    () => ({
-      ...defaultNegativeAdjustments,
-      bypassInversion: true,
-      rawDecoder,
-    }),
-    [rawDecoder],
-  );
-  const { result: comparisonResult } = useColorNegative(
-    compareRequested ? rawFile : undefined,
-    comparisonAdjustments,
-  );
-  const comparisonRaw =
-    comparisonResult && 'image' in comparisonResult
-      ? comparisonResult
-      : undefined;
-  const decoderPreview = compareRequested ? comparisonRaw : previewPositive;
-  const { filmBasePoint, referenceExponent } = adjustments;
-  const neutralPickerScope = useMemo(
-    () => ({
-      documentKey,
-      filmBasePoint,
-      referenceExponent,
-      negativeConversion,
-      crop,
-      orientation,
-    }),
-    [
-      documentKey,
-      filmBasePoint,
-      referenceExponent,
-      negativeConversion,
-      crop,
-      orientation,
-    ],
-  );
-  type NeutralPicker = {
-    first?: NeutralPoint;
-  };
-  const [neutralSelection, setNeutralSelection] = useState<{
-    scope: typeof neutralPickerScope;
-    picker: NeutralPicker;
-  }>();
-  const neutralPicker =
-    neutralSelection?.scope === neutralPickerScope
-      ? neutralSelection.picker
-      : undefined;
-  const setNeutralPicker = (picker: NeutralPicker) =>
-    setNeutralSelection({ scope: neutralPickerScope, picker });
-  const cancelNeutralPicker = useCallback(
-    () => setNeutralSelection(undefined),
-    [],
-  );
-  useEffect(() => {
-    if (!neutralPicker) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') cancelNeutralPicker();
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [neutralPicker, cancelNeutralPicker]);
+  const {
+    embeddedPreviewType,
+    embeddedIsJpeg,
+    embeddedLabel,
+    embeddedSideLabel,
+    comparisonSplit,
+    draggingComparison,
+    setDraggingComparison,
+    compareRequested,
+    embeddedImage,
+    rawDecoder,
+    comparisonResult,
+    comparisonRaw,
+    decoderPreview,
+    updateComparisonSplit,
+    setComparisonEnabled,
+    closeComparison,
+  } = useRawComparison({ photo, previewPositive, rawFile, adjustments });
   const automaticLevels = renderAdjustments.bypassInversion
     ? linearScanLevels
     : (adjustmentAnalysis(adjustments) ??
@@ -469,18 +364,6 @@ export function NegativeWorkspace({
       'Midtone gamma',
     );
   };
-  const activeColorPicker =
-    colorPicker?.documentKey === documentKey && positive
-      ? colorPicker.mode
-      : null;
-  useEffect(() => {
-    if (!activeColorPicker) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setColorPicker(null);
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [activeColorPicker]);
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -568,29 +451,9 @@ export function NegativeWorkspace({
     savedCrop,
     setCrop,
   });
-  const setFilmBasePoint = (point?: NeutralPoint) => {
-    commitEdit();
-    adjust(
-      { filmBasePoint: point, filmBase: undefined },
-      documentKey,
-      point ? 'Sample film base' : 'Clear film base',
-    );
-  };
   const disabled = !photo || loading || !ready || exporting;
   const moduleSwitchDisabled =
     disabled || !!editingCrop || !!editingArea || !!editingVignette;
-  const moduleSwitch = (id: PhotoModule, title: string) => ({
-    checked: !disabledModules?.includes(id),
-    editableWhenOff: true,
-    disabled: moduleSwitchDisabled,
-    onCheckedChange: (enabled: boolean) => {
-      cancelFilmBasePicker();
-      cancelNeutralPicker();
-      setColorPicker(null);
-      setModuleEnabled(id, enabled, title);
-    },
-  });
-
   const displaySize = output;
   const areaViewKey = `analysis-area:${documentKey}`;
   const boundsViewKey = `frame-bounds:${documentKey}`;
@@ -683,6 +546,52 @@ export function NegativeWorkspace({
   // Keep the decoded scan visible until the developed preview is ready.
   const displayImage = positive?.image ?? image;
   const displayCropTransform = cropped;
+  const {
+    setColorPicker,
+    setFilmBasePicker,
+    cancelFilmBasePicker,
+    pickingFilmBase,
+    neutralPicker,
+    setNeutralPicker,
+    cancelNeutralPicker,
+    activeColorPicker,
+    setFilmBasePoint,
+    pickPhotoSample,
+  } = usePhotoSamplers({
+    photo,
+    documentKey,
+    adjustments,
+    negativeConversion,
+    crop,
+    orientation,
+    positive,
+    commitEdit,
+    adjust,
+    editingCrop,
+    editingArea,
+    editingVignette,
+    x,
+    y,
+    scale,
+    viewport,
+    output,
+    dimensions,
+    cropped,
+    cropGeometry,
+    showPhotoFeedback,
+  });
+  const moduleSwitch = (id: PhotoModule, title: string) => ({
+    checked: !disabledModules?.includes(id),
+    editableWhenOff: true,
+    disabled: moduleSwitchDisabled,
+    onCheckedChange: (enabled: boolean) => {
+      cancelFilmBasePicker();
+      cancelNeutralPicker();
+      setColorPicker(null);
+      setModuleEnabled(id, enabled, title);
+    },
+  });
+
   const compareImage =
     compareRequested &&
     comparisonRaw &&
@@ -692,76 +601,15 @@ export function NegativeWorkspace({
     !editingCrop &&
     !editingArea &&
     !editingVignette
-      ? embeddedJpeg
+      ? embeddedImage
       : undefined;
-  const updateComparisonSplit = (value: number) =>
-    setComparisonSplit(Math.max(0, Math.min(100, Math.round(value))));
-  const pickPhotoSample = (event: MouseEvent<HTMLDivElement>) => {
-    if (
-      editingCrop ||
-      editingArea ||
-      editingVignette ||
-      (!pickingFilmBase && !activeColorPicker && !neutralPicker)
-    )
-      return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const localX = event.clientX - rect.left;
-    const localY = event.clientY - rect.top;
-    const source = photoSamplePoint({
-      local: { x: localX, y: localY },
-      view: { x, y, scale },
-      viewport,
-      output,
-      scan: dimensions,
-      crop: cropped ? cropGeometry : undefined,
-      orientation,
-      revealFilmEdge: pickingFilmBase,
-      canMapSource: pickingFilmBase || !!positive,
-    });
-    if (source === undefined) return;
-    if (!source) {
-      showPhotoFeedback(
-        pickingFilmBase
-          ? 'Click inside the scan on the unexposed film edge.'
-          : 'Click inside the photo to sample a color.',
-        'error',
-      );
-      return;
+  const toggleComparison = (checked: boolean) => {
+    if (checked) {
+      cancelFilmBasePicker();
+      cancelNeutralPicker();
+      setColorPicker(null);
     }
-    if (pickingFilmBase) {
-      setFilmBasePoint(source);
-      return;
-    }
-    if (!positive) return;
-    if (neutralPicker) {
-      if (!neutralPicker.first) {
-        setNeutralPicker({ first: source });
-        return;
-      }
-      commitEdit();
-      adjust(
-        {
-          neutralPoints: [neutralPicker.first, source],
-          redRatio: 1,
-          blueRatio: 1,
-        },
-        documentKey,
-        'Sample neutral spots',
-      );
-      setNeutralPicker({});
-      return;
-    }
-    if (!activeColorPicker) return;
-    commitEdit();
-    adjust(
-      {
-        colorSample: { mode: activeColorPicker, point: source },
-        temperature: 0,
-        tint: 0,
-      },
-      documentKey,
-      'Sample color',
-    );
+    setComparisonEnabled(checked);
   };
   const [croppedOverview, setCroppedOverview] = useState('');
   const overviewSource = positive?.image;
@@ -1138,7 +986,7 @@ export function NegativeWorkspace({
         viewport={viewport}
         setDraggingComparison={setDraggingComparison}
         updateComparisonSplit={updateComparisonSplit}
-        setComparisonFile={setComparisonFile}
+        closeComparison={closeComparison}
         editingArea={editingArea}
         areaViewKey={areaViewKey}
         displayCrop={displayCrop}
@@ -1227,14 +1075,9 @@ export function NegativeWorkspace({
               embeddedPreviewType={embeddedPreviewType}
               embeddedLabel={embeddedLabel}
               compareRequested={compareRequested}
+              toggleComparison={toggleComparison}
               moduleSwitchDisabled={moduleSwitchDisabled}
               positive={positive}
-              cancelFilmBasePicker={cancelFilmBasePicker}
-              cancelNeutralPicker={cancelNeutralPicker}
-              setColorPicker={setColorPicker}
-              setComparisonSplit={setComparisonSplit}
-              setDraggingComparison={setDraggingComparison}
-              setComparisonFile={setComparisonFile}
               comparisonResult={comparisonResult}
               embeddedIsJpeg={embeddedIsJpeg}
               rawDecoder={rawDecoder}
