@@ -24,6 +24,7 @@ export function RangeField({
   inputLabel = `${label} value`,
   icon,
   tooltip,
+  thumb,
 }: {
   label: string;
   id?: string;
@@ -42,6 +43,7 @@ export function RangeField({
   inputLabel?: string;
   icon?: ReactNode;
   tooltip?: string;
+  thumb?: ComponentProps<typeof Slider>['thumb'];
 }) {
   const pointer = useRef<number | null>(null);
   const typing = useRef(false);
@@ -117,6 +119,7 @@ export function RangeField({
   const slider = (
     <Slider
       id={id}
+      thumb={thumb}
       label={label}
       valueText={valueText}
       onReset={

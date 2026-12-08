@@ -802,6 +802,15 @@
     }
   }
 
+  .slider-field[data-thumb='ring'] {
+    --slider-thumb-width: 1.25rem;
+  }
+  .slider-field[data-thumb='ring'] .control-slider .control-slider-thumb {
+    background: transparent;
+    border: 2px solid var(--slider-thumb);
+    backdrop-filter: none;
+  }
+
   .control-disclosure {
     background: transparent;
   }

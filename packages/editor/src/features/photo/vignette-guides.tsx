@@ -80,6 +80,7 @@ export function VignetteGuides({
     visibleLeft,
     visibleRight,
     visibleBottom,
+    neutral,
     thumb,
   } = projectVignetteGuides(correction, scan, image, viewport, view, crop);
   const formattedAmount = `${amount.toFixed(2)} EV`;
@@ -243,8 +244,8 @@ export function VignetteGuides({
                 pointerEvents="none"
               />
               <line
-                x1={start.x}
-                y1={start.y}
+                x1={neutral.x}
+                y1={neutral.y}
                 x2={thumb.x}
                 y2={thumb.y}
                 stroke="var(--vignette-full-guide)"
@@ -254,10 +255,11 @@ export function VignetteGuides({
               <circle
                 cx={thumb.x}
                 cy={thumb.y}
-                r={5}
-                fill="var(--color-caption-white)"
-                stroke="var(--color-caption-black)"
-                strokeWidth={1.5}
+                r={6}
+                fill="none"
+                stroke="var(--color-caption-white)"
+                strokeWidth={2}
+                pointerEvents="all"
                 className="cursor-grab"
               />
             </g>

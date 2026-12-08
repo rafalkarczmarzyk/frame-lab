@@ -75,11 +75,14 @@ export function projectVignetteGuides(
     viewport.height,
     view.y + image.height * view.scale,
   );
-  const amountMax = vignetteRange.amount.max;
-  const thumb = diagonalPoint(
-    startRadius +
-      ((fullStrengthRadius - startRadius) * correction.amount) / amountMax,
-  );
+  const { min, max } = vignetteRange.amount;
+  const amountPoint = (value: number) =>
+    diagonalPoint(
+      startRadius +
+        ((fullStrengthRadius - startRadius) * (value - min)) / (max - min),
+    );
+  const neutral = amountPoint(0);
+  const thumb = amountPoint(correction.amount);
   return {
     x,
     y,
@@ -95,6 +98,7 @@ export function projectVignetteGuides(
     visibleLeft,
     visibleRight,
     visibleBottom,
+    neutral,
     thumb,
   };
 }
@@ -114,8 +118,9 @@ export function vignetteGuideValue(
       0,
       1,
     );
-    const { max, step } = vignetteRange.amount;
-    return Number((Math.round((fraction * max) / step) * step).toFixed(2));
+    const { min, max, step } = vignetteRange.amount;
+    const value = min + fraction * (max - min);
+    return Number((Math.round(value / step) * step).toFixed(2));
   }
   return Math.round(Math.hypot(point.x, point.y) / radius + offset);
 }

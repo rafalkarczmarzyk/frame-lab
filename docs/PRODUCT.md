@@ -26,8 +26,8 @@ color negatives. Photos are processed locally. The interface is English.
 - Adjust tone and color per frame, or sample a neutral area on the positive.
 - Use **Color by tone** to adjust temperature and tint separately for shadows
   and highlights.
-- Use **Vignette Correction** to brighten the edges of an exposed frame. Set
-  its bounds on the full scan, then adjust the strength and radii with optional
+- Use **Vignette Correction** to darken or brighten the edges of an exposed
+  frame. Set its bounds on the full scan, then adjust the amount and radii with optional
   guides. The correction stays centered on the same part of the scan in the
   preview and export, including after cropping or changing orientation.
 - Rotate or flip individual frames and reset to the source orientation.

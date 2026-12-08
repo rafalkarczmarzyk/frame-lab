@@ -162,6 +162,7 @@ export function VignetteSection({
                   <p className="text-xs">{label}</p>
                   <RangeField
                     label={label}
+                    thumb={isAmount ? 'ring' : undefined}
                     valueText={`${vignette[field]} ${unit}`}
                     unit={unit}
                     interaction={editInteraction(label)}

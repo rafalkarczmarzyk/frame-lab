@@ -15,7 +15,7 @@ export const defaultVignette: VignetteCorrection = {
 };
 
 export const vignetteRange = {
-  amount: { min: 0, max: 4, step: 0.05 },
+  amount: { min: -4, max: 4, step: 0.05 },
   radius: { min: 0, max: 200, step: 1 },
 };
 

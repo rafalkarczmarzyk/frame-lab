@@ -117,6 +117,7 @@ export function PhotoCanvas({
   loading,
   editingCrop,
   showVignetteGuides,
+  onHideVignetteGuides,
   renderAdjustments,
   documentKey,
   dimensions,
@@ -201,6 +202,7 @@ export function PhotoCanvas({
   loading: boolean;
   editingCrop: ReturnType<typeof usePhotoGeometryTools>['editingCrop'];
   showVignetteGuides: boolean;
+  onHideVignetteGuides: () => void;
   renderAdjustments: import('../../../../core/src/color-negative').NegativeAdjustments;
   documentKey: string;
   dimensions: { width: number; height: number };
@@ -338,6 +340,13 @@ export function PhotoCanvas({
     !editingCrop &&
     !editingArea &&
     !editingVignette;
+  const showVignetteOverlay =
+    !loading &&
+    !editingArea &&
+    !editingCrop &&
+    !samplingMode &&
+    (editingVignette || (showVignetteGuides && renderAdjustments.vignette));
+  const showVignetteNotification = showVignetteOverlay && !editingVignette;
   const photoContent = (
     <>
       {displayCropTransform && (
@@ -618,16 +627,28 @@ export function PhotoCanvas({
                 <div className="pointer-events-none relative size-4 rounded-full border border-content-primary bg-panel-base opacity-0 shadow-sm group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging=true]:opacity-100" />
               </div>
             )}
-            {compareImage && (
+            {(compareImage || showVignetteNotification) && (
               <AppNotificationStack>
-                <AppNotification
-                  action={{
-                    label: 'Close comparison',
-                    onClick: closeComparison,
-                  }}
-                >
-                  RAW Decoder vs. {embeddedLabel} (Preview Only)
-                </AppNotification>
+                {compareImage && (
+                  <AppNotification
+                    action={{
+                      label: 'Close comparison',
+                      onClick: closeComparison,
+                    }}
+                  >
+                    RAW Decoder vs. {embeddedLabel} (Preview Only)
+                  </AppNotification>
+                )}
+                {showVignetteNotification && (
+                  <AppNotification
+                    action={{
+                      label: 'Hide guides',
+                      onClick: onHideVignetteGuides,
+                    }}
+                  >
+                    Vignette guides
+                  </AppNotification>
+                )}
               </AppNotificationStack>
             )}
             {editingArea && (
@@ -694,40 +715,33 @@ export function PhotoCanvas({
                 }
               />
             )}
-            {!loading &&
-              !editingArea &&
-              !editingCrop &&
-              !pickingFilmBase &&
-              !activeColorPicker &&
-              !neutralPicker &&
-              (editingVignette ||
-                (showVignetteGuides && renderAdjustments.vignette)) && (
-                <VignetteGuides
-                  key={documentKey}
-                  correction={displayedVignette}
-                  scan={dimensions}
-                  image={displaySize}
-                  viewport={size}
-                  view={{ x, y, scale }}
-                  crop={imageTransform}
-                  editing={!!editingVignette}
-                  interaction={
-                    editingVignette || disabled
-                      ? undefined
-                      : {
-                          begin: (field) =>
-                            beginEdit(
-                              vignetteControls.find(
-                                ([control]) => control === field,
-                              )![1],
-                            ),
-                          change: changeVignette,
-                          finish: (cancel) =>
-                            cancel ? cancelEdit() : commitEdit(),
-                        }
-                  }
-                />
-              )}
+            {showVignetteOverlay && (
+              <VignetteGuides
+                key={documentKey}
+                correction={displayedVignette}
+                scan={dimensions}
+                image={displaySize}
+                viewport={size}
+                view={{ x, y, scale }}
+                crop={imageTransform}
+                editing={!!editingVignette}
+                interaction={
+                  editingVignette || disabled
+                    ? undefined
+                    : {
+                        begin: (field) =>
+                          beginEdit(
+                            vignetteControls.find(
+                              ([control]) => control === field,
+                            )![1],
+                          ),
+                        change: changeVignette,
+                        finish: (cancel) =>
+                          cancel ? cancelEdit() : commitEdit(),
+                      }
+                }
+              />
+            )}
             {editingCrop && draftPreview && (
               <CropOverlay
                 key={documentKey}

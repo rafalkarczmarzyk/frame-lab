@@ -874,6 +874,7 @@ export function NegativeWorkspace({
         loading={loading}
         editingCrop={editingCrop}
         showVignetteGuides={showVignetteGuides}
+        onHideVignetteGuides={() => setShowVignetteGuides(false)}
         renderAdjustments={renderAdjustments}
         documentKey={documentKey}
         dimensions={dimensions}

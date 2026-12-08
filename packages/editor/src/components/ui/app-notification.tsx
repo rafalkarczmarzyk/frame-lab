@@ -7,7 +7,7 @@ export function AppNotificationStack({ children }: { children: ReactNode }) {
   return (
     <div
       data-app-notifications
-      className="pointer-events-none absolute inset-x-3 top-3 z-50 flex max-h-[calc(100%-24px)] flex-col items-center gap-3 overflow-y-auto"
+      className="pointer-events-none absolute inset-x-0 top-0 z-50 flex max-h-full flex-col items-center gap-3 overflow-y-auto px-3 pt-3 pb-12"
     >
       {children}
     </div>

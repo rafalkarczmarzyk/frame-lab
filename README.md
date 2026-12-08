@@ -64,7 +64,7 @@ flowchart TD
     balance["<div style='text-align:left'><b>Color</b><br/>Set channel balance using manual settings or a saved sample location.<br/><br/>• Temperature<br/>• Tint</div>"]
     exposure["<div style='text-align:left'><b>Tone</b><br/>Scale brightness before input levels.<br/><br/>• Exposure</div>"]
     levels["<div style='text-align:left'><b>Input Levels</b><br/>Set the input luminance range.<br/><br/>• Black point: Auto or manual<br/>• White point: Auto or manual</div>"]
-    vignette["<div style='text-align:left'><b>Vignette Correction</b><br/>Brighten toward the edges of the exposed frame.<br/><br/>• Frame bounds<br/>• Amount<br/>• Start Radius<br/>• Full Strength Radius</div>"]
+    vignette["<div style='text-align:left'><b>Vignette Correction</b><br/>Darken or brighten toward the edges of the exposed frame.<br/><br/>• Frame bounds<br/>• Amount<br/>• Start Radius<br/>• Full Strength Radius</div>"]
     gamma["<div style='text-align:left'><b>Input Levels</b><br/>Shape the normalized midtones.<br/><br/>• Midtone gamma</div>"]
     shoulder["<div style='text-align:left'><b>Highlight mapping</b><br/>Map luminance and limit chroma.</div>"]
     saturation["<div style='text-align:left'><b>Color</b><br/>Adjust color intensity.<br/><br/>• Saturation</div>"]

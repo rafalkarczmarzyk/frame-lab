@@ -10,7 +10,7 @@
 
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.
 
-- Correct vignetting per frame using manually defined exposure bounds, two draggable radius guides, a diagonal strength slider, and a readout along the photo edge. The correction stays aligned with the scan through crop and orientation changes and applies to exports.
+- Darken or brighten the edges of a frame by up to 4 EV using manually defined exposure bounds, two draggable radius guides, and a centered Amount slider. Hide the guides from the photo viewport or the sidebar. The correction stays aligned with the scan through crop and orientation changes and applies to exports.
 - Save vignette settings in `.framelab` edit files. Earlier versions reject edit files that contain vignette settings.
 
 ### Changed
@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- Prevent workspace notification shadows from being clipped.
 - Use consistent sample controls in Negative Conversion and Color, with the two Color pickers centered in equal columns.
 - Use consistent spacing between sections in the photo sidebar.
 - Prevent text selection while dragging the RAW comparison divider.

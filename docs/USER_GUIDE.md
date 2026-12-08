@@ -109,18 +109,22 @@ the outline to move it, drag a handle to resize it, or drag just outside an
 edge to rotate it. If part of the frame is missing, extend the outline beyond
 the scan to estimate the original frame center. Select **Apply**.
 
-Use **Amount** to set the maximum brightening from 0 to 4 EV. **Start Radius**
-sets where the brightening begins and **Full Strength Radius** sets where
+Use **Amount** to darken the edges down to −4 EV or brighten them up to +4 EV.
+The midpoint is **0 EV**, which leaves brightness unchanged. **Start Radius**
+sets where the correction begins and **Full Strength Radius** sets where
 it reaches the selected amount. Radii are percentages of the distance from
-the frame center to a corner. The defaults are 50% and 100%. Turn on **Show
-Guides** to see the center and the two colored rings. Drag the turquoise
-**Start Radius** or the yellow **Full Strength Radius** ring on the photo.
-Drag the diagonal slider between them to change **Amount**. The strip at the bottom of the photo shows both radii and the current amount in EV.
+the frame center to a corner. The defaults are 50% and 100%.
+
+Turn on **Show Guides** to see the center and the two colored rings. Drag the
+turquoise **Start Radius** or the yellow **Full Strength Radius** ring on the
+photo. The hollow handle on the diagonal slider adjusts **Amount**. The strip
+at the bottom shows both radii and the amount. Select **Hide guides** above
+the photo to turn the guides off.
 
 The correction follows the original frame through crop, rotation and flips,
-including in exported images. Saving photo edits preserves the bounds and
-all three slider values. Earlier versions of FrameLab reject `.framelab`
-files containing vignette settings.
+including in exported images. Saving photo edits preserves the bounds and all
+three slider values. Older FrameLab versions may reject files with vignette
+settings. Readers that only support brightening reject negative amounts.
 
 ## Choosing an appearance
 

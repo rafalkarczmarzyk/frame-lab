@@ -1,7 +1,7 @@
 # Korekcja winietowania
 
 **Stan:** implementacja zakończona, ręczny odbiór otwarty.
-Etapy implementacji zapisane w osobnych lokalnych commitach.
+Dwukierunkowy Amount i zamykanie prowadnic z widoku zdjęcia są do odbioru.
 
 Korekcja winiety obiektywu użytego do naświetlenia filmu ma odnosić się do
 środka pierwotnej klatki także po zmianie kadru eksportowego. Kalibracja
@@ -21,11 +21,12 @@ obiektywu skanującego i podświetlenia wykracza poza proponowany zakres.
 - **Apply** zatwierdza geometrię. Po włączeniu **Show Guides** można
   przeciągać okręgi na zdjęciu oraz regulować **Amount** suwakiem na
   przekątnej między nimi. Pasek u dołu zdjęcia grupuje oba promienie i wartość
-  **Amount**. Pasek i sidebar aktualizują się na żywo.
+  **Amount**. Pasek i sidebar aktualizują się na żywo. **Hide guides** nad
+  zdjęciem wyłącza prowadnice i przełącznik **Show Guides** w sidebarze.
 
 | Kontrolka                | Proponowane działanie                                               |
 | ------------------------ | ------------------------------------------------------------------- |
-| **Amount**               | Rozjaśnienie w EV, osiągane przy zewnętrznym okręgu.                |
+| **Amount**               | Od −4 do +4 EV przy zewnętrznym okręgu. Pusty okrąg pośrodku oznacza 0 EV.                |
 | **Start Radius**         | Odległość od środka, przy której zaczyna się korekcja.              |
 | **Full Strength Radius** | Odległość, od której działa pełna siła korekcji.                    |
 | **Show Guides**          | Widoczność obrysu, przekątnych, środka i okręgów podczas regulacji. |
@@ -46,7 +47,9 @@ inwersji. Kadr eksportowy oraz obszar analizy mają osobne ustawienia.
 
 Web i desktop korzystają ze wspólnej implementacji. Starsze zapisy odczytują
 się z korekcją wyłączoną. Opcjonalne pole korekcji w plikach `.framelab` przechowuje obrys i suwaki.
-Dotychczasowy ścisły parser odrzuca pliki zawierające to pole. Presety
+Czytniki sprzed winiety odrzucają pliki zawierające to pole. Czytniki
+z zakresem 0–4 EV odrzucają ujemne wartości. Zapisane wartości 0–4 EV
+zachowują dotychczasowe działanie. Presety
 kolorystyczne pozostają niezależne od korekcji winiety.
 
 Domyślnie korekcja ma 0 EV, a promienie to 50% i 100%.
@@ -55,6 +58,11 @@ Obecna wersja to `0.1.2-beta`. Prognoza dla wydania tej samodzielnej funkcji
 to `0.2.0-beta` ze względu na nową funkcję edytora. Zapis planu nie zmienia wersji.
 
 ## Kryteria odbioru
+
+Dla dwukierunkowego Amount sprawdź oba skrajne położenia i neutralne 0 EV
+w sidebarze oraz na prowadnicy. Porównaj ujemną korektę w podglądzie
+i eksporcie oraz po zapisie i ponownym otwarciu klatki. Kliknięcie **Hide
+guides** ma zgasić **Show Guides** bez zmiany wartości Amount ani promieni.
 
 | AC    | Zachowanie                                                                                                                 | Weryfikacja                                                                                      | Wynik                     |
 | ----- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------- |

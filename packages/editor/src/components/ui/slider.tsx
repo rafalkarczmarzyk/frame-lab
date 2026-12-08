@@ -16,6 +16,7 @@ export function Slider({
   label,
   id,
   marks = [],
+  thumb = 'default',
   valueText,
   onKeyDown,
   resetValue,
@@ -39,6 +40,7 @@ export function Slider({
   id?: string;
   /** Optional visual ticks. Values outside min/max are omitted; labels do not snap the slider. */
   marks?: readonly SliderMark[];
+  thumb?: 'default' | 'ring';
 }) {
   const [dragging, setDragging] = useState(false);
   const visibleMarks =
@@ -51,7 +53,10 @@ export function Slider({
         )
       : [];
   return (
-    <div className="slider-field w-full">
+    <div
+      className="slider-field w-full"
+      data-thumb={thumb === 'ring' ? thumb : undefined}
+    >
       <SliderPrimitive.Root
         id={id}
         onKeyDown={onKeyDown}

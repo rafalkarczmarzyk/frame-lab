@@ -30,4 +30,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WithUnit: Story = {};
+export const CenteredAmount: Story = {
+  args: { label: 'Amount', value: 0, thumb: 'ring' },
+};
 export const Disabled: Story = { args: { disabled: true } };
