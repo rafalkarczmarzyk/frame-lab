@@ -4,6 +4,8 @@
 
 ### Added
 
+- Magnify the area under the pointer while sampling a photo below 200% zoom.
+
 - Match RAW preview and export brightness, contrast, and color to an embedded RAW preview, with a manual baseline exposure control and a draggable split preview comparing the embedded raster with RAW decoder output. Apply RAW decoder corrections before negative conversion and other edits.
 
 - Bypass processing modules per frame from the sidebar while retaining their settings. Switch states apply to previews and exports and are saved with the edits. Earlier versions reject edit files with disabled-module settings.

@@ -26,6 +26,7 @@ import type { PhotoFeedback } from './negative-workspace';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoHistogram } from './photo-histogram';
 import type { PhotoHistogram as PhotoHistogramData } from './photo-histogram-data';
+import { PhotoSamplingLoupe } from './photo-sampling-loupe';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import type {
   AreaDraft,
@@ -67,6 +68,7 @@ export function PhotoCanvas({
   activeColorPicker,
   pickingFilmBase,
   pickPhotoSample,
+  samplePointAt,
   compareImage,
   adjustments,
   orientation,
@@ -148,6 +150,7 @@ export function PhotoCanvas({
   activeColorPicker: ColorPickerMode | null;
   pickingFilmBase: boolean;
   pickPhotoSample: (event: MouseEvent<HTMLDivElement>) => void;
+  samplePointAt: (local: NeutralPoint) => NeutralPoint | null | undefined;
   compareImage: ImageBitmap | HTMLImageElement | undefined;
   adjustments: import('../../../../core/src/color-negative').NegativeAdjustments;
   orientation: PhotoOrientation;
@@ -318,6 +321,55 @@ export function PhotoCanvas({
     return { label, left, width: Math.min(viewport.width, end) - left };
   });
 
+  const photoClip = pickingFilmBase || draftPreview ? undefined : displaySize;
+  const samplingMode = pickingFilmBase
+    ? 'film-base'
+    : neutralPicker
+      ? 'neutral-spots'
+      : activeColorPicker;
+  const showLoupe =
+    !!photo &&
+    !!displayImage &&
+    !!samplingMode &&
+    scale < 2 &&
+    !disabled &&
+    !navigation.cursor &&
+    !draggingPhoto &&
+    !editingCrop &&
+    !editingArea &&
+    !editingVignette;
+  const photoContent = (
+    <>
+      {displayCropTransform && (
+        <Rect width={output.width} height={output.height} fill="black" />
+      )}
+      {draftPreview && (
+        <Rect
+          x={draftPreview.rect.x * width}
+          y={draftPreview.rect.y * height}
+          width={draftPreview.rect.width * width}
+          height={draftPreview.rect.height * height}
+          fill="black"
+        />
+      )}
+      <Group {...imageTransform}>
+        {showMatte && (
+          <Rect
+            x={matteInset}
+            y={matteInset}
+            width={width - matteInset * 2}
+            height={height - matteInset * 2}
+            fill={alphaMatte}
+          />
+        )}
+        {renderSource(
+          compareImage ? comparisonRaw?.image : displayImage,
+          !compareImage && !positive && !!photo?.embeddedPreview,
+        )}
+      </Group>
+    </>
+  );
+
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-workspace-base">
       <div
@@ -447,48 +499,10 @@ export function PhotoCanvas({
                     y={displayY}
                     scaleX={displayScale}
                     scaleY={displayScale}
-                    clipWidth={
-                      pickingFilmBase || draftPreview
-                        ? undefined
-                        : displaySize.width
-                    }
-                    clipHeight={
-                      pickingFilmBase || draftPreview
-                        ? undefined
-                        : displaySize.height
-                    }
+                    clipWidth={photoClip?.width}
+                    clipHeight={photoClip?.height}
                   >
-                    {displayCropTransform && (
-                      <Rect
-                        width={output.width}
-                        height={output.height}
-                        fill="black"
-                      />
-                    )}
-                    {draftPreview && (
-                      <Rect
-                        x={draftPreview.rect.x * width}
-                        y={draftPreview.rect.y * height}
-                        width={draftPreview.rect.width * width}
-                        height={draftPreview.rect.height * height}
-                        fill="black"
-                      />
-                    )}
-                    <Group {...imageTransform}>
-                      {showMatte && (
-                        <Rect
-                          x={matteInset}
-                          y={matteInset}
-                          width={width - matteInset * 2}
-                          height={height - matteInset * 2}
-                          fill={alphaMatte}
-                        />
-                      )}
-                      {renderSource(
-                        compareImage ? comparisonRaw?.image : displayImage,
-                        !compareImage && !positive && !!photo.embeddedPreview,
-                      )}
-                    </Group>
+                    {photoContent}
                     {compareImage && (
                       <>
                         <Group
@@ -514,6 +528,18 @@ export function PhotoCanvas({
                 </Layer>
               </Stage>
             </div>
+            {showLoupe && (
+              <PhotoSamplingLoupe
+                key={`${documentKey}:${samplingMode}`}
+                host={host}
+                view={navigation.state.view}
+                viewport={viewport}
+                clip={photoClip}
+                samplePointAt={samplePointAt}
+              >
+                {photoContent}
+              </PhotoSamplingLoupe>
+            )}
             {compareImage &&
               comparisonLabelTop + 32 <= comparisonBottom &&
               comparisonLabels.map(

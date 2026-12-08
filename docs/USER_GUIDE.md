@@ -63,6 +63,11 @@ FrameLab keeps it and shows the automatic or neutral fallback. Changing a
 sample-controlled ratio, temperature, or tint manually replaces the associated
 sample with manual controls.
 
+While a sample picker is active and the preview zoom is below 200%, a loupe
+magnifies the area under the pointer. The center marker shows where the next
+click will sample. The loupe also shows the exposed scan edge when you pick
+the film base.
+
 Older edit files with sample coordinates reopen using those locations. A legacy
 film-base value without coordinates falls back to **Auto**.
 

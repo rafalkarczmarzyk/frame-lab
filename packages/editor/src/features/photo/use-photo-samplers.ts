@@ -154,7 +154,7 @@ export function usePhotoSamplers({
       point ? 'Sample film base' : 'Clear film base',
     );
   };
-  const pickPhotoSample = (event: MouseEvent<HTMLDivElement>) => {
+  const samplePointAt = (local: NeutralPoint) => {
     if (
       editingCrop ||
       editingArea ||
@@ -162,11 +162,8 @@ export function usePhotoSamplers({
       (!pickingFilmBase && !activeColorPicker && !neutralPicker)
     )
       return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const localX = event.clientX - rect.left;
-    const localY = event.clientY - rect.top;
-    const source = photoSamplePoint({
-      local: { x: localX, y: localY },
+    return photoSamplePoint({
+      local,
       view: { x, y, scale },
       viewport,
       output,
@@ -175,6 +172,13 @@ export function usePhotoSamplers({
       orientation,
       revealFilmEdge: pickingFilmBase,
       canMapSource: pickingFilmBase || !!positive,
+    });
+  };
+  const pickPhotoSample = (event: MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const source = samplePointAt({
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
     });
     if (source === undefined) return;
     if (!source) {
@@ -233,5 +237,6 @@ export function usePhotoSamplers({
     activeColorPicker,
     setFilmBasePoint,
     pickPhotoSample,
+    samplePointAt,
   };
 }

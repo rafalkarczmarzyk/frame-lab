@@ -548,6 +548,7 @@ export function NegativeWorkspace({
     activeColorPicker,
     setFilmBasePoint,
     pickPhotoSample,
+    samplePointAt,
   } = usePhotoSamplers({
     photo,
     documentKey,
@@ -823,6 +824,7 @@ export function NegativeWorkspace({
         activeColorPicker={activeColorPicker}
         pickingFilmBase={pickingFilmBase}
         pickPhotoSample={pickPhotoSample}
+        samplePointAt={samplePointAt}
         compareImage={compareImage}
         adjustments={adjustments}
         orientation={orientation}
