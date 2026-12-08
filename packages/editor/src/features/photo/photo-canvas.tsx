@@ -3,8 +3,9 @@ import {
   AppNotificationStack,
 } from '@/components/ui/app-notification';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
+import type Konva from 'konva';
 import { Check, CircleAlert } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import { type ReactNode } from 'react';
 import { Image as CanvasImage, Group, Layer, Rect, Stage } from 'react-konva';
 import {
@@ -16,13 +17,15 @@ import {
   orientPoint,
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
+import type { VignetteCorrection } from '../../../../core/src/vignette';
 import { CropOverlay } from './crop-overlay';
-import { cropFromPreview, type CropPreviewAnchor } from './crop-preview';
+import { cropFromPreview } from './crop-preview';
 import { EmptyPhotoCanvas } from './empty-workspace';
 import { type LoadedPhoto } from './load-photo';
 import type { PhotoFeedback } from './negative-workspace';
 import { PhotoDropOverlay } from './photo-drop-overlay';
 import { PhotoHistogram } from './photo-histogram';
+import type { PhotoHistogram as PhotoHistogramData } from './photo-histogram-data';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import type {
   AreaDraft,
@@ -32,6 +35,7 @@ import type {
 } from './photo-sidebar-types';
 import pipetteCursorSvg from './pipette-cursor.svg?raw';
 import { type CropSettings } from './use-frame-edits';
+import type { usePhotoGeometryTools } from './use-photo-geometry-tools';
 import { usePhotoView } from './use-photo-view';
 import { type RollThumbnail } from './use-roll-thumbnails';
 import { vignetteControls } from './vignette-controls';
@@ -132,7 +136,7 @@ export function PhotoCanvas({
   rollThumbnails,
   settingsActions,
 }: {
-  host: import('react').RefObject<HTMLDivElement | null>;
+  host: RefObject<HTMLDivElement | null>;
   navigation: ReturnType<typeof usePhotoView>;
   scale: number;
   sourceDimensions: { width: number; height: number };
@@ -163,45 +167,17 @@ export function PhotoCanvas({
   draggingPhoto: boolean;
   embeddedLabel: 'Embedded JPG' | 'Embedded Preview';
   size: { width: number; height: number };
-  layer: import('react').RefObject<import('konva/lib/Layer').Layer | null>;
-  draftPreview:
-    | {
-        anchor: CropPreviewAnchor;
-        sourceCenter: { x: number; y: number };
-        viewCenter: { x: number; y: number };
-        rect: { x: number; y: number; width: number; height: number };
-      }
-    | undefined;
+  layer: RefObject<Konva.Layer | null>;
+  draftPreview: ReturnType<typeof usePhotoGeometryTools>['draftPreview'];
   alphaMatte: string;
-  comparisonRaw:
-    | {
-        draft: boolean;
-        image: ImageBitmap;
-        overviewUrl: string;
-        adjustments: import('../../../../core/src/color-negative').NegativeAdjustments;
-        sourceDimensions: { width: number; height: number };
-        defaultAnalysis: import('../../../../core/src/color-negative').AnalysisLevels;
-        scanHistogram?: import('./photo-histogram-data').PhotoHistogram;
-        positiveHistogram?: import('./photo-histogram-data').PhotoHistogram;
-        tonalInputHistogram?: Uint32Array;
-        rawMatch?: import('../../../../core/src/raw-preview-match').RawPreviewMatch;
-        embeddedPreviewType?: string;
-        resolvedAdjustments: import('../../../../core/src/color-negative').NegativeAdjustments;
-        sampleStatus: Extract<
-          import('./color-negative.worker').NegativeWorkerResult,
-          { image: ImageBitmap }
-        >['sampleStatus'];
-      }
-    | undefined;
+  comparisonRaw: Preview | undefined;
   displayImage: ImageBitmap | HTMLImageElement | undefined;
   positive: Preview | undefined;
   comparisonSplit: number;
   embeddedSideLabel: 'JPG' | 'Preview';
   draggingComparison: boolean;
   viewport: { width: number; height: number };
-  setDraggingComparison: import('react').Dispatch<
-    import('react').SetStateAction<boolean>
-  >;
+  setDraggingComparison: (dragging: boolean) => void;
   updateComparisonSplit: (value: number) => void;
   closeComparison: () => void;
   editingArea: AreaDraft | undefined;
@@ -211,47 +187,16 @@ export function PhotoCanvas({
   showPreviousArea: boolean;
   previousArea: FrameCrop;
   rotateAnalysisArea: (angle: number) => void;
-  setAreaDraft: import('react').Dispatch<
-    import('react').SetStateAction<
-      | {
-          scope: {
-            documentKey: string;
-            negativeConversion: boolean;
-            loading: boolean;
-            source: File | undefined;
-            filmBasePoint: NeutralPoint | undefined;
-            referenceExponent: number;
-            analysisArea: FrameCrop | undefined;
-            neutralPoints: readonly [NeutralPoint, NeutralPoint] | undefined;
-          };
-          original: FrameCrop;
-          area?: FrameCrop;
-          edited?: boolean;
-        }
-      | undefined
-    >
-  >;
+  setAreaDraft: ReturnType<typeof usePhotoGeometryTools>['setAreaDraft'];
   sourceCrop: (rect: CropRect) => CropRect;
   editingVignette: VignetteDraft | undefined;
   boundsViewKey: string;
-  displayedVignette: {
-    bounds: { rect: CropRect; angle: number };
-    amount: number;
-    startRadius: number;
-    fullStrengthRadius: number;
-  };
-  setVignetteDraft: import('react').Dispatch<
-    import('react').SetStateAction<
-      | {
-          scope: { documentKey: string; loading: boolean; bounds: FrameCrop };
-          bounds: FrameCrop;
-        }
-      | undefined
-    >
-  >;
+  displayedVignette: VignetteCorrection;
+  setVignetteDraft: ReturnType<
+    typeof usePhotoGeometryTools
+  >['setVignetteDraft'];
   loading: boolean;
-  editingCrop:
-    (CropSettings & { key: string; previewAnchor?: CropPreviewAnchor }) | null;
+  editingCrop: ReturnType<typeof usePhotoGeometryTools>['editingCrop'];
   showVignetteGuides: boolean;
   renderAdjustments: import('../../../../core/src/color-negative').NegativeAdjustments;
   documentKey: string;
@@ -264,21 +209,10 @@ export function PhotoCanvas({
   ratioFor: (settings: CropSettings) => number | undefined;
   draftAngle: number;
   rotateCropDraft: (angle: number) => void;
-  setCropDraft: import('react').Dispatch<
-    import('react').SetStateAction<
-      (CropSettings & { key: string; previewAnchor?: CropPreviewAnchor }) | null
-    >
-  >;
+  setCropDraft: ReturnType<typeof usePhotoGeometryTools>['setCropDraft'];
   histogramId: string;
   histogramVisible: boolean;
-  scanHistogram:
-    | {
-        bins: Uint32Array<ArrayBuffer>[];
-        black: Uint32Array<ArrayBuffer>;
-        white: Uint32Array<ArrayBuffer>;
-        samples: number;
-      }
-    | undefined;
+  scanHistogram: PhotoHistogramData | undefined;
   previewPositive: Preview | undefined;
   conversion: ConversionResult | undefined;
   filmRoll:

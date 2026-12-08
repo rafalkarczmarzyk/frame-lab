@@ -1,8 +1,30 @@
-import { formatBytes } from '@/lib/format-bytes';
+import { AppHeader } from '@/components/layout/app-header';
+import { ActionMenu } from '@/components/ui/action-menu';
 import {
-  exportNegativeRoll,
-  type NegativeRollExportOptions,
-} from '@/features/photo/export-negative-roll';
+  AppNotification,
+  AppNotificationStack,
+} from '@/components/ui/app-notification';
+import { Button } from '@/components/ui/button';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
+import { IconButton } from '@/components/ui/icon-button';
+import { EmptyWorkspace } from '@/features/photo/empty-workspace';
+import type { PhotoFeedback } from '@/features/photo/negative-workspace';
+import { PhotoActions } from '@/features/photo/photo-actions';
+import { useFrameEdits } from '@/features/photo/use-frame-edits';
+import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
+import { usePhotoSession } from '@/features/photo/use-photo-session';
+import { useRollExport } from '@/features/photo/use-roll-export';
+import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
+import { PresetToolbar } from '@/features/presets/preset-toolbar';
+import { useConfigurationValue } from '@/hooks/use-configuration-value';
+import { usePlatform } from '@/hooks/use-platform';
+import {
+  platform,
+  type AvailableUpdate,
+  type UpdateCheckResult,
+} from '@/lib/platform';
+import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import {
   lazy,
   Suspense,
@@ -12,33 +34,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Download, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
-import { AppHeader } from '@/components/layout/app-header';
-import {
-  AppNotification,
-  AppNotificationStack,
-} from '@/components/ui/app-notification';
-import { Button } from '@/components/ui/button';
-import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
-import { ActionMenu } from '@/components/ui/action-menu';
-import { IconButton } from '@/components/ui/icon-button';
-import { usePhotoEditActions } from '@/features/photo/use-photo-edit-actions';
-import { FilmRoll, type FilmRollProps } from '@/components/ui/film-roll';
-import type { PhotoFeedback } from '@/features/photo/negative-workspace';
-import type { RollThumbnail } from '@/features/photo/use-roll-thumbnails';
-import { EmptyWorkspace } from '@/features/photo/empty-workspace';
-import {
-  platform,
-  type AvailableUpdate,
-  type UpdateCheckResult,
-} from '@/lib/platform';
-import { PresetToolbar } from '@/features/presets/preset-toolbar';
 import { defaultColorPreset } from '../../core/src/color-presets';
-import { PhotoActions } from '@/features/photo/photo-actions';
-import { useFrameEdits } from '@/features/photo/use-frame-edits';
-import { usePhotoSession } from '@/features/photo/use-photo-session';
-import { useConfigurationValue } from '@/hooks/use-configuration-value';
-import { usePlatform } from '@/hooks/use-platform';
 
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
 const NegativeWorkspace = lazy(() =>
@@ -96,8 +92,6 @@ export default function App() {
   const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [batch, setBatch] = useState<string>();
-  const batchAbort = useRef<AbortController | null>(null);
   const [photoFeedback, setPhotoFeedback] = useState<PhotoFeedback>();
   const showPhotoFeedback = useCallback(
     (message: string, tone: PhotoFeedback['tone'] = 'success') => {
@@ -133,6 +127,8 @@ export default function App() {
     requestPhotoDetail,
     detailLoading,
   } = usePhotoSession(showPhotoFeedback);
+  const { batch, exportAll, isExportingRoll, cancelRollExport } =
+    useRollExport(setError);
   const viewKeys = useMemo(
     () => session.items.map(({ id }) => id),
     [session.items],
@@ -192,7 +188,7 @@ export default function App() {
   const drainingImports = useRef(false);
   const queueImport = useCallback(
     (request: (typeof importQueue.current)[number]) => {
-      if (batchAbort.current) return;
+      if (isExportingRoll()) return;
       void loadWorkspace().catch(() => {});
       importQueue.current.push(request);
       if (drainingImports.current) return;
@@ -225,7 +221,7 @@ export default function App() {
         }
       })();
     },
-    [openFiles, setError],
+    [isExportingRoll, openFiles, setError],
   );
   const addFiles = useCallback(
     (files: readonly File[], source: 'picker' | 'drop' = 'picker') =>
@@ -242,42 +238,12 @@ export default function App() {
   useEffect(
     () => () => {
       importQueue.current = [];
-      batchAbort.current?.abort();
     },
     [],
   );
   const stopImport = () => {
     importQueue.current = [];
     cancelImport();
-  };
-  const exportAll = async (options: NegativeRollExportOptions) => {
-    if (batchAbort.current || loading || session.items.length < 2) return;
-    const items = exportPhotos;
-    const controller = new AbortController();
-    batchAbort.current = controller;
-    setError('');
-    try {
-      const result = await exportNegativeRoll(
-        items,
-        options,
-        controller.signal,
-        (index) => setBatch(`Exporting ${index + 1} of ${items.length}`),
-      );
-      controller.signal.throwIfAborted();
-      if (result.blob) {
-        setBatch(`Saving roll · ${formatBytes(result.blob.size)}…`);
-        await platform().saveFile(result.blob, 'framelab-positive-roll.zip');
-      }
-      if (result.failures.length) setError(result.failures.join('\n'));
-    } catch (cause) {
-      if (!controller.signal.aborted)
-        setError(
-          cause instanceof Error ? cause.message : 'Could not export the roll.',
-        );
-    } finally {
-      batchAbort.current = null;
-      setBatch(undefined);
-    }
   };
 
   useEffect(() => {
@@ -350,7 +316,7 @@ export default function App() {
   const canvasProps = {
     loadingLabel,
     onCancelLoading: batch
-      ? () => batchAbort.current?.abort()
+      ? cancelRollExport
       : progress || previewLoading
         ? stopImport
         : undefined,
@@ -692,7 +658,9 @@ export default function App() {
             exportPhotos={exportPhotos}
             activePhotoId={session.activeId ?? ''}
             batchBusy={!!batch}
-            onExportAll={exportAll}
+            onExportAll={(options) => {
+              if (!loading) void exportAll(exportPhotos, options);
+            }}
             onExportError={setError}
             filmRoll={renderFilmRoll}
             photoFeedback={photoFeedback}

@@ -1,20 +1,11 @@
 import { AppMenu } from '@/components/layout/app-menu';
 import { EditorWorkspace } from '@/components/layout/editor-workspace';
-import { SidebarSection } from '@/components/layout/sidebar-section';
-import { Button } from '@/components/ui/button';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import type { FilmRollPhoto } from '@/components/ui/film-roll';
 import { IconButton } from '@/components/ui/icon-button';
-import { RangeField } from '@/components/ui/range-field';
 import { SplitButton } from '@/components/ui/split-button';
 import type Konva from 'konva';
-import {
-  ChartNoAxesColumn,
-  Download,
-  LoaderCircle,
-  Pipette,
-  RotateCcw,
-} from 'lucide-react';
+import { ChartNoAxesColumn, Download, LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -68,6 +59,7 @@ import { HistoryControls } from './history-controls';
 import { InputLevelsSection } from './input-levels-section';
 import { isRawSource, type LoadedPhoto } from './load-photo';
 import { NegativeConversionSection } from './negative-conversion-section';
+import { PhotoAdjustmentSection } from './photo-adjustment-section';
 import { PhotoCanvas } from './photo-canvas';
 import { PhotoSettingsActions } from './photo-settings-actions';
 import {
@@ -89,9 +81,6 @@ import { usePhotoView } from './use-photo-view';
 import { useRawComparison } from './use-raw-comparison';
 import { useRollThumbnails, type RollThumbnail } from './use-roll-thumbnails';
 import { VignetteSection } from './vignette-section';
-
-const pickerButtonClassName =
-  'size-9 min-w-0 rounded-full bg-button-secondary-base p-0 hover:bg-button-secondary-hover aria-pressed:outline-2 aria-pressed:outline-input-focus-ring';
 
 const fitMargin = 16;
 const emptyDimensions = { width: 1000, height: 1000 };
@@ -663,129 +652,6 @@ export function NegativeWorkspace({
       : `Export ${exportFormat.toUpperCase()}`;
 
   const [colorSection, toneSection, colorByToneSection] = adjustmentSections;
-  const renderAdjustmentSection = ({
-    module,
-    title,
-    icon: Icon,
-    controls,
-  }: (typeof adjustmentSections)[number]) => (
-    <SidebarSection
-      key={title}
-      id={title.toLowerCase().replaceAll(' ', '-')}
-      title={title}
-      moduleSwitch={moduleSwitch(module, title)}
-      defaultOpen={title !== 'Color by tone'}
-      iconTone={title === 'Tone' ? 'typography' : 'caption'}
-      icon={<Icon />}
-    >
-      {title === 'Color' && (
-        <div className="mb-3 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['neutral', 'Pick neutral'],
-                ['skin-tone', 'Pick skin tone'],
-              ] as const
-            ).map(([mode, label]) => (
-              <div key={mode} className="flex items-center gap-2">
-                <IconButton
-                  label={label}
-                  tooltip={
-                    mode === 'skin-tone'
-                      ? 'Sample an evenly lit area of skin.'
-                      : 'Sample a neutral gray area with visible detail.'
-                  }
-                  className={pickerButtonClassName}
-                  aria-pressed={activeColorPicker === mode}
-                  disabled={!positive || !!editingArea || !!editingVignette}
-                  onClick={() => {
-                    cancelFilmBasePicker();
-                    cancelNeutralPicker();
-
-                    setColorPicker(
-                      activeColorPicker === mode ? null : { documentKey, mode },
-                    );
-                  }}
-                >
-                  {activeColorPicker !== mode && <Pipette aria-hidden="true" />}
-                </IconButton>
-                <span className="text-xs">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {title === 'Color' &&
-        renderAdjustments.colorSample &&
-        previewPositive?.adjustments.colorSample ===
-          renderAdjustments.colorSample &&
-        !previewPositive?.sampleStatus.colorBalance && (
-          <p role="status" className="text-xs text-content-secondary">
-            Color sample is unavailable. Using neutral balance.
-          </p>
-        )}
-      {controls.map(([field, label]) => {
-        const exposure = field === 'exposure';
-        const balance = previewPositive?.sampleStatus.colorBalance;
-        const value =
-          (field === 'temperature' || field === 'tint'
-            ? balance?.[field]
-            : undefined) ?? adjustments[field];
-        const formatted = `${value > 0 ? '+' : ''}${exposure ? value.toFixed(2) : value}${exposure ? ' EV' : ''}`;
-        return (
-          <div key={field}>
-            <p className="text-xs">{label}</p>
-            <RangeField
-              label={label}
-              interaction={editInteraction(label)}
-              valueText={formatted}
-              unit={exposure ? 'EV' : undefined}
-              resetValue={defaultNegativeAdjustments[field]}
-              value={value}
-              min={exposure ? -4 : -100}
-              max={exposure ? 4 : 100}
-              step={exposure ? 0.05 : 1}
-              onValueChange={(next) =>
-                adjust({
-                  ...(field === 'temperature' || field === 'tint'
-                    ? balance
-                    : undefined),
-                  [field]: next,
-                })
-              }
-            />
-          </div>
-        );
-      })}
-      <div className="mt-2">
-        <Button
-          size="sm"
-          variant="outline"
-          icon={<RotateCcw aria-hidden="true" />}
-          aria-label={`Reset ${title.toLowerCase()} adjustments`}
-          disabled={
-            !(title === 'Color' && adjustments.colorSample) &&
-            controls.every(
-              ([field]) =>
-                adjustments[field] === defaultNegativeAdjustments[field],
-            )
-          }
-          onClick={() =>
-            adjust(
-              Object.fromEntries(
-                controls.map(([field]) => [
-                  field,
-                  defaultNegativeAdjustments[field],
-                ]),
-              ),
-            )
-          }
-        >
-          Reset
-        </Button>
-      </div>
-    </SidebarSection>
-  );
 
   return (
     <EditorWorkspace>
@@ -1127,8 +993,44 @@ export function NegativeWorkspace({
               negativeConversion={negativeConversion}
             />
           ),
-          color: photo && renderAdjustmentSection(colorSection),
-          tone: photo && renderAdjustmentSection(toneSection),
+          color: photo && (
+            <PhotoAdjustmentSection
+              section={colorSection}
+              moduleSwitch={moduleSwitch}
+              activeColorPicker={activeColorPicker}
+              positive={positive}
+              editingArea={editingArea}
+              editingVignette={editingVignette}
+              cancelFilmBasePicker={cancelFilmBasePicker}
+              cancelNeutralPicker={cancelNeutralPicker}
+              setColorPicker={setColorPicker}
+              documentKey={documentKey}
+              renderAdjustments={renderAdjustments}
+              previewPositive={previewPositive}
+              adjustments={adjustments}
+              editInteraction={editInteraction}
+              adjust={adjust}
+            />
+          ),
+          tone: photo && (
+            <PhotoAdjustmentSection
+              section={toneSection}
+              moduleSwitch={moduleSwitch}
+              activeColorPicker={activeColorPicker}
+              positive={positive}
+              editingArea={editingArea}
+              editingVignette={editingVignette}
+              cancelFilmBasePicker={cancelFilmBasePicker}
+              cancelNeutralPicker={cancelNeutralPicker}
+              setColorPicker={setColorPicker}
+              documentKey={documentKey}
+              renderAdjustments={renderAdjustments}
+              previewPositive={previewPositive}
+              adjustments={adjustments}
+              editInteraction={editInteraction}
+              adjust={adjust}
+            />
+          ),
           'input-levels': (
             <InputLevelsSection
               photo={photo}
@@ -1173,7 +1075,25 @@ export function NegativeWorkspace({
               setShowVignetteGuides={setShowVignetteGuides}
             />
           ),
-          'color-by-tone': photo && renderAdjustmentSection(colorByToneSection),
+          'color-by-tone': photo && (
+            <PhotoAdjustmentSection
+              section={colorByToneSection}
+              moduleSwitch={moduleSwitch}
+              activeColorPicker={activeColorPicker}
+              positive={positive}
+              editingArea={editingArea}
+              editingVignette={editingVignette}
+              cancelFilmBasePicker={cancelFilmBasePicker}
+              cancelNeutralPicker={cancelNeutralPicker}
+              setColorPicker={setColorPicker}
+              documentKey={documentKey}
+              renderAdjustments={renderAdjustments}
+              previewPositive={previewPositive}
+              adjustments={adjustments}
+              editInteraction={editInteraction}
+              adjust={adjust}
+            />
+          ),
           orientation: (
             <OrientationSection
               photo={photo}

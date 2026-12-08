@@ -1,6 +1,6 @@
 # Refaktor widoku i logiki edytora zdjęć
 
-**Stan:** implementacja na `codex/photo-workspace-refactor`.
+**Stan:** pięć etapów zaimplementowanych na `codex/photo-workspace-refactor`.
 Bazą porównania jest `14b2f48` z lokalną zmianą kolejności sidebara
 i grup Copy settings, uwzględnioną w commicie etapu 1.
 
@@ -31,8 +31,7 @@ Zakres podstawowy obejmuje edytor zdjęć używany w webie i desktopie.
 Zachowujemy zachowanie kontrolek, format oraz odczyt starych zapisów, historię
 operacji i wynik renderowania. Refaktor sam w sobie nie wymaga podniesienia
 wersji produktu. Wydanie `0.2.0-beta` ma osobny plan. Proponowana kolejność
-to odebrać obecnego kandydata i prowadzić refaktor na osobnym branchu od
-zaakceptowanej bazy wydania.
+zakłada osobną gałąź dla refaktoru i osobny odbiór kandydata wydania.
 
 ## Jak wykonać etap
 
@@ -210,7 +209,9 @@ bez zapisywania pustego ZIP.
   AC-03 czeka na odbiór ręczny.
 - Etap 4 zaimplementowany. TypeScript i lint zmienionych plików przeszły.
   AC-04 czeka na porównanie obrazów z bazą.
-- Etap 5 i AC-05–AC-06 w toku.
+- Etap 5 zaimplementowany. TypeScript, lint całego repozytorium i kontrola
+  tokenów przeszły. AC-05 i AC-06 czekają na odbiór ręczny.
+
 Przy odbiorze etapów 2–4 sprawdź też granice zależności w diffie: widok
 rysuje wykres z gotowych danych i przekazuje zdarzenia, hook koordynuje pracę,
 a pomiar histogramu, przeliczanie punktów obrazu, kalibracja i render pikseli

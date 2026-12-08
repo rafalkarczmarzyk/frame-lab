@@ -1,52 +1,45 @@
-import { isPresetModified } from './preset-modified';
-import { platform } from '@/lib/platform';
-import { AsyncPresetStore } from './async-preset-store';
-import { createId } from '@/lib/create-id';
-import { PresetToolbar } from './preset-toolbar';
+import { FloatingPanel } from '@/components/layout/floating-panel';
+import { Button } from '@/components/ui/button';
 import { CategoryFilter } from '@/components/ui/category-filter';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { Field } from '@/components/ui/field';
+import { IconButton } from '@/components/ui/icon-button';
+import { Input } from '@/components/ui/input';
 import { PickerList } from '@/components/ui/picker-list';
 import { builtinPresets } from '@/domain/builtin-presets';
-import { useEffect, useRef, useState } from 'react';
+import { createId } from '@/lib/create-id';
+import { platform } from '@/lib/platform';
 import {
-  RotateCcw,
-  Download,
-  Upload,
-  Save,
   Copy,
-  Trash2,
-  Settings2,
+  Download,
   Pencil,
+  RotateCcw,
+  Save,
+  Settings2,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Field } from '@/components/ui/field';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FloatingPanel } from '@/components/layout/floating-panel';
-import { IconButton } from '@/components/ui/icon-button';
 import type { CaptionLayout } from '../../../../core/src/caption-layout';
-import type { SvgAsset } from '../../../../core/src/svg-asset';
 import {
+  copyPresetName,
   createPreset,
   parsePreset,
-  copyPresetName,
   presetNameLimit,
   presetStorageKey,
   type LayoutPreset,
 } from '../../../../core/src/presets';
+import type { SvgAsset } from '../../../../core/src/svg-asset';
 import { prepareImageAssets } from '../caption/image-assets';
 import { svgIcon } from '../caption/svg-icons';
+import { AsyncPresetStore } from './async-preset-store';
+import { isPresetModified } from './preset-modified';
+import { PresetToolbar } from './preset-toolbar';
+import { usePresetLibrary, type PresetCollection } from './use-preset-library';
 
 type PresetIdentity = { id: string; name: string };
-type PresetCollection<P> = {
-  presets: P[];
-  ready: Promise<void>;
-  warning: string;
-  issues: string[];
-  original: string | null;
-  commit: (update: (current: P[]) => P[]) => Promise<P[]>;
-};
 type PresetControlProps<P> = {
   onApply: (preset: P) => void;
   disabled?: boolean;
@@ -136,7 +129,6 @@ export function PresetLibraryControls<P extends PresetIdentity>({
 }) {
   const actionHost = toolbarHost ?? document.getElementById('preset-actions');
   const importInput = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState('');
   const [pendingPreset, setPendingPreset] = useState<P | null>(null);
   const [pendingDelete, setPendingDelete] = useState<P | null>(null);
   const [query, setQuery] = useState('');
@@ -145,33 +137,23 @@ export function PresetLibraryControls<P extends PresetIdentity>({
     setQuery('');
     setCategory('all');
   };
-  const [collection] = useState(createCollection);
-  const [presets, setPresets] = useState(collection.presets);
-  const [loaded, setLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const {
+    collection,
+    presets,
+    loaded,
+    saving,
+    selected,
+    setSelected,
+    error,
+    setError,
+    store,
+  } = usePresetLibrary({
+    createCollection,
+    initialPresetId,
+    selectedPresetId,
+    onSelectedPresetChange,
+  });
   const disabled = disabledProp || !loaded || saving;
-  useEffect(() => {
-    let active = true;
-    collection.ready
-      .then(() => {
-        if (active) {
-          setPresets(collection.presets);
-          setLoaded(true);
-        }
-      })
-      .catch((cause) => {
-        if (active) setError(String(cause));
-      });
-    return () => {
-      active = false;
-    };
-  }, [collection]);
-  const [localSelected, setLocalSelected] = useState(initialPresetId);
-  const selected = selectedPresetId ?? localSelected;
-  const setSelected = (id: string) => {
-    if (onSelectedPresetChange) onSelectedPresetChange(id);
-    else setLocalSelected(id);
-  };
   const [name, setName] = useState('');
   const [naming, setNaming] = useState(false);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -207,21 +189,6 @@ export function PresetLibraryControls<P extends PresetIdentity>({
     setNaming(true);
     setError('');
     onBrowse();
-  };
-  const store = async (update: (current: P[]) => P[]) => {
-    try {
-      setSaving(true);
-      setPresets(await collection.commit(update));
-      setError('');
-      return true;
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'Could not save presets.',
-      );
-      return false;
-    } finally {
-      setSaving(false);
-    }
   };
   const save = async (replace: boolean) => {
     const title = replace && current ? current.name : name.trim();
