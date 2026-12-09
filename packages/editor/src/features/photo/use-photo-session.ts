@@ -231,7 +231,11 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
   );
 
   const openFiles = useCallback(
-    async (files: readonly File[], origin: 'picker' | 'drop' | 'recent') => {
+    async (
+      files: readonly File[],
+      origin: 'picker' | 'drop' | 'recent',
+      onOpened?: (identity: string, file: File) => void,
+    ) => {
       if (!files.length) return;
       if (busy.current) {
         setError(
@@ -307,6 +311,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
               (frame) => frame.sourceIdentity === sourceIdentity,
             );
             if (existing) {
+              onOpened?.(sourceIdentity, file);
               if (origin !== 'picker') duplicateToSelect ??= existing.id;
               duplicates.push(file.name);
               continue;
@@ -338,6 +343,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
               items: [...state.current.items, item],
             });
             unclaimedStorage = undefined;
+            onOpened?.(sourceIdentity, file);
             const thumbnailPhoto = loaded;
             if (!activated) {
               activated = true;

@@ -88,7 +88,8 @@ Usługi zapisu i pamięci udostępnia osobno `lib/platform.ts`.
 
 macOS używa `MacOSTitleBar` z natywnymi przyciskami; tylko pasek okna jest
 obszarem przeciągania. W webie osobna belka nad narzędziami grupuje polecenia
-w menu FrameLab, File, Edit i View. About oraz Settings są w menu FrameLab.
+w menu FrameLab, File, Edit, View, Appearance i Window. Window jest dostępne,
+gdy przeglądarka obsługuje pełny ekran. About oraz Settings są w menu FrameLab.
 Wspólny `AboutSplash` i czytnik licencji zachowują geometrię, neutralny fokus
 na otwarciu i powrót fokusu po zamknięciu. Szczegóły pokazują stories
 `Sidebar & panels/AppHeader` i `Screens/AboutFrameLab`.
@@ -112,6 +113,7 @@ logotyp FrameLab. Rolka ma własne odcienie obudowy kasetki i taśmy.
 
 ### Motywy interfejsu
 
+Emulsion jest domyślnym motywem przy braku zapisanej preferencji.
 Emulsion, Dark i Light współdzielą komponenty i role kolorów. Selektor
 `data-theme` w `packages/editor/src/index.css` zmienia paletę powierzchni
 i akcenty. W Emulsion od najciemniejszej powierzchni do najjaśniejszej

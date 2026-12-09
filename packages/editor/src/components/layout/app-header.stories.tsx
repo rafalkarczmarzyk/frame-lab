@@ -44,6 +44,18 @@ function HeaderPreview({
         <AppHeader
           fileMenuItems={[
             { label: 'Open photos…', onSelect: () => setHasPhoto(true) },
+            {
+              label: 'Open Recent',
+              submenu: [
+                { label: 'Sample.jpg', onSelect: () => setHasPhoto(true) },
+                {
+                  label: 'Clear Recent',
+                  separatorBefore: true,
+                  disabled: true,
+                  onSelect: () => {},
+                },
+              ],
+            },
           ]}
           editMenu={
             <AppMenu
@@ -60,7 +72,9 @@ function HeaderPreview({
           }
           viewMenuItems={[
             {
-              label: filmRollVisible ? 'Hide Film Roll' : 'Show Film Roll',
+              label: 'Show Film Roll',
+              checkRole: 'checkbox',
+              checked: filmRollVisible,
               onSelect: () => setFilmRollVisible(!filmRollVisible),
             },
           ]}

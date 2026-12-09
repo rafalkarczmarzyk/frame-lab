@@ -36,6 +36,8 @@ import {
 } from 'react';
 import { defaultColorPreset } from '../../core/src/color-presets';
 
+const filmRollPreference = 'framelab.showFilmRoll';
+
 const loadWorkspace = () => import('@/features/photo/negative-workspace');
 const NegativeWorkspace = lazy(() =>
   loadWorkspace().then(({ NegativeWorkspace }) => ({
@@ -84,7 +86,34 @@ export default function App() {
     };
   }, [updates]);
   const desktopFilmRollVisible = useConfigurationValue('showFilmRoll', true);
-  const [webFilmRollVisible, setWebFilmRollVisible] = useState(true);
+  const [webFilmRollVisible, setWebFilmRollVisible] = useState(() => {
+    if (!isWeb) return true;
+    try {
+      return localStorage.getItem(filmRollPreference) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const toggleWebFilmRoll = () => {
+    const visible = !webFilmRollVisible;
+    setWebFilmRollVisible(visible);
+    try {
+      localStorage.setItem(filmRollPreference, String(visible));
+    } catch {
+      // The preference still applies for the current session.
+    }
+  };
+  const [recentPhotos, setRecentPhotos] = useState<
+    readonly { identity: string; file: File }[]
+  >([]);
+  const rememberRecent = useCallback((identity: string, file: File) => {
+    setRecentPhotos((previous) =>
+      [
+        { identity, file },
+        ...previous.filter((item) => item.identity !== identity),
+      ].slice(0, 10),
+    );
+  }, []);
   const showFilmRoll = isWeb ? webFilmRollVisible : desktopFilmRollVisible;
   const [editMenuHost, setEditMenuHost] = useState<HTMLDivElement | null>(null);
   const [presetToolbarHost, setPresetToolbarHost] =
@@ -199,14 +228,22 @@ export default function App() {
             const next = importQueue.current.shift();
             if (!next) break;
             if (next.source !== 'recent') {
-              await openFiles(next.files, next.source);
+              await openFiles(
+                next.files,
+                next.source,
+                isWeb ? rememberRecent : undefined,
+              );
               continue;
             }
             const queue = importQueue.current;
             try {
               const file = await next.read();
               if (queue === importQueue.current)
-                await openFiles([file], next.source);
+                await openFiles(
+                  [file],
+                  next.source,
+                  isWeb ? rememberRecent : undefined,
+                );
             } catch (error) {
               if (queue === importQueue.current)
                 setError(
@@ -221,7 +258,7 @@ export default function App() {
         }
       })();
     },
-    [isExportingRoll, openFiles, setError],
+    [isExportingRoll, isWeb, openFiles, rememberRecent, setError],
   );
   const addFiles = useCallback(
     (files: readonly File[], source: 'picker' | 'drop' = 'picker') =>
@@ -443,6 +480,33 @@ export default function App() {
                   onSelect: () => input.current?.click(),
                 },
                 {
+                  label: 'Open Recent',
+                  submenu: [
+                    ...recentPhotos.map(({ identity, file }, index) => ({
+                      id: identity,
+                      label: recentPhotos.some(
+                        (item) =>
+                          item.identity !== identity &&
+                          item.file.name === file.name,
+                      )
+                        ? `${file.name} (${index + 1})`
+                        : file.name,
+                      disabled: loading || !!batch || actions.busy,
+                      onSelect: () =>
+                        queueImport({
+                          read: async () => file,
+                          source: 'recent',
+                        }),
+                    })),
+                    {
+                      label: 'Clear Recent',
+                      separatorBefore: recentPhotos.length > 0,
+                      disabled: recentPhotos.length === 0,
+                      onSelect: () => setRecentPhotos([]),
+                    },
+                  ],
+                },
+                {
                   label: 'Save edits',
                   disabled: !actions.canEdit,
                   onSelect: () => void actions.requestSave(),
@@ -458,20 +522,26 @@ export default function App() {
                   onSelect: requestEditImport,
                 },
                 {
-                  label: 'Download edits…',
+                  label: 'Export edits…',
                   disabled: !actions.canEdit,
                   onSelect: () => void actions.download(),
                 },
                 {
                   label: 'Export…',
                   disabled: !photo || loading || !!batch,
-                  separatorBefore: true,
                   onSelect: () =>
                     document
                       .querySelector<HTMLButtonElement>(
                         '#export-actions [data-export-live] button:first-of-type',
                       )
                       ?.click(),
+                },
+                {
+                  label: 'Close',
+                  separatorBefore: true,
+                  disabled:
+                    !session.items.length || loading || !!batch || actions.busy,
+                  onSelect: actions.requestRoll,
                 },
               ]
             : undefined
@@ -481,8 +551,10 @@ export default function App() {
           isWeb
             ? [
                 {
-                  label: showFilmRoll ? 'Hide Film Roll' : 'Show Film Roll',
-                  onSelect: () => setWebFilmRollVisible(!showFilmRoll),
+                  label: 'Show Film Roll',
+                  checkRole: 'checkbox',
+                  checked: showFilmRoll,
+                  onSelect: toggleWebFilmRoll,
                 },
               ]
             : undefined

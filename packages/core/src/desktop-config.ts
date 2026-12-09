@@ -1,10 +1,13 @@
 import { z } from 'zod';
-import { appThemes, migrateThemeName } from './appearance.ts';
+import { appThemes, defaultAppTheme, migrateThemeName } from './appearance.ts';
 
 /** Additive settings stay in v1; retain unknown fields without interpreting them. */
 export const desktopConfigSchema = z.looseObject({
   version: z.literal(1),
-  theme: z.preprocess(migrateThemeName, z.enum(appThemes).default('classic')),
+  theme: z.preprocess(
+    migrateThemeName,
+    z.enum(appThemes).default(defaultAppTheme),
+  ),
   showFilmRoll: z.boolean().default(true),
   exportQuality: z.number().int().min(1).max(100).default(95),
   removeMetadata: z.boolean().default(true),

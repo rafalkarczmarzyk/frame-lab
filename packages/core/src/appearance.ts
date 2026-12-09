@@ -1,6 +1,8 @@
 export const appThemes = ['emulsion', 'classic', 'light'] as const;
 export type AppTheme = (typeof appThemes)[number];
 
+export const defaultAppTheme: AppTheme = 'emulsion';
+
 const themeLabels: Record<AppTheme, string> = {
   emulsion: 'Emulsion',
   classic: 'Dark',

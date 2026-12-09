@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- Open recently imported photos from the current browser tab, check for a new web build, and toggle full screen from the application menu.
+
+### Changed
+
+- Align web application menus with desktop commands, including direct theme selection, a persistent Film Roll toggle, and a Close command for the current roll.
+- Use Emulsion as the default theme when no theme preference is saved.
+
+### Fixed
+
+- Provide raster versions of the FrameLab favicon for browsers and link previews.
+
 ## [0.2.0-beta] - 2026-12-08
 
 ### Added

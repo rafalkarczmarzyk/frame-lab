@@ -13,8 +13,13 @@
    button in the upper-right corner. Use **Photo actions** to close the
    selected frame or dispose of the roll.
 
-On desktop, **View → Show Film Roll** toggles the strip below the photo.
+**View → Show Film Roll** toggles the strip below the photo.
 FrameLab remembers the choice and keeps the selected photo and its edits open.
+
+**File → Open Recent** lists up to ten successfully opened photos.
+Use **Clear Recent** to clear the list. In the browser, the list lasts
+until you reload or close the tab, and **File → Close** closes the current roll
+with the usual confirmation.
 
 A thumbnail dims while its updated image is being prepared. The spinner
 disappears when the new image is ready.
@@ -129,11 +134,14 @@ settings. Readers that only support brightening reject negative amounts.
 ## Choosing an appearance
 
 Open **Settings → Appearance → Theme** and choose **Emulsion**, **Dark** or
-**Light**. Select **Save** to apply the choice. Desktop also offers the same
-themes in the **Appearance** menu, where a selection applies immediately.
-FrameLab remembers the theme for the current desktop or browser profile.
+**Light**. Select **Save** to apply the choice. A selection in the
+**Appearance** menu applies immediately. FrameLab remembers the choice for
+the current profile and uses Emulsion when there is no saved preference.
 
 ## Checking for a new version
+
+On the web, choose **FrameLab → Check for Updates…** to check the published
+build. Save your work and reload the tab to load an available update.
 
 The desktop app checks GitHub Releases when it opens. If a newer version is
 available, **Open release** takes you to the downloads. You can turn the check

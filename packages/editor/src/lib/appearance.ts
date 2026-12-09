@@ -1,4 +1,5 @@
 import {
+  defaultAppTheme,
   isAppTheme,
   migrateThemeName,
   type AppTheme,
@@ -17,10 +18,14 @@ export function readBrowserTheme(): AppTheme {
   } catch {
     // The browser may block access to the profile storage.
   }
-  return 'classic';
+  return defaultAppTheme;
 }
 
 export function saveBrowserTheme(theme: AppTheme) {
-  localStorage.setItem(storageKey, theme);
+  try {
+    localStorage.setItem(storageKey, theme);
+  } catch {
+    // The theme can still be applied for the current session.
+  }
   applyTheme(theme);
 }

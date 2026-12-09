@@ -91,6 +91,17 @@ export interface PhotoFeedback {
   revision: number;
 }
 
+function isMenuTextField(
+  target: EventTarget | null,
+): target is HTMLInputElement | HTMLTextAreaElement {
+  return (
+    (target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLInputElement &&
+        /^(text|search|tel|url)$/.test(target.type))) &&
+    !target.disabled
+  );
+}
+
 export function NegativeWorkspace({
   photo,
   thumbnail,
@@ -652,6 +663,53 @@ export function NegativeWorkspace({
       ? 'Opening photo…'
       : `Export ${exportFormat.toUpperCase()}`;
 
+  const [menuTextField, setMenuTextField] = useState<
+    HTMLInputElement | HTMLTextAreaElement | null
+  >(null);
+  useEffect(() => {
+    if (!editMenuHost) return;
+    const trackTextField = (event: FocusEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('[aria-label="Application menu"], [role="menu"]')
+      )
+        return;
+      setMenuTextField(isMenuTextField(target) ? target : null);
+    };
+    document.addEventListener('focusin', trackTextField);
+    return () => document.removeEventListener('focusin', trackTextField);
+  }, [editMenuHost]);
+
+  const textField =
+    menuTextField?.isConnected && !menuTextField.disabled
+      ? menuTextField
+      : null;
+  const hasTextSelection =
+    !!textField && textField.selectionStart !== textField.selectionEnd;
+  const editText = async (command: 'cut' | 'copy' | 'paste' | 'selectAll') => {
+    if (!textField?.isConnected || textField.disabled) return;
+    textField.focus();
+    if (command === 'selectAll') {
+      textField.select();
+      return;
+    }
+    try {
+      if (command === 'paste') {
+        const text = await navigator.clipboard.readText();
+        if (document.activeElement === textField && !textField.readOnly && text)
+          document.execCommand('insertText', false, text);
+      } else if (!document.execCommand(command)) {
+        throw new Error('Clipboard command unavailable.');
+      }
+    } catch {
+      showPhotoFeedback(
+        'Could not access the clipboard. Use your browser keyboard shortcut.',
+        'error',
+      );
+    }
+  };
+
   const [colorSection, toneSection, colorByToneSection] = adjustmentSections;
 
   return (
@@ -708,6 +766,30 @@ export function NegativeWorkspace({
                 disabled: !canClearEdits,
                 separatorBefore: true,
                 onSelect: onClearEdits,
+              },
+              {
+                label: 'Cut',
+                separatorBefore: true,
+                disabled: !hasTextSelection || textField?.readOnly,
+                onSelect: () => void editText('cut'),
+              },
+              {
+                label: 'Copy',
+                disabled: !hasTextSelection,
+                onSelect: () => void editText('copy'),
+              },
+              {
+                label: 'Paste',
+                disabled:
+                  !textField ||
+                  textField.readOnly ||
+                  !navigator.clipboard?.readText,
+                onSelect: () => void editText('paste'),
+              },
+              {
+                label: 'Select All',
+                disabled: !textField,
+                onSelect: () => void editText('selectAll'),
               },
             ]}
           />,

@@ -8,19 +8,37 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Ellipsis } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Ellipsis } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Button } from './button';
 import { IconButton } from './icon-button';
 
-export interface ActionMenuItem {
+interface ActionMenuItemBase {
   label: string;
+  id?: string;
   icon?: ReactNode;
-  onSelect: () => void;
   disabled?: boolean;
   disabledReason?: string;
   separatorBefore?: boolean;
 }
+
+type ActionMenuCommand = ActionMenuItemBase & {
+  onSelect: () => void;
+  checked?: boolean;
+  checkRole?: 'checkbox' | 'radio';
+  submenu?: never;
+};
+
+export type ActionMenuItem =
+  | ActionMenuCommand
+  | (ActionMenuItemBase & {
+      submenu: readonly ActionMenuCommand[];
+      onSelect?: never;
+      checked?: never;
+      checkRole?: never;
+    });
+
+const enabledMenuItems = '[role^="menuitem"]:not(:disabled)';
 
 /** Small action menu, kept outside scrolling rows and within the viewport. */
 export function ActionMenu({
@@ -52,9 +70,14 @@ export function ActionMenu({
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
+  const [submenuLabel, setSubmenuLabel] = useState<string>();
+  const parentItem = items.find((item) => item.label === submenuLabel);
+  const visibleItems = parentItem?.submenu ?? items;
+  const returnToItem = useRef<string>(undefined);
   const lastItem = useRef(false);
   const close = (restore = false) => {
     setOpen(false);
+    setSubmenuLabel(undefined);
     if (restore) trigger.current?.focus({ preventScroll: true });
   };
   useLayoutEffect(() => {
@@ -83,10 +106,17 @@ export function ActionMenu({
       });
     };
     place();
-    const buttons = menu.current.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)',
+    const buttons =
+      menu.current.querySelectorAll<HTMLButtonElement>(enabledMenuItems);
+    const previous = Array.from(buttons).find(
+      (button) => button.textContent === returnToItem.current,
     );
-    (buttons[lastItem.current ? buttons.length - 1 : 0] ?? menu.current).focus({
+    returnToItem.current = undefined;
+    (
+      previous ??
+      buttons[lastItem.current ? buttons.length - 1 : 0] ??
+      menu.current
+    ).focus({
       preventScroll: true,
     });
     // A trigger may still be scrolling into view when its click opens the menu.
@@ -97,7 +127,7 @@ export function ActionMenu({
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };
-  }, [align, open]);
+  }, [align, open, submenuLabel]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent | FocusEvent) => {
@@ -105,8 +135,10 @@ export function ActionMenu({
         event.target instanceof Node &&
         !menu.current?.contains(event.target) &&
         !trigger.current?.contains(event.target)
-      )
+      ) {
         setOpen(false);
+        setSubmenuLabel(undefined);
+      }
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
@@ -132,7 +164,8 @@ export function ActionMenu({
           aria-controls={open ? id : undefined}
           onClick={() => {
             lastItem.current = false;
-            setOpen(!open);
+            if (open) close();
+            else setOpen(true);
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && open) {
@@ -157,9 +190,9 @@ export function ActionMenu({
             id={id}
             role="menu"
             tabIndex={-1}
-            aria-label={label}
+            aria-label={submenuLabel ?? label}
             aria-description={
-              items
+              visibleItems
                 .filter((item) => item.disabled && item.disabledReason)
                 .map((item) => `${item.label}: ${item.disabledReason}`)
                 .join('. ') || undefined
@@ -169,7 +202,7 @@ export function ActionMenu({
             onKeyDown={(event) => {
               const buttons = Array.from(
                 menu.current!.querySelectorAll<HTMLButtonElement>(
-                  '[role="menuitem"]:not(:disabled)',
+                  enabledMenuItems,
                 ),
               );
               const index = buttons.indexOf(
@@ -189,6 +222,23 @@ export function ActionMenu({
                 event.preventDefault();
                 buttons[next]?.focus();
               }
+              if (
+                event.key === 'ArrowRight' &&
+                document.activeElement?.getAttribute('aria-haspopup') === 'menu'
+              ) {
+                event.preventDefault();
+                (document.activeElement as HTMLButtonElement).click();
+              }
+              if (
+                submenuLabel &&
+                (event.key === 'ArrowLeft' || event.key === 'Escape')
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                returnToItem.current = submenuLabel;
+                setSubmenuLabel(undefined);
+                return;
+              }
               if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -200,8 +250,23 @@ export function ActionMenu({
               }
             }}
           >
-            {items.map((item) => (
-              <div key={item.label}>
+            {submenuLabel && (
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="control-button flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs hover:bg-menu-item-hover focus-visible:bg-menu-item-hover"
+                onClick={() => {
+                  returnToItem.current = submenuLabel;
+                  setSubmenuLabel(undefined);
+                }}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+                {label}
+              </button>
+            )}
+            {visibleItems.map((item) => (
+              <div key={item.id ?? item.label}>
                 {item.separatorBefore && (
                   <div
                     role="separator"
@@ -215,17 +280,37 @@ export function ActionMenu({
                   <span className="block">
                     <button
                       type="button"
-                      role="menuitem"
+                      role={
+                        item.checkRole
+                          ? `menuitem${item.checkRole}`
+                          : 'menuitem'
+                      }
+                      aria-checked={item.checked}
+                      aria-haspopup={item.submenu ? 'menu' : undefined}
+                      aria-expanded={item.submenu ? false : undefined}
                       disabled={item.disabled}
                       tabIndex={-1}
                       className="control-button flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs control-min-height enabled:hover:bg-menu-item-hover disabled:opacity-40 focus-visible:bg-menu-item-hover focus-visible:outline-2 focus-visible:outline-input-focus-ring [&_svg]:size-4"
                       onClick={() => {
+                        if (item.submenu) {
+                          lastItem.current = false;
+                          setSubmenuLabel(item.label);
+                          return;
+                        }
                         close(true);
                         item.onSelect();
                       }}
                     >
+                      {item.checkRole && (
+                        <span className="size-4 shrink-0" aria-hidden="true">
+                          {item.checked && <Check />}
+                        </span>
+                      )}
                       {item.icon}
                       {item.label}
+                      {item.submenu && (
+                        <ChevronRight className="ml-auto" aria-hidden="true" />
+                      )}
                     </button>
                   </span>
                 </Tooltip>
