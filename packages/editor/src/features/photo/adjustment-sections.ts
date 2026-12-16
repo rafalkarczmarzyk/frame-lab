@@ -6,8 +6,8 @@ export const conversionControls = [
   ['blueRatio', 'Blue Ratio'],
 ] as const;
 
-export const adjustmentSections = [
-  {
+export const adjustmentSections = {
+  color: {
     module: 'color',
     title: 'Color',
     icon: Palette,
@@ -17,7 +17,7 @@ export const adjustmentSections = [
       ['saturation', 'Saturation'],
     ],
   },
-  {
+  tone: {
     module: 'tone',
     title: 'Tone',
     icon: Contrast,
@@ -30,7 +30,7 @@ export const adjustmentSections = [
       ['blacks', 'Blacks'],
     ],
   },
-  {
+  'color-by-tone': {
     module: 'color-by-tone',
     title: 'Color by tone',
     icon: Palette,
@@ -41,4 +41,4 @@ export const adjustmentSections = [
       ['highlightTint', 'Highlight tint'],
     ],
   },
-] as const;
+} as const;

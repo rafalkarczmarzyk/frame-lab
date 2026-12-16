@@ -56,10 +56,12 @@ export interface PlatformServices {
         exportQuality?: number;
         removeMetadata?: boolean;
       },
+      source?: 'settings',
     ): Promise<void>;
     subscribe(changed: () => void): () => void;
     reveal(): Promise<void>;
   };
+  onFileCommand?: (run: (command: 'open' | 'export') => void) => () => void;
   onSettings?: (show: () => void) => () => void;
   onHistoryCommand?: (run: (direction: 'undo' | 'redo') => void) => () => void;
   updateHistoryMenu?: (state: {

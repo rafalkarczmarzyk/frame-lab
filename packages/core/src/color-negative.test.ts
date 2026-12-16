@@ -32,3 +32,30 @@ describe('Reference Exponent', () => {
     expect(strongerExport.rgb[9]).toBeGreaterThan(exported.rgb[9]!);
   });
 });
+
+it('preserves the full sRGB transfer precision in a 16-bit scan ramp', () => {
+  const size = 65_536;
+  const frame = calibrateColorNegative(
+    Uint16Array.from({ length: size * 3 }, (_, index) => Math.floor(index / 3)),
+    256,
+    256,
+  );
+  const { rgb } = renderColorNegative16(frame, {
+    ...defaultNegativeAdjustments,
+    bypassInversion: true,
+  });
+  let maxError = 0;
+  for (let value = 0; value < size; value++) {
+    const linear = value / 65_535;
+    const srgb =
+      linear <= 0.0031308
+        ? 12.92 * linear
+        : 1.055 * linear ** (1 / 2.4) - 0.055;
+    maxError = Math.max(
+      maxError,
+      Math.abs(rgb[value * 3]! - Math.round(srgb * 65_535)),
+    );
+  }
+  expect(rgb[8 * 3]).toBe(103);
+  expect(maxError).toBeLessThanOrEqual(1);
+});

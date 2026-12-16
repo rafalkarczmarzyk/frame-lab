@@ -89,18 +89,15 @@ function prepareToneCurve(adjustments: NegativeAdjustments) {
   });
 }
 
-function prepareOutputTransfer(bitDepth: 8 | 16) {
-  const maxValue = bitDepth === 8 ? 255 : 65_535;
-  return Uint16Array.from({ length: tableSize }, (_, index) => {
-    const linear = index / (tableSize - 1);
-    return Math.round(
-      maxValue *
-        (linear <= 0.0031308
-          ? 12.92 * linear
-          : 1.055 * linear ** (1 / 2.4) - 0.055),
-    );
-  });
+function encodeSrgb(linear: number) {
+  return linear <= 0.0031308
+    ? 12.92 * linear
+    : 1.055 * linear ** (1 / 2.4) - 0.055;
 }
+
+const outputTransfer8 = Uint8Array.from({ length: tableSize }, (_, index) =>
+  Math.round(255 * encodeSrgb(index / (tableSize - 1))),
+);
 
 function render(
   frame: CalibratedFrame,
@@ -139,7 +136,6 @@ function render(
     ? curves
     : prepareInversion(curves, filmBase, pivot, adjustments);
   const tone = prepareToneCurve(adjustments);
-  const srgb = prepareOutputTransfer(bitDepth);
   const {
     gains,
     saturation,
@@ -149,8 +145,11 @@ function render(
     highlightTint,
     hasTonalBalance,
   } = prepareColor(adjustments);
-  const toDisplay = (linear: number) =>
-    srgb[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
+  const toDisplay =
+    bitDepth === 16
+      ? (linear: number) => Math.round(65_535 * encodeSrgb(clamp(linear)))
+      : (linear: number) =>
+          outputTransfer8[Math.round(clamp(linear) * (tableSize - 1))] ?? 0;
   const outWidth = Math.ceil(width / step);
   const outHeight = Math.ceil(height / step);
   const pixels =

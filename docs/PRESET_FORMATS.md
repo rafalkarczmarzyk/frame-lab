@@ -4,8 +4,7 @@
 
 FrameLab color presets store an `id`, a `name`, and the numeric adjustments
 in `settings`. The [color preset schema](../packages/core/src/color-presets.ts)
-validates the same JSON for imports, browser storage, and desktop files. During
-alpha the format has no version field and can change incompatibly. Incompatible
+validates the same JSON for imports, browser storage, and desktop files. The format has no explicit version field. Incompatible
 files produce an error and are preserved. Older presets without the Red Ratio
 and Blue Ratio settings load both at 1.00. FrameLab saves the ratios with the
 preset. The sampled balance and analysis belong to the source frame, so they

@@ -6,7 +6,6 @@ import { Field } from '@/components/ui/field';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { PickerList } from '@/components/ui/picker-list';
-import { builtinPresets } from '@/domain/builtin-presets';
 import { createId } from '@/lib/create-id';
 import { platform } from '@/lib/platform';
 import {
@@ -22,25 +21,12 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { CaptionLayout } from '../../../../core/src/caption-layout';
-import {
-  copyPresetName,
-  createPreset,
-  parsePreset,
-  presetNameLimit,
-  presetStorageKey,
-  type LayoutPreset,
-} from '../../../../core/src/presets';
-import type { SvgAsset } from '../../../../core/src/svg-asset';
-import { prepareImageAssets } from '../caption/image-assets';
-import { svgIcon } from '../caption/svg-icons';
-import { AsyncPresetStore } from './async-preset-store';
-import { isPresetModified } from './preset-modified';
+import { copyPresetName, presetNameLimit } from '../../../../core/src/presets';
 import { PresetToolbar } from './preset-toolbar';
 import { usePresetLibrary, type PresetCollection } from './use-preset-library';
 
 type PresetIdentity = { id: string; name: string };
-type PresetControlProps<P> = {
+export type PresetControlProps<P> = {
   onApply: (preset: P) => void;
   disabled?: boolean;
   panelHost: HTMLElement | null;
@@ -51,53 +37,6 @@ type PresetControlProps<P> = {
   onBrowse: () => void;
   onClose: () => void;
 };
-
-export function PresetControls({
-  layout,
-  icons,
-  persist = true,
-  ...props
-}: PresetControlProps<LayoutPreset> & {
-  layout: CaptionLayout;
-  icons: SvgAsset[];
-  persist?: boolean;
-}) {
-  return (
-    <PresetLibraryControls
-      {...props}
-      builtinPresets={builtinPresets}
-      createCollection={() =>
-        new AsyncPresetStore(
-          persist
-            ? (platform().presets ?? {
-                read: async () =>
-                  platform().storage.getItem(presetStorageKey) ?? '[]',
-                write: async (source) =>
-                  platform().storage.setItem(presetStorageKey, source),
-              })
-            : { read: async () => '[]', write: async () => {} },
-          svgIcon,
-        )
-      }
-      capture={(id, name, template) =>
-        createPreset(id, name, layout, icons, template)
-      }
-      duplicate={(id, name, source) =>
-        createPreset(id, name, source.layout, source.icons, source)
-      }
-      parse={(source) => parsePreset(source, svgIcon)}
-      prepareImport={async (preset) => {
-        await Promise.all(
-          preset.layout.containers.map((container) =>
-            prepareImageAssets(container.images),
-          ),
-        );
-      }}
-      isModified={(preset) => isPresetModified(preset, layout, icons)}
-      subject="layout"
-    />
-  );
-}
 
 export function PresetLibraryControls<P extends PresetIdentity>({
   onApply,
@@ -116,6 +55,7 @@ export function PresetLibraryControls<P extends PresetIdentity>({
   parse,
   prepareImport,
   isModified,
+  confirmApply,
   subject,
 }: PresetControlProps<P> & {
   builtinPresets: readonly P[];
@@ -125,6 +65,7 @@ export function PresetLibraryControls<P extends PresetIdentity>({
   parse: (source: string) => P;
   prepareImport?: (preset: P) => Promise<void>;
   isModified: (preset: P | undefined) => boolean;
+  confirmApply?: (preset: P) => boolean;
   subject: 'layout' | 'color settings';
 }) {
   const actionHost = toolbarHost ?? document.getElementById('preset-actions');
@@ -175,6 +116,7 @@ export function PresetLibraryControls<P extends PresetIdentity>({
   const current = allPresets.find((preset) => preset.id === selected);
   const builtin = builtinPresets.some((preset) => preset.id === selected);
   const dirty = isModified(current);
+  const canReset = current && (dirty || confirmApply?.(current));
   const startCopy = () => {
     setDraftPreset(null);
     setRenameId(null);
@@ -221,7 +163,7 @@ export function PresetLibraryControls<P extends PresetIdentity>({
     onApply(structuredClone(preset));
   };
   const requestApply = (preset: P) => {
-    if (dirty) setPendingPreset(preset);
+    if (dirty || confirmApply?.(preset)) setPendingPreset(preset);
     else apply(preset);
   };
   const form = naming && (
@@ -307,7 +249,7 @@ export function PresetLibraryControls<P extends PresetIdentity>({
               {
                 label: 'Reset to saved',
                 icon: <RotateCcw />,
-                disabled: disabled || !current || !dirty,
+                disabled: disabled || !canReset,
                 onSelect: () => {
                   if (current) requestApply(current);
                 },
@@ -579,8 +521,17 @@ export function PresetLibraryControls<P extends PresetIdentity>({
           title="Discard unsaved changes?"
           description={
             <>
-              Unsaved changes will be lost. Apply “{pendingPreset.name}” from
-              its saved version?
+              {confirmApply?.(pendingPreset) ? (
+                <>
+                  Applying “{pendingPreset.name}” will replace saved sample
+                  points.
+                </>
+              ) : (
+                <>
+                  Unsaved changes will be lost. Apply “{pendingPreset.name}”
+                  from its saved version?
+                </>
+              )}
             </>
           }
           confirmLabel="Discard changes"

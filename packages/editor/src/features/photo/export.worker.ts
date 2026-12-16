@@ -1,4 +1,4 @@
-import { applyRawDecoder } from '../../../../core/src/raw-preview-match';
+import { preparePhotoFrame } from '../../../../core/src/prepare-photo-frame';
 import {
   matchRawEmbeddedPreview,
   type RawEmbeddedPreview,
@@ -12,7 +12,6 @@ import {
 import {
   adjustmentAnalysis,
   analysisLevels,
-  calibrateColorNegative,
   renderColorNegative,
   renderColorNegative16,
   hasPhotoSamples,
@@ -205,20 +204,13 @@ async function render(input: Input) {
       preview ?? (input.file ? await readRaster(input.file) : undefined);
     if (!calibrationSource)
       throw Error('The preview calibration source is missing.');
-    let workingFrame = calibrateColorNegative(
-      raw
-        ? applyRawDecoder(
-            calibrationSource.rgb,
-            adjustments.rawDecoder,
-            rawMatch,
-          )
-        : calibrationSource.rgb,
-      calibrationSource.width,
-      calibrationSource.height,
-      calibrationSource.alpha,
-      adjustments.filmBase,
+    let workingFrame = preparePhotoFrame(calibrationSource, {
+      raw: raw
+        ? { settings: adjustments.rawDecoder, match: rawMatch }
+        : undefined,
+      base: adjustments.filmBase,
       reference,
-    );
+    });
     if (samples) {
       const resolved = resolvePhotoSamples(workingFrame, adjustments);
       adjustments = resolved.adjustments;
@@ -233,16 +225,13 @@ async function render(input: Input) {
       : undefined;
   input.linearPpm = undefined;
   if (!source) throw Error('The photo source is missing.');
-  const frame = calibrateColorNegative(
-    raw
-      ? applyRawDecoder(source.rgb, adjustments.rawDecoder, rawMatch)
-      : source.rgb,
-    source.width,
-    source.height,
-    source.alpha,
-    input.adjustments.filmBase,
+  const frame = preparePhotoFrame(source, {
+    raw: raw
+      ? { settings: adjustments.rawDecoder, match: rawMatch }
+      : undefined,
+    base: input.adjustments.filmBase,
     reference,
-  );
+  });
   const geometry = exportGeometry(
     source.width,
     source.height,

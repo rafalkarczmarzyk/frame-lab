@@ -24,7 +24,7 @@ export function PhotoAdjustmentSection({
   editInteraction,
   adjust,
 }: {
-  section: (typeof adjustmentSections)[number];
+  section: (typeof adjustmentSections)[keyof typeof adjustmentSections];
   moduleSwitch: (
     id: PhotoModule,
     title: string,

@@ -1,3 +1,4 @@
+import { usePhotoImportQueue } from '@/features/photo/use-photo-import-queue';
 import { AppHeader } from '@/components/layout/app-header';
 import { ActionMenu } from '@/components/ui/action-menu';
 import {
@@ -30,6 +31,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -208,80 +210,33 @@ export default function App() {
   const activeFrame = session.items.find(({ id }) => id === session.activeId);
   const loading = !!progress;
   const input = useRef<HTMLInputElement>(null);
-  const importQueue = useRef<
-    (
-      | { files: readonly File[]; source: 'picker' | 'drop' }
-      | { read: () => Promise<File>; source: 'recent' }
-    )[]
-  >([]);
-  const drainingImports = useRef(false);
-  const queueImport = useCallback(
-    (request: (typeof importQueue.current)[number]) => {
-      if (isExportingRoll()) return;
-      void loadWorkspace().catch(() => {});
-      importQueue.current.push(request);
-      if (drainingImports.current) return;
-      drainingImports.current = true;
-      void (async () => {
-        try {
-          while (importQueue.current.length) {
-            const next = importQueue.current.shift();
-            if (!next) break;
-            if (next.source !== 'recent') {
-              await openFiles(
-                next.files,
-                next.source,
-                isWeb ? rememberRecent : undefined,
-              );
-              continue;
-            }
-            const queue = importQueue.current;
-            try {
-              const file = await next.read();
-              if (queue === importQueue.current)
-                await openFiles(
-                  [file],
-                  next.source,
-                  isWeb ? rememberRecent : undefined,
-                );
-            } catch (error) {
-              if (queue === importQueue.current)
-                setError(
-                  error instanceof Error
-                    ? error.message
-                    : 'Could not open the recent photo.',
-                );
-            }
-          }
-        } finally {
-          drainingImports.current = false;
-        }
-      })();
-    },
-    [isExportingRoll, isWeb, openFiles, rememberRecent, setError],
-  );
-  const addFiles = useCallback(
-    (files: readonly File[], source: 'picker' | 'drop' = 'picker') =>
-      queueImport({ files, source }),
-    [queueImport],
-  );
+  const exportActive = useRef<(() => void) | null>(null);
+  const registerExport = useCallback((run: (() => void) | null) => {
+    exportActive.current = run;
+  }, []);
+  const openPhotoPicker = () => {
+    if (!loading && !batch && !actions.busy) input.current?.click();
+  };
+  const exportPhoto = () => exportActive.current?.();
+  const onFileCommand = useEffectEvent((command: 'open' | 'export') => {
+    if (document.querySelector('dialog[open]')) return;
+    if (command === 'open') openPhotoPicker();
+    else exportPhoto();
+  });
   useEffect(
-    () =>
-      platform().onRecentPhoto?.((read) =>
-        queueImport({ read, source: 'recent' }),
-      ),
-    [queueImport],
-  );
-  useEffect(
-    () => () => {
-      importQueue.current = [];
-    },
+    () => platform().onFileCommand?.((command) => onFileCommand(command)),
     [],
   );
-  const stopImport = () => {
-    importQueue.current = [];
-    cancelImport();
-  };
+
+  const { queueImport, addFiles, stopImport } = usePhotoImportQueue({
+    isExportingRoll,
+    isWeb,
+    openFiles,
+    rememberRecent,
+    setError,
+    cancelImport,
+    preloadWorkspace: loadWorkspace,
+  });
 
   useEffect(() => {
     const isFileDrag = (event: DragEvent) =>
@@ -477,7 +432,7 @@ export default function App() {
                 {
                   label: 'Open photos…',
                   disabled: loading || !!batch || actions.busy,
-                  onSelect: () => input.current?.click(),
+                  onSelect: openPhotoPicker,
                 },
                 {
                   label: 'Open Recent',
@@ -529,12 +484,7 @@ export default function App() {
                 {
                   label: 'Export…',
                   disabled: !photo || loading || !!batch,
-                  onSelect: () =>
-                    document
-                      .querySelector<HTMLButtonElement>(
-                        '#export-actions [data-export-live] button:first-of-type',
-                      )
-                      ?.click(),
+                  onSelect: exportPhoto,
                 },
                 {
                   label: 'Close',
@@ -566,7 +516,7 @@ export default function App() {
             <PhotoActions
               hasPhoto={session.items.length > 0}
               loading={loading || !!batch || actions.busy}
-              onOpen={() => input.current?.click()}
+              onOpen={openPhotoPicker}
               onClose={() => actions.requestClose()}
               onSaveEdits={() => void actions.requestSave()}
               photoCount={session.items.length}
@@ -734,6 +684,7 @@ export default function App() {
               if (!loading) void exportAll(exportPhotos, options);
             }}
             onExportError={setError}
+            registerExport={registerExport}
             filmRoll={renderFilmRoll}
             photoFeedback={photoFeedback}
             showPhotoFeedback={showPhotoFeedback}

@@ -60,7 +60,7 @@ import { MarginPreviewProvider } from '@/components/ui/margin-preview-provider';
 import { InspectorSection } from '@/components/layout/inspector-section';
 import { createId } from '@/lib/create-id';
 import { builtinPresets } from '@/domain/builtin-presets';
-import { PresetControls } from '../presets/preset-controls';
+import { PresetControls } from '../presets/layout-preset-controls';
 import { logoLayout } from '../caption/logo-layout';
 import { tintedIcon } from '../caption/inline-layout';
 import { brandIcons } from '../caption/brand-icons';

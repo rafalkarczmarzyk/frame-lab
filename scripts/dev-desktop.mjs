@@ -1,7 +1,7 @@
+import { buildDesktopAdapter } from './build-desktop-adapter.mjs';
 // SPDX-FileCopyrightText: 2026 Rafał Karczmarzyk
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createServer } from 'vite';
-import { build } from 'esbuild';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { once } from 'node:events';
@@ -16,9 +16,12 @@ import {
 
 const runFile = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
-const nativeFiles = ['main.cjs', 'preload.cjs', 'window-geometry.cjs'].map(
-  (name) => resolve(root, 'apps/desktop', name),
-);
+const nativeFiles = [
+  'main.cjs',
+  'preload.cjs',
+  'window-geometry.cjs',
+  'raw-ipc.cjs',
+].map((name) => resolve(root, 'apps/desktop', name));
 let adapterSources = new Set();
 let server;
 let child;
@@ -31,15 +34,7 @@ async function buildAdapter() {
   await Promise.all(
     nativeFiles.map((file) => runFile(process.execPath, ['--check', file])),
   );
-  const result = await build({
-    absWorkingDir: root,
-    entryPoints: ['apps/desktop/src/preset-files.ts'],
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    outfile: 'apps/desktop/preset-files.cjs',
-    metafile: true,
-  });
+  const result = await buildDesktopAdapter(root);
   adapterSources = new Set(
     Object.keys(result.metafile.inputs)
       .filter((file) => !file.includes('node_modules/'))

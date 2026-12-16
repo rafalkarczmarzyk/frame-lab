@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.3.0-beta] - 2026-12-16
+
 ### Added
 
 - Open recently imported photos from the current browser tab, check for a new web build, and toggle full screen from the application menu.
@@ -13,6 +15,10 @@
 
 ### Fixed
 
+- Preserve finer shadow gradients in 16-bit TIFF exports.
+- Warn before applying a color preset that replaces sampled color or neutral spots.
+- Keep slider gestures from requesting full-resolution RAW detail below the zoom threshold.
+- Keep the Navigator from briefly showing the previous photo's crop when switching frames.
 - Provide raster versions of the FrameLab favicon for browsers and link previews.
 
 ## [0.2.0-beta] - 2026-12-08

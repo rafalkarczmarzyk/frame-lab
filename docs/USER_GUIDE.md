@@ -73,6 +73,10 @@ magnifies the area under the pointer. The center marker shows where the next
 click will sample. The loupe also shows the exposed scan edge when you pick
 the film base.
 
+Applying a color preset can replace a saved color sample or a pair of neutral
+spots. FrameLab asks for confirmation before replacing either sample. Use Undo
+to restore the sample after applying the preset.
+
 Older edit files with sample coordinates reopen using those locations. A legacy
 film-base value without coordinates falls back to **Auto**.
 

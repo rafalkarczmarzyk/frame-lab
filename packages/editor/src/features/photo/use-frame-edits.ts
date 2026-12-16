@@ -1,3 +1,4 @@
+import { clearedPhotoSamples } from './photo-sample-replacement';
 import {
   copySettingGroups,
   type CopiedPhotoSettings,
@@ -61,8 +62,35 @@ export type FrameEdits = {
   process?: 'color-negative';
 };
 
-// A frame snapshot is immutable and is shared by preview, thumbnails and export.
-const renderSettings = new WeakMap<FrameEdits, NegativeAdjustments>();
+// Render settings depend on the corrections and their bypass switches.
+const renderSettings = new WeakMap<
+  NegativeAdjustments,
+  Map<string, NegativeAdjustments>
+>();
+const snapshotKeys = new WeakMap<FrameEdits, string>();
+
+function effectiveAdjustments(frame: FrameEdits) {
+  const adjustments = frame.adjustments ?? defaultNegativeAdjustments;
+  const mask = photoModules
+    .filter(
+      (id) =>
+        id !== 'crop' &&
+        id !== 'orientation' &&
+        frame.disabledModules?.includes(id),
+    )
+    .join(',');
+  if (!mask) return adjustments;
+  let revisions = renderSettings.get(adjustments);
+  if (!revisions) {
+    revisions = new Map();
+    renderSettings.set(adjustments, revisions);
+  }
+  const cached = revisions.get(mask);
+  if (cached) return cached;
+  const effective = enabledAdjustments(adjustments, frame.disabledModules);
+  revisions.set(mask, effective);
+  return effective;
+}
 
 const emptyStatus: HistoryStatus = {
   canUndo: false,
@@ -124,9 +152,15 @@ function cropSettings({
 export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
   return {
     process: frame.process ?? 'color-negative',
-    disabledModules: frame.disabledModules ?? [],
+    disabledModules: photoModules.filter((id) =>
+      frame.disabledModules?.includes(id),
+    ),
     ...(frame.autoEnableModules?.length
-      ? { autoEnableModules: frame.autoEnableModules }
+      ? {
+          autoEnableModules: autoEnablePhotoModules.filter((id) =>
+            frame.autoEnableModules?.includes(id),
+          ),
+        }
       : {}),
     adjustments: frame.adjustments ?? defaultNegativeAdjustments,
     crop: frame.crop ? cropSettings(frame.crop) : defaultCrop,
@@ -136,13 +170,17 @@ export function editSnapshot(frame: FrameEdits = emptyFrame): FrameEdits {
 }
 
 function editKey(value: FrameEdits) {
-  return JSON.stringify(value, (_field, entry: unknown) =>
+  const cached = snapshotKeys.get(value);
+  if (cached !== undefined) return cached;
+  const key = JSON.stringify(editSnapshot(value), (_field, entry: unknown) =>
     entry && typeof entry === 'object' && !Array.isArray(entry)
       ? Object.fromEntries(
           Object.entries(entry).sort(([a], [b]) => a.localeCompare(b)),
         )
       : entry,
   );
+  snapshotKeys.set(value, key);
+  return key;
 }
 
 export function editSnapshotsEqual(a: FrameEdits, b: FrameEdits) {
@@ -265,11 +303,7 @@ export function useFrameEdits(
     for (const id of ids) {
       const frame = frames.get(id) ?? initialFrames?.get(id) ?? emptyFrame;
       if (frame.adjustments || frame.disabledModules?.length) {
-        const rendered =
-          renderSettings.get(frame) ??
-          enabledAdjustments(frame.adjustments, frame.disabledModules);
-        renderSettings.set(frame, rendered);
-        renderAdjustmentsByFrame.set(id, rendered);
+        renderAdjustmentsByFrame.set(id, effectiveAdjustments(frame));
       }
       if (frame.crop && !frame.disabledModules?.includes('crop'))
         crops.set(id, frame.crop);
@@ -295,8 +329,8 @@ export function useFrameEdits(
       const persisted = savedOverride === undefined ? initial : savedOverride;
       if (persisted) savedIds.add(id);
       if (
-        editKey(editSnapshot(frames.get(id) ?? initial)) !==
-        editKey(editSnapshot(persisted ?? undefined))
+        editKey(frames.get(id) ?? initial ?? emptyFrame) !==
+        editKey(persisted ?? emptyFrame)
       ) {
         dirtyIds.add(id);
       }
@@ -429,14 +463,7 @@ export function useFrameEdits(
                 },
               }
             : {}),
-          ...(Object.hasOwn(copiedAdjustments, 'temperature') ||
-          Object.hasOwn(copiedAdjustments, 'tint')
-            ? { colorSample: undefined }
-            : {}),
-          ...(Object.hasOwn(copiedAdjustments, 'redRatio') ||
-          Object.hasOwn(copiedAdjustments, 'blueRatio')
-            ? { neutralPoints: undefined }
-            : {}),
+          ...clearedPhotoSamples(copiedAdjustments),
         };
         const disabled = frame.disabledModules?.filter(
           (module) => !modules.has(module),
@@ -477,14 +504,9 @@ export function useFrameEdits(
       update(key, label, (frame) => {
         const previous: NegativeAdjustments =
           frame.adjustments ?? defaultNegativeAdjustments;
-        const replacesColorSample =
-          Object.hasOwn(patch, 'temperature') || Object.hasOwn(patch, 'tint');
-        const replacesNeutralSamples =
-          Object.hasOwn(patch, 'redRatio') || Object.hasOwn(patch, 'blueRatio');
         const adjustments = {
           ...previous,
-          ...(replacesColorSample ? { colorSample: undefined } : {}),
-          ...(replacesNeutralSamples ? { neutralPoints: undefined } : {}),
+          ...clearedPhotoSamples(patch),
           ...patch,
         };
         const next = {
@@ -493,7 +515,7 @@ export function useFrameEdits(
           ...(presetId === undefined ? {} : { presetId }),
         };
         const changed: PhotoModule[] = [];
-        for (const { module, controls } of adjustmentSections)
+        for (const { module, controls } of Object.values(adjustmentSections))
           if (
             controls.some(([field]) => previous[field] !== adjustments[field])
           )

@@ -41,6 +41,7 @@ await stageLibRawRuntime(librawSource, libraw);
 for (const file of [
   'main.cjs',
   'window-geometry.cjs',
+  'raw-ipc.cjs',
   'preload.cjs',
   'preset-files.cjs',
   'renderer',
@@ -85,6 +86,7 @@ await build({
     files: [
       'main.cjs',
       'window-geometry.cjs',
+      'raw-ipc.cjs',
       'preload.cjs',
       'preset-files.cjs',
       'update-check.cjs',

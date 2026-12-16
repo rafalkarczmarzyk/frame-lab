@@ -1,7 +1,5 @@
-import {
-  applyRawDecoder,
-  type RawPreviewMatch,
-} from '../../../../core/src/raw-preview-match';
+import { preparePhotoFrame } from '../../../../core/src/prepare-photo-frame';
+import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
 import {
   matchRawEmbeddedPreview,
   type RawEmbeddedPreview,
@@ -48,8 +46,6 @@ export type NegativeWorkerResult =
     }
   | { error: string };
 let rawSource: ReturnType<typeof readLinearPpm> | undefined;
-let decoderSettings: NegativeAdjustments['rawDecoder'];
-let decoderMatch: RawPreviewMatch | undefined;
 let decoderKey: string | undefined;
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
 let histogramMode: HistogramMode | undefined;
@@ -115,7 +111,7 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       if (histogramMode !== 'scan') {
         if ('linearPpm' in data)
           rawSource = { rgb, width, height, alpha: undefined };
-        else frame = calibrateColorNegative(rgb, width, height, alpha);
+        else frame = preparePhotoFrame({ rgb, width, height, alpha });
       }
       self.postMessage({
         ready: true,
@@ -127,16 +123,13 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
       return;
     }
     if (rawSource) {
-      decoderSettings = data.adjustments.rawDecoder;
-      decoderMatch = data.adjustments.rawMatch ?? rawMatch;
+      const decoderSettings = data.adjustments.rawDecoder;
+      const decoderMatch = data.adjustments.rawMatch ?? rawMatch;
       const key = JSON.stringify([decoderSettings, decoderMatch]);
       if (key !== decoderKey) {
-        const { rgb, width, height } = rawSource;
-        frame = calibrateColorNegative(
-          applyRawDecoder(rgb, decoderSettings, decoderMatch),
-          width,
-          height,
-        );
+        frame = preparePhotoFrame(rawSource, {
+          raw: { settings: decoderSettings, match: decoderMatch },
+        });
         decoderKey = key;
         sampledFrame = undefined;
         defaultAnalysisCache = undefined;

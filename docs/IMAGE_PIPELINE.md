@@ -8,7 +8,8 @@ processing order. The sidebar groups settings by editing task.
 Camera RAW is decoded by LibRaw through the platform adapter. JPEG and PNG
 are decoded through the browser image decoder. The shared renderer works on
 linear RGB16 with optional alpha. The ordinary preview has a working resolution,
-and RAW can load a full-resolution preview for close inspection. Export reads
+and RAW can load a full-resolution preview for close inspection. The detail threshold uses the working decode
+dimensions throughout slider gestures. Export reads
 the original at full resolution and uses the same pixel renderer as the
 developed preview. Auto calibration uses the working-resolution decode for
 preview, RAW detail, thumbnails and export. Hand-picked samples are saved in
@@ -59,7 +60,9 @@ continues to measure before this adjustment.
 
 The renderer prepares inversion and output transfer curves, color gains, and
 tone controls before a single pass through the pixels. It converts the result
-to sRGB before applying output geometry. The viewport, navigator and export
+to sRGB before applying output geometry. The TIFF path evaluates the sRGB
+transfer at full precision before rounding to 16 bits. The 8-bit path uses
+a lookup table. The viewport, navigator and export
 share the source-to-oriented crop calculation. Export rounds dimensions to
 whole pixels and keeps straight crops aligned to the pixel grid. The RGB histogram reads decoded linear pixels for **Scan** and
 rendered sRGB pixels for **Positive** or **Edited scan**, before orientation

@@ -46,6 +46,7 @@ await mkdir(stage, { recursive: true });
 for (const name of [
   'main.cjs',
   'window-geometry.cjs',
+  'raw-ipc.cjs',
   'preload.cjs',
   'preset-files.cjs',
   'package.json',

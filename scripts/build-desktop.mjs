@@ -1,3 +1,4 @@
+import { buildDesktopAdapter } from './build-desktop-adapter.mjs';
 // SPDX-FileCopyrightText: 2026 Rafał Karczmarzyk
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { build as buildAdapter } from 'esbuild';
@@ -14,15 +15,7 @@ await buildRenderer({
   mode: 'desktop',
 });
 
-const adapter = await buildAdapter({
-  absWorkingDir: repositoryRoot,
-  entryPoints: ['apps/desktop/src/preset-files.ts'],
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  outfile: 'apps/desktop/preset-files.cjs',
-  metafile: true,
-});
+const adapter = await buildDesktopAdapter(repositoryRoot);
 const updateAdapter = await buildAdapter({
   absWorkingDir: repositoryRoot,
   entryPoints: ['apps/desktop/update-check.cjs'],

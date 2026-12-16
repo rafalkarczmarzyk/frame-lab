@@ -118,7 +118,7 @@ export function AppHeader({
           theme={theme}
           warning={configuration?.warning()}
           onSave={async (values) => {
-            if (configuration) await configuration.save(values);
+            if (configuration) await configuration.save(values, 'settings');
             else if (values.theme) selectTheme(values.theme);
           }}
           onReveal={configuration?.reveal}

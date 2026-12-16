@@ -192,7 +192,11 @@ export function usePhotoGeometryTools({
     !editingCrop &&
     !editingArea &&
     !editingVignette &&
-    (crop.rect !== fullCrop || crop.angle !== 0);
+    (crop.rect.x !== fullCrop.x ||
+      crop.rect.y !== fullCrop.y ||
+      crop.rect.width !== fullCrop.width ||
+      crop.rect.height !== fullCrop.height ||
+      crop.angle !== 0);
   const output = useMemo(
     () => ({
       width: cropped ? cropGeometry.width : width,

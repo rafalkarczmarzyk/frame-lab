@@ -28,7 +28,7 @@ type CopyableSettings = ColorSettings &
 export type CopySetting = keyof CopyableSettings;
 export type CopiedPhotoSettings = Partial<CopyableSettings>;
 
-const [color, tone, colorByTone] = adjustmentSections;
+const { color, tone, 'color-by-tone': colorByTone } = adjustmentSections;
 
 type CopySettingGroup = {
   title: string;

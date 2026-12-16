@@ -7,8 +7,6 @@ import {
   defaultDesktopConfig,
   type DesktopConfig,
 } from '../../../packages/core/src/desktop-config';
-import { registerSystemFonts } from './system-fonts';
-import type { SystemFontFace } from '../../../packages/core/src/system-fonts';
 import {
   browserPlatform,
   configurePlatform,
@@ -54,6 +52,7 @@ declare global {
       ): Promise<{
         id: string;
         byteLength: number;
+        chunkSize: number;
       }>;
       cancelRawDecode(id: string): Promise<void>;
       readRawLinearChunk(id: string, offset: number): Promise<ArrayBuffer>;
@@ -72,7 +71,6 @@ declare global {
       openRelease(url: string): Promise<void>;
       openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
-      readSystemFonts(): Promise<SystemFontFace[]>;
       readPresets(): Promise<string>;
       writePresets(
         source: string,
@@ -102,13 +100,7 @@ declare global {
 }
 const desktop = window.frameLabDesktop;
 if (!desktop) throw new Error('FrameLab desktop bridge is unavailable');
-let systemFontsError: string | undefined;
-try {
-  registerSystemFonts(await desktop.readSystemFonts());
-} catch {
-  systemFontsError =
-    'System fonts could not be read. Restart FrameLab to retry.';
-}
+
 let legacyQuality = 95;
 try {
   legacyQuality = Number(localStorage.getItem('framelab.export-quality'));
@@ -188,7 +180,7 @@ configurePlatform({
             try {
               signal?.throwIfAborted();
               const output = new Uint8Array(decoded.byteLength);
-              const chunkSize = 8 * 1024 * 1024;
+              const { chunkSize } = decoded;
               for (
                 let offset = 0;
                 offset < output.length;
@@ -199,6 +191,11 @@ configurePlatform({
                   decoded.id,
                   offset,
                 );
+                if (
+                  chunk.byteLength !==
+                  Math.min(chunkSize, output.length - offset)
+                )
+                  throw Error('The decoded RAW chunk is incomplete.');
                 output.set(new Uint8Array(chunk), offset);
               }
               signal?.throwIfAborted();
@@ -218,10 +215,10 @@ configurePlatform({
   configuration: {
     current: () => configState.config,
     warning: () => configState.warning,
-    async save(patch) {
+    async save(patch, source) {
       try {
         publishConfig(
-          await desktop.writeConfiguration(patch, 'historyLimit' in patch),
+          await desktop.writeConfiguration(patch, source === 'settings'),
         );
       } catch (error) {
         if (!configState.warning)
@@ -242,8 +239,6 @@ configurePlatform({
     },
     reveal: () => desktop.revealConfiguration(),
   },
-  systemFonts: true,
-  systemFontsError,
   ...browserPlatform,
   photoEdits: {
     ...desktop.photoEdits,
@@ -291,6 +286,10 @@ configurePlatform({
     desktop.onCommand((command) => {
       if (command === 'undo' || command === 'redo') run(command);
     }),
+  onFileCommand: (run) =>
+    desktop.onCommand((command) => {
+      if (command === 'open' || command === 'export') run(command);
+    }),
   onSettings: (show) =>
     desktop.onCommand((command) => {
       if (command === 'settings') show();
@@ -299,18 +298,6 @@ configurePlatform({
     desktop.onCommand((command) => {
       if (command === 'about') show();
     }),
-});
-desktop.onCommand((command) => {
-  if (command === 'export' && !document.querySelector('dialog[open]'))
-    document
-      .querySelector<HTMLButtonElement>(
-        '#export-actions [data-export-live] button:first-of-type',
-      )
-      ?.click();
-  if (command === 'open' && !document.querySelector('dialog[open]'))
-    document
-      .querySelector<HTMLInputElement>('input[aria-label="Choose photos"]')
-      ?.click();
 });
 mountEditor({
   platform: getDesktopPlatform(desktop.platform),

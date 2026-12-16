@@ -1,3 +1,4 @@
+import { replacesPhotoSamples } from './photo-sample-replacement';
 import { AppMenu } from '@/components/layout/app-menu';
 import { EditorWorkspace } from '@/components/layout/editor-workspace';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
@@ -70,7 +71,7 @@ import {
 } from './photo-sidebar';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { RawDecoderSection } from './raw-decoder-section';
-import { renderPhotoOverview } from './render-photo-overview';
+import { useCroppedOverview } from './use-cropped-overview';
 import { type useFrameEdits } from './use-frame-edits';
 import { useNegativePreview } from './use-negative-preview';
 import { usePhotoExport } from './use-photo-export';
@@ -131,6 +132,7 @@ export function NegativeWorkspace({
   batchBusy = false,
   onExportAll,
   onExportError,
+  registerExport,
 }: {
   photo: LoadedPhoto | null;
   thumbnail?: string;
@@ -172,6 +174,7 @@ export function NegativeWorkspace({
   batchBusy?: boolean;
   onExportAll?: (options: NegativeRollExportOptions) => void;
   onExportError?: (message: string) => void;
+  registerExport?: (run: (() => void) | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
@@ -484,7 +487,8 @@ export function NegativeWorkspace({
   const { scale, x, y } = navigation.state.view;
   const fit = navigation.state.setting === 'fit';
   const pixelRatio = navigation.pixelRatio;
-  const previewSize = previewPositive?.image ?? photo?.image;
+  // Draft render dimensions vary during slider gestures. Use the decode size.
+  const previewSize = previewPositive?.sourceDimensions ?? photo?.image;
   const needsMorePixels =
     !fit &&
     !!previewSize &&
@@ -614,22 +618,12 @@ export function NegativeWorkspace({
     }
     setComparisonEnabled(checked);
   };
-  const [croppedOverview, setCroppedOverview] = useState('');
-  const overviewSource = positive?.image;
-  useEffect(() => {
-    if (!cropped || !overviewSource) return;
-    const frame = requestAnimationFrame(() => {
-      setCroppedOverview(
-        renderPhotoOverview(
-          overviewSource,
-          sourceDimensions,
-          crop,
-          orientation,
-        ),
-      );
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [cropped, overviewSource, crop, orientation, sourceDimensions]);
+  const croppedOverview = useCroppedOverview(
+    cropped ? positive?.image : undefined,
+    sourceDimensions,
+    crop,
+    orientation,
+  );
 
   const rollThumbnails = useRollThumbnails({
     frames: exportPhotos,
@@ -645,6 +639,21 @@ export function NegativeWorkspace({
   });
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
+  const exportActive = () => {
+    if (!exportFile || loading || exporting) return;
+    void exportCurrent({
+      file: exportFile,
+      adjustments: renderAdjustments,
+      orientation,
+      crop,
+      metadata: analogMetadata.enabled ? analogMetadata : undefined,
+    });
+  };
+  useLayoutEffect(() => {
+    registerExport?.(exportActive);
+    return () => registerExport?.(null);
+  });
+
   const historyDisabled =
     !photo ||
     loading ||
@@ -710,7 +719,11 @@ export function NegativeWorkspace({
     }
   };
 
-  const [colorSection, toneSection, colorByToneSection] = adjustmentSections;
+  const {
+    color: colorSection,
+    tone: toneSection,
+    'color-by-tone': colorByToneSection,
+  } = adjustmentSections;
 
   return (
     <EditorWorkspace>
@@ -848,16 +861,7 @@ export function NegativeWorkspace({
               }
               primaryDisabled={!exportFile || loading || exporting}
               aria-busy={loading || exporting || undefined}
-              onClick={() => {
-                if (!exportFile) return;
-                void exportCurrent({
-                  file: exportFile,
-                  adjustments: renderAdjustments,
-                  orientation,
-                  crop,
-                  metadata: analogMetadata.enabled ? analogMetadata : undefined,
-                });
-              }}
+              onClick={exportActive}
               items={[
                 {
                   label: 'Export all',
@@ -1001,16 +1005,15 @@ export function NegativeWorkspace({
         })}
         duplicate={(id, name, source) => ({ ...source, id, name })}
         parse={parseColorPreset}
-        isModified={(preset) =>
-          !!preset &&
-          (!!adjustments.neutralPoints ||
-            Object.keys(preset.settings).some((key) => {
-              const field = key as keyof ColorSettings;
-              return (
-                preset.settings[field] !==
-                snapshotColorSettings(adjustments)[field]
-              );
-            }))
+        isModified={(preset) => {
+          if (!preset) return false;
+          const current = snapshotColorSettings(adjustments);
+          return (Object.keys(current) as (keyof ColorSettings)[]).some(
+            (field) => preset.settings[field] !== current[field],
+          );
+        }}
+        confirmApply={(preset) =>
+          replacesPhotoSamples(adjustments, preset.settings)
         }
         disabled={!activePhotoId || loading || exporting}
         onApply={(preset) => {

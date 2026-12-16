@@ -1,8 +1,15 @@
-export class RawDecoderUnavailableError extends Error {}
+import {
+  MAX_FILE_BYTES,
+  MAX_IMAGE_EDGE,
+  MAX_IMAGE_PIXELS,
+} from '../../../../core/src/photo-limits';
+export {
+  MAX_FILE_BYTES,
+  MAX_IMAGE_EDGE,
+  MAX_IMAGE_PIXELS,
+} from '../../../../core/src/photo-limits';
 
-export const MAX_FILE_BYTES = 100_000_000;
-export const MAX_IMAGE_PIXELS = 50_000_000;
-export const MAX_IMAGE_EDGE = 16_384;
+export class RawDecoderUnavailableError extends Error {}
 
 export class PhotoLimitError extends Error {}
 
@@ -11,7 +18,7 @@ export function validateFileSize(bytes: number): void {
     throw new Error('This file is empty. Choose another photo.');
   if (bytes > MAX_FILE_BYTES)
     throw new PhotoLimitError(
-      'This photo exceeds the pre-MVP limit of 100 MB. Export a smaller JPG or PNG from your photo editor.',
+      'This photo exceeds the limit of 100 MB. Export a smaller JPG or PNG from your photo editor.',
     );
 }
 export function validateImageSize(width: number, height: number): void {
@@ -25,6 +32,6 @@ export function validateImageSize(width: number, height: number): void {
     width * height > MAX_IMAGE_PIXELS
   )
     throw new PhotoLimitError(
-      'This photo exceeds the pre-MVP limit of 50 megapixels or 16384 pixels per edge. Export a smaller JPG or PNG.',
+      'This photo exceeds the limit of 50 megapixels or 16384 pixels per edge. Export a smaller JPG or PNG.',
     );
 }

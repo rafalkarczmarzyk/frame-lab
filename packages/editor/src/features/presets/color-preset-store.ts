@@ -14,6 +14,7 @@ export class ColorPresetStore {
   readonly ready: Promise<void>;
   private rejected: unknown[] = [];
   private blocked = false;
+  private duplicateIds = new Set<string>();
   private queue: Promise<unknown>;
   private repository = platform().presets ?? {
     read: async () => platform().storage.getItem(storageKey) ?? '[]',
@@ -36,7 +37,10 @@ export class ColorPresetStore {
       for (const [index, value] of values.entries()) {
         try {
           const preset = parseColorPreset(JSON.stringify(value));
-          if (ids.has(preset.id)) throw Error('Duplicate preset identifier.');
+          if (ids.has(preset.id)) {
+            this.duplicateIds.add(preset.id);
+            throw Error('Duplicate preset identifier.');
+          }
           ids.add(preset.id);
           this.presets.push(preset);
         } catch (cause) {
@@ -70,6 +74,12 @@ export class ColorPresetStore {
       const touched = next
         .filter((preset) => before.get(preset.id) !== preset)
         .map((preset) => preset.id);
+      for (const id of this.duplicateIds) {
+        if (!ids.has(id) || touched.includes(id))
+          throw Error(
+            'Resolve the duplicate preset files before changing this preset.',
+          );
+      }
       await this.repository.write(
         JSON.stringify([...next, ...this.rejected]),
         touched,

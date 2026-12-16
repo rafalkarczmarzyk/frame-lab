@@ -1,3 +1,4 @@
+import { PreviewRenderQueue } from './preview-render-queue';
 import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
 import { isRawSource } from './load-photo';
@@ -35,6 +36,7 @@ type Result = Preview | { error: string };
 let rawWork = Promise.resolve();
 const previewCacheBytes = 48 * 1024 * 1024;
 
+// This hook owns received bitmap handles and their overview object URLs.
 function disposePreview(preview: Preview) {
   preview.image.close();
   URL.revokeObjectURL(preview.overviewUrl);
@@ -104,9 +106,7 @@ export function useColorNegative(
     let embeddedPreviewType = cached?.embeddedPreviewType;
     let sourceDimensions = cached?.sourceDimensions;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let desired = { adjustments: latest.current, draft: false };
-    let inFlight: typeof desired | undefined;
-    let lastSent: typeof desired | undefined;
+    const queue = new PreviewRenderQueue(latest.current, fullResolution);
     const previews = new Set<Preview>(cached ? [cached] : []);
     const retire = (current?: Result) => {
       for (const preview of previews) {
@@ -119,26 +119,18 @@ export function useColorNegative(
     retirePreviews.current = retire;
 
     const pump = () => {
-      if (
-        !ready ||
-        histogramMode === 'scan' ||
-        !worker ||
-        inFlight ||
-        desired === lastSent ||
-        (fullResolution && desired.draft)
-      )
-        return;
-      inFlight = lastSent = desired;
-      worker.postMessage(inFlight satisfies NegativeWorkerInput);
+      if (!ready || histogramMode === 'scan' || !worker) return;
+      const next = queue.next();
+      if (next) worker.postMessage(next satisfies NegativeWorkerInput);
     };
     const update = (next: NegativeAdjustments) => {
-      if (histogramMode === 'scan' || desired.adjustments === next) return;
+      if (histogramMode === 'scan' || queue.adjustments === next) return;
       clearTimeout(timer);
-      desired = { adjustments: next, draft: true };
+      queue.update(next, true);
       start();
       if (!fullResolution) pump();
       timer = setTimeout(() => {
-        desired = { adjustments: next, draft: false };
+        queue.update(next, false);
         pump();
       }, 150);
     };
@@ -177,20 +169,15 @@ export function useColorNegative(
             setMeasured({ request, histogram: scanHistogram });
           }
           ready = true;
-          if (desired.adjustments !== cached?.adjustments) pump();
+          if (queue.adjustments !== cached?.adjustments) pump();
           return;
         }
         if (!active) {
           data.image.close();
           return;
         }
-        const completed = inFlight;
-        inFlight = undefined;
-        if (
-          sourceDimensions &&
-          completed &&
-          (completed.draft || completed === desired)
-        ) {
+        const completed = queue.complete();
+        if (sourceDimensions && completed) {
           const result = {
             image: data.image,
             draft: completed.draft,
