@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Ruler, Type } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { InlineInputGroup } from './inline-input-group';
 import { NumberField } from './number-field';
 import { SegmentedControl } from './segmented-control';
@@ -21,47 +21,51 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function Examples() {
-  const [unit, setUnit] = useState('font');
+  const [unit, setUnit] = useState('auto');
   const [height, setHeight] = useState(1.5);
-  const [fontSize, setFontSize] = useState(3);
+  const [exposure, setExposure] = useState(0);
   return (
     <div className="max-w-md space-y-4">
-      <InlineInputGroup label="Graphic sizing">
+      <InlineInputGroup label="Input Levels">
         <SegmentedControl
-          label="Sizing mode"
+          label="Black point mode"
           value={unit}
           onValueChange={setUnit}
           options={[
-            { value: 'font', label: 'Relative', content: <Type /> },
-            { value: 'document', label: 'Fixed', content: <Ruler /> },
+            { value: 'auto', label: 'Auto', content: 'Auto' },
+            { value: 'manual', label: 'Manual', content: 'Manual' },
           ]}
           className="min-w-0 flex-[1.1]"
         />
         <NumberField
-          label="Graphic height"
+          label="Black point"
           hideLabel
           value={height}
           onValueChange={setHeight}
           min={0.1}
           max={100}
           step={0.1}
-          unit={unit === 'font' ? '×' : 'px'}
+          unit="%"
+          disabled={unit === 'auto'}
         />
       </InlineInputGroup>
       <InlineInputGroup
-        label="Font size"
+        label="Exposure"
         className="grid grid-cols-[1rem_minmax(0,1fr)]"
       >
-        <Type className="size-4 text-content-secondary" aria-hidden="true" />
+        <RotateCcw
+          className="size-4 text-content-secondary"
+          aria-hidden="true"
+        />
         <NumberField
-          label="Font size"
+          label="Exposure"
           hideLabel
-          value={fontSize}
-          onValueChange={setFontSize}
-          min={0.1}
-          max={100}
+          value={exposure}
+          onValueChange={setExposure}
+          min={-4}
+          max={4}
           step={0.1}
-          unit="% S"
+          unit="EV"
         />
       </InlineInputGroup>
     </div>

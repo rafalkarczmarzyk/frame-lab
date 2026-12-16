@@ -12,29 +12,19 @@ import { PlatformProvider } from '../platform-provider';
 import type { Platform } from '@/lib/platform-context';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { PresetControls } from '@/features/presets/preset-controls';
-import { configurePlatform, platform as currentPlatform } from '@/lib/platform';
-import { builtinPresets } from '@/domain/builtin-presets';
 
 function HeaderPreview({
   width = 1100,
   platform = 'web',
-  recovery = false,
 }: {
   width?: number;
   platform?: Platform;
-  recovery?: boolean;
 }) {
-  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
-  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const [zoomSetting, setZoomSetting] = useState<ZoomSetting>(1);
   const [hasPhoto, setHasPhoto] = useState(true);
   const [histogramVisible, setHistogramVisible] = useState(false);
   const [filmRollVisible, setFilmRollVisible] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [layout, setLayout] = useState(() =>
-    structuredClone(builtinPresets[0]!.layout),
-  );
+  const [exposureAdjusted, setExposureAdjusted] = useState(false);
   return (
     <PlatformProvider platform={platform}>
       <div
@@ -63,9 +53,8 @@ function HeaderPreview({
               items={[
                 {
                   label: 'Undo',
-                  disabled: layout.containers.length > 0,
-                  onSelect: () =>
-                    setLayout(structuredClone(builtinPresets[0]!.layout)),
+                  disabled: !exposureAdjusted,
+                  onSelect: () => setExposureAdjusted(false),
                 },
               ]}
             />
@@ -78,13 +67,6 @@ function HeaderPreview({
               onSelect: () => setFilmRollVisible(!filmRollVisible),
             },
           ]}
-          presetAction={
-            <div
-              id="preset-actions"
-              ref={setToolbarHost}
-              className="min-w-0 shrink"
-            />
-          }
           zoomAction={
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-80 max-w-full">
@@ -113,14 +95,12 @@ function HeaderPreview({
           historyAction={
             <HistoryControls
               status={{
-                canUndo: layout.containers.length === 0,
+                canUndo: exposureAdjusted,
                 canRedo: false,
                 truncated: false,
-                undoLabel: 'Edit layout',
+                undoLabel: 'Adjust exposure',
               }}
-              onUndo={() =>
-                setLayout(structuredClone(builtinPresets[0]!.layout))
-              }
+              onUndo={() => setExposureAdjusted(false)}
               onRedo={() => {}}
             />
           }
@@ -141,22 +121,11 @@ function HeaderPreview({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setLayout({ ...layout, containers: [] })}
+            onClick={() => setExposureAdjusted(true)}
           >
-            Edit layout
+            Adjust exposure
           </Button>
-          {open && <div ref={setPanelHost} className="h-[600px] w-80" />}
         </div>
-        <PresetControls
-          layout={layout}
-          icons={[]}
-          onApply={(preset) => setLayout(preset.layout)}
-          persist={recovery}
-          toolbarHost={toolbarHost}
-          panelHost={open ? panelHost : null}
-          onBrowse={() => setOpen(true)}
-          onClose={() => setOpen(false)}
-        />
       </div>
     </PlatformProvider>
   );
@@ -169,7 +138,7 @@ const meta = {
 } satisfies Meta<typeof HeaderPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Presets: Story = {};
+export const Default: Story = {};
 export const About: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -222,59 +191,4 @@ export const Narrow: Story = {
     await userEvent.click(await page.findByRole('menuitem', { name: '100%' }));
     await expect(zoom).toHaveAttribute('aria-valuetext', '100%');
   },
-};
-
-export const LongNameAndModified: Story = {
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await page.findByRole('button', { name: 'Save preset' }),
-    );
-    await userEvent.clear(await page.findByLabelText('Preset name'));
-    await userEvent.click(await page.findByLabelText('Preset name'));
-    await userEvent.paste(
-      'Wildlife — long signature layout for landscape photographs',
-    );
-    await userEvent.click(page.getByRole('button', { name: 'Save' }));
-    await userEvent.click(
-      page.getByRole('button', { name: 'Close manage presets' }),
-    );
-    await userEvent.click(page.getByRole('button', { name: 'Edit layout' }));
-    await expect(page.getByRole('status')).toHaveTextContent(/Modified|•/);
-  },
-};
-
-export const PresetBrowser: Story = {
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await page.findByRole('button', { name: 'Preset actions' }),
-    );
-    await userEvent.click(
-      await page.findByRole('menuitem', { name: 'Manage presets' }),
-    );
-  },
-};
-
-/** Isolated in-memory repository: never reads or changes the browser library. */
-export const UnreadablePresets: Story = {
-  beforeEach: () => {
-    const previous = currentPlatform();
-    let source = JSON.stringify([
-      builtinPresets[0],
-      { version: 2, name: 'Future preset' },
-    ]);
-    configurePlatform({
-      ...previous,
-      presets: {
-        read: async () => source,
-        write: async (value) => {
-          source = value;
-        },
-      },
-    });
-    return () => configurePlatform(previous);
-  },
-  args: { recovery: true },
-  play: PresetBrowser.play,
 };

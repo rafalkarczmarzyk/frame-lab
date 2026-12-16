@@ -10,8 +10,8 @@ import {
   type View,
 } from './navigator-geometry';
 import { Ruler } from '@/components/ui/ruler';
-import landscape from '../../../../../tests/fixtures/synthetic-landscape.jpg';
-import portrait from '../../../../../tests/fixtures/synthetic-portrait.jpg';
+import landscape from '../../../../../tests/fixtures/negative-scans/park-preview.jpg';
+import portrait from '../../../../../tests/fixtures/negative-scans/park-vertical.jpg';
 
 type Props = {
   shape: 'landscape' | 'portrait' | 'panorama' | 'small';
@@ -220,8 +220,8 @@ function Demo({ shape, status, collapsed }: Props) {
       <p className="text-xs text-content-muted">
         Lightweight demonstrator. 100% = one image pixel per CSS pixel (also on
         Retina). Panorama is a cropped fixture; small photo uses a reduced
-        fixture. Z, wheel/pinch, layer/margin editing and per-photo view memory
-        are available in the application and Screens/TestPhotos.
+        fixture. Z, wheel/pinch, crop editing and per-photo view memory are
+        available in the editor.
       </p>
     </div>
   );

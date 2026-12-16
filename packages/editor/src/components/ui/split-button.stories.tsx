@@ -1,22 +1,14 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import {
-  Copy,
-  Download,
-  LoaderCircle,
-  Pencil,
-  Save,
-  Settings2,
-} from 'lucide-react';
+import { Download, LoaderCircle } from 'lucide-react';
 import { SplitButton, type SplitButtonProps } from './split-button';
 
 const items = [
-  { label: 'Save as new', icon: <Save />, onSelect: () => {} },
-  { label: 'Duplicate', icon: <Copy />, onSelect: () => {} },
-  { label: 'Rename', icon: <Pencil />, onSelect: () => {} },
+  { label: 'Export PNG', icon: <Download />, onSelect: () => {} },
+  { label: 'Export TIFF', icon: <Download />, onSelect: () => {} },
   {
-    label: 'Manage presets',
-    icon: <Settings2 />,
+    label: 'Export roll as ZIP',
+    icon: <Download />,
     separatorBefore: true,
     onSelect: () => {},
   },
@@ -26,8 +18,8 @@ const meta = {
   component: SplitButton,
   tags: ['autodocs'],
   args: {
-    children: 'Save preset',
-    menuLabel: 'Preset actions',
+    children: 'Export JPG',
+    menuLabel: 'Export options',
     items,
     onClick: () => {},
   },
@@ -71,8 +63,8 @@ export const Primary: Story = {
   args: {
     children: (
       <>
-        <Save />
-        Save preset
+        <Download />
+        Export JPG
       </>
     ),
   },
@@ -82,8 +74,8 @@ export const Outline: Story = {
     variant: 'outline',
     children: (
       <>
-        <Save />
-        Save preset
+        <Download />
+        Export JPG
       </>
     ),
   },
@@ -147,12 +139,14 @@ export const DisabledFieldset: Story = {
     </fieldset>
   ),
 };
-export const Loading: Story = { args: { loading: true, children: 'Saving…' } };
+export const Loading: Story = {
+  args: { loading: true, children: 'Exporting…' },
+};
 export const IconOnly: Story = {
   args: {
-    children: <Save aria-hidden="true" />,
-    'aria-label': 'Save preset',
-    title: 'Save preset',
+    children: <Download aria-hidden="true" />,
+    'aria-label': 'Export JPG',
+    title: 'Export JPG',
     size: 'sm',
     variant: 'outline',
   },
@@ -172,7 +166,7 @@ export const LongLabel: Story = {
     fullWidth: true,
     children: (
       <span className="truncate">
-        Save changes to the wildlife landscape signature preset
+        Export the selected frames from this film roll
       </span>
     ),
   },
@@ -199,8 +193,8 @@ export const MixedMenuItems: Story = {
     items: [
       items[0]!,
       {
-        label: 'Rename (built-in preset)',
-        icon: <Pencil />,
+        label: 'Export TIFF unavailable',
+        icon: <Download />,
         disabled: true,
         onSelect: () => {},
       },
@@ -228,7 +222,7 @@ function InteractiveExample(args: SplitButtonProps) {
     <div className="space-y-4">
       <SplitButton
         {...args}
-        onClick={() => setLastAction('Saved current preset')}
+        onClick={() => setLastAction('Exported current frame as JPG')}
         items={items.map((item) => ({
           ...item,
           onSelect: () => setLastAction(item.label),

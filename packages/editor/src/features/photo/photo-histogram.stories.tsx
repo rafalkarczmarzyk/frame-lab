@@ -7,7 +7,7 @@ import {
   tonalInputHistogramBins,
 } from '../../../../core/src/color-negative';
 import { measurePhotoHistogram } from './photo-histogram-data';
-import landscape from '../../../../../tests/fixtures/synthetic-landscape.jpg';
+import landscape from '../../../../../tests/fixtures/negative-scans/park-preview.jpg';
 
 const width = 300;
 const height = 140;

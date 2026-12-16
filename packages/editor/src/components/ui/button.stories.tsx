@@ -37,7 +37,7 @@ export const Palette: Story = {
 };
 
 export const WithIcon: Story = {
-  args: { icon: <Plus aria-hidden="true" />, children: 'Add layer' },
+  args: { icon: <Plus aria-hidden="true" />, children: 'Add photos' },
 };
 export const Variants: Story = {
   render: () => (
@@ -45,9 +45,9 @@ export const Variants: Story = {
       <div className="flex items-center gap-3">
         <Button variant="outline">Label</Button>
         <Button variant="outline" icon={<Plus aria-hidden="true" />}>
-          Add layer
+          Add photos
         </Button>
-        <IconButton label="Add layer">
+        <IconButton label="Add photos">
           <Plus aria-hidden="true" />
         </IconButton>
       </div>
@@ -58,9 +58,9 @@ export const Variants: Story = {
       >
         <Button variant="outline">Label</Button>
         <Button variant="outline" icon={<Plus aria-hidden="true" />}>
-          Add layer
+          Add photos
         </Button>
-        <IconButton label="Add layer">
+        <IconButton label="Add photos">
           <Plus aria-hidden="true" />
         </IconButton>
       </div>

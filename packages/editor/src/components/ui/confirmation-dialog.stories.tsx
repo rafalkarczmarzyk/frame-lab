@@ -8,10 +8,9 @@ const meta = {
   title: 'Sidebar & panels/ConfirmationDialog',
   component: ConfirmationDialog,
   args: {
-    title: 'Delete preset?',
-    description:
-      'Delete “My preset” from your saved presets? This cannot be undone.',
-    confirmLabel: 'Delete preset',
+    title: 'Clear all edits?',
+    description: 'Clear the current photo’s adjustments and saved edits?',
+    confirmLabel: 'Clear all edits',
     busy: false,
     onConfirm: () => {},
     onCancel: () => {},
@@ -21,7 +20,7 @@ const meta = {
       story: { inline: false, height: '500px' },
       description: {
         component:
-          'Use for a blocking decision before an action. Mount while pending. Supply a title, description, explicit confirmLabel and callbacks. Cancel and Escape dismiss; busy disables the dialog actions and Escape during a save. Modal contains and restores focus. The caller owns persistence and error feedback. Used for preset deletion and discarding unsaved changes.',
+          'Use for a blocking decision before an action. Mount while pending. Supply a title, description, explicit confirmLabel and callbacks. Cancel and Escape dismiss; busy disables the dialog actions and Escape during a save. Modal contains and restores focus. The caller owns persistence and error feedback. Used for clearing photo edits and discarding unsaved changes.',
       },
     },
   },
@@ -70,7 +69,7 @@ export const Playground: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Cancelled');
     await userEvent.click(opener);
     await userEvent.click(
-      canvas.getByRole('button', { name: /^Delete preset$/ }),
+      canvas.getByRole('button', { name: /^Clear all edits$/ }),
     );
     await expect(canvas.getByRole('status')).toHaveTextContent('Confirmed');
     await expect(opener).toHaveFocus();
@@ -81,8 +80,7 @@ export const Destructive: Story = { args: { confirmColor: 'crimson' } };
 export const DiscardChanges: Story = {
   args: {
     title: 'Discard unsaved changes?',
-    description:
-      'Unsaved changes will be lost. Apply “Photo Details” from its saved version?',
+    description: 'Discard the unsaved edits to this photo?',
     confirmLabel: 'Discard changes',
   },
 };

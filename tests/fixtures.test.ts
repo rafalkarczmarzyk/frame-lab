@@ -21,7 +21,7 @@ it.each([
   heliconFixture,
   nightFixture,
   xmpPortraitFixture,
-])('preserves synthetic fixture bytes: $path', async (fixture) => {
+])('preserves preview fixture bytes: $path', async (fixture) => {
   const bytes = await readFile(fixture.path);
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(fixture.sha256);
 });
@@ -227,7 +227,7 @@ it.each(helperFixtures)(
   },
 );
 
-it('preserves XMP namespace provenance while resolving a synthetic fixture', async () => {
+it('preserves XMP namespace provenance while resolving a preview fixture', async () => {
   const bytes = await readFile(xmpPortraitFixture.path);
   const extractMetadataPath =
     '../packages/editor/src/features/photo/extract-metadata.ts';

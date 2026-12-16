@@ -6,8 +6,7 @@ const meta = {
   title: 'Fields/HelperText',
   component: HelperText,
   args: {
-    children:
-      'Multiplies the font size. For example, 1.4× with a 20 px font gives a 28 px line height.',
+    children: 'Controls the brightness of the preview and exported image.',
   },
   decorators: [
     (Story) => (

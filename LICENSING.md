@@ -20,7 +20,11 @@ The software license does **not** grant rights to photographs or other artwork.
   governed by [the separate photograph terms](licenses/PHOTOGRAPHS.txt).
   Screenshots and test baselines containing these photographs retain those terms
   for the photographic content. The included photographs are not freely licensed.
-- `tests/fixtures/synthetic-*.jpg`: generated test images covered by the repository license.
+- `tests/fixtures/negative-scans/`: photographs and derived previews included
+  with permission for use in this public repository, including their photographic
+  content in test references such as the E2E export PNG. The software license
+  does not grant further rights to the photographs.
+- `tests/fixtures/synthetic-cfa.dng`: generated test image covered by the repository license.
 - `public/fonts/**`: SIL Open Font License 1.1; retain the supplied OFL.txt files.
   Montserrat from Fontsource retains its own OFL and copyright notices.
 - Third-party dependencies retain their original licenses. Build-generated

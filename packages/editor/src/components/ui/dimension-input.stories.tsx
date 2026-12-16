@@ -34,7 +34,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Numeric input with a required, always-visible unit. The unit reserves its own space and cannot be edited here. Used by font size, all four margins, opacity and line height through NumberField.',
+          'Numeric input with a required, always-visible unit. The unit reserves its own space and cannot be edited here. Used by controls such as zoom and crop angle through NumberField.',
       },
     },
   },

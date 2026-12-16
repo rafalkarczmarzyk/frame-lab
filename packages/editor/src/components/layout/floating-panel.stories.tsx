@@ -9,18 +9,24 @@ const meta = {
   title: 'Sidebar & panels/FloatingPanel',
   component: FloatingPanel,
   args: {
-    title: 'Available tags',
+    title: 'Export metadata',
     description: 'Non-modal, independent from the main sidebar.',
     onClose: () => {},
-    toolbar: <Input aria-label="Search tags" placeholder="Search fields…" />,
+    toolbar: (
+      <Input
+        aria-label="Search metadata fields"
+        placeholder="Search metadata fields…"
+      />
+    ),
     children: (
       <PickerList
-        items={Array.from({ length: 20 }, (_, index) => ({
-          id: String(index),
-          label: `exif:Field${index}`,
-          description: 'A readable metadata value',
-          selected: index === 0,
-        }))}
+        items={['Camera', 'Lens', 'Film', 'Author', 'Date taken'].map(
+          (label, index) => ({
+            id: String(index),
+            label,
+            selected: index === 0,
+          }),
+        )}
         onChoose={() => {}}
       />
     ),
@@ -44,36 +50,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Glass: Story = {};
 export const SolidFallback: Story = { args: { surface: 'solid' } };
-export const FontContent: Story = {
-  args: {
-    title: 'Choose a font',
-    description: 'Same panel, different content.',
-    toolbar: <Input aria-label="Search fonts" placeholder="Search fonts…" />,
-    children: (
-      <PickerList
-        items={[
-          {
-            id: 'montserrat',
-            label: 'Montserrat',
-            preview: (
-              <span className="font-sans text-xl">Leave your mark.</span>
-            ),
-          },
-          {
-            id: 'playfair-display',
-            label: 'Playfair Display',
-            selected: true,
-            preview: (
-              <span className="font-display text-2xl">Leave your mark.</span>
-            ),
-          },
-        ]}
-        onChoose={() => {}}
-      />
-    ),
-  },
-};
-
 export const KeyboardFocus: Story = {
   render: function KeyboardFocus(args) {
     const [open, setOpen] = useState(false);
@@ -96,7 +72,7 @@ export const KeyboardFocus: Story = {
     await userEvent.click(trigger);
     await waitFor(() =>
       expect(
-        canvas.getByRole('textbox', { name: 'Search tags' }),
+        canvas.getByRole('textbox', { name: 'Search metadata fields' }),
       ).toHaveFocus(),
     );
     await userEvent.keyboard('{Escape}');

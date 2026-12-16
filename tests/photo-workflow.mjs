@@ -4,10 +4,10 @@ import { fileURLToPath, URL } from 'node:url';
 
 const fixture = (name) =>
   fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
-export const landscapeName = 'synthetic-landscape.jpg';
-export const portraitName = 'synthetic-portrait.jpg';
-export const landscape = fixture(landscapeName);
-export const portrait = fixture(portraitName);
+export const landscapeName = 'park-preview.jpg';
+export const portraitName = 'park-vertical.jpg';
+export const landscape = fixture(`negative-scans/${landscapeName}`);
+export const portrait = fixture(`negative-scans/${portraitName}`);
 export const png = {
   name: 'frame.png',
   mimeType: 'image/png',
@@ -90,7 +90,10 @@ export async function checkPhotoWorkflow(page, resize) {
   ).toBeVisible();
   await expect(frame(page, landscapeName)).toHaveCount(1);
 
-  await choosePhotos(page, [portrait, fixture('synthetic-detail.jpg')]);
+  await choosePhotos(page, [
+    portrait,
+    fixture('negative-scans/park-detail.jpg'),
+  ]);
   await expect(page.getByRole('button', { name: /^Photo \d+:/u })).toHaveCount(
     3,
   );

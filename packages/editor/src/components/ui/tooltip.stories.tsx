@@ -29,7 +29,7 @@ export const Default: Story = {};
 export const LongHelp: Story = {
   args: {
     content:
-      'Choose a color for the active layer. Changes appear immediately in your photograph and are included in the exported image.',
+      'Adjust the color of the preview. The same adjustment applies to the exported image.',
     children: (
       <IconButton label="Color help">
         <Info />
@@ -44,9 +44,7 @@ export const WithExistingDescription: Story = {
         This description remains linked when the tooltip opens.
       </p>
       <Tooltip content="Save the current layout for another photograph.">
-        <Button aria-describedby="tooltip-story-description">
-          Save preset
-        </Button>
+        <Button aria-describedby="tooltip-story-description">Export JPG</Button>
       </Tooltip>
     </div>
   ),
@@ -90,13 +88,13 @@ export const DisabledControl: Story = {
 export const TruncatedLabel: Story = {
   args: {
     overflowOnly: true,
-    content: 'Wildlife · camera, lens and exposure · long preset name',
+    content: 'Film stock, camera and lens details',
     children: (
       <button
         type="button"
         className="control-field w-40 truncate px-3 py-2 text-xs"
       >
-        Wildlife · camera, lens and exposure · long preset name
+        Film stock, camera and lens details
       </button>
     ),
   },

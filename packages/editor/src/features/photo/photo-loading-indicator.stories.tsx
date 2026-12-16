@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PhotoLoadingIndicator } from './photo-loading-indicator';
 import { Button } from '@/components/ui/button';
-import photoUrl from '../../../../../tests/fixtures/synthetic-bright.jpg';
+import photoUrl from '../../../../../tests/fixtures/negative-scans/park-bright.jpg';
 
 function PreviewSurface({
   children,

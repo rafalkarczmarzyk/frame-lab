@@ -1,9 +1,7 @@
-import { Type, Move, TextQuote } from 'lucide-react';
+import { ChartNoAxesColumn, Sun } from 'lucide-react';
 import { PhotoIcon } from '../icons/photo-icon';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Textarea } from '../ui/textarea';
-import { AnchorPicker, type AnchorValue } from '../ui/anchor-picker';
 import { SidebarSection } from './sidebar-section';
 import { NumberField } from '../ui/number-field';
 const meta = {
@@ -11,17 +9,17 @@ const meta = {
   component: SidebarSection,
   args: {
     id: 'storybook-section',
-    title: 'Typography',
-    icon: <Type />,
-    iconTone: 'typography',
+    title: 'Tone',
+    icon: <Sun />,
+    iconTone: 'primary',
     children: (
       <NumberField
-        label="Size"
+        label="Exposure"
         step={0.1}
-        value={2}
+        value={0}
         onValueChange={() => {}}
-        min={0.01}
-        max={20}
+        min={-4}
+        max={4}
       />
     ),
   },
@@ -37,9 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 function AccordionGroup() {
-  const [caption, setCaption] = useState('{exif:Artist}');
-  const [size, setSize] = useState(2);
-  const [anchor, setAnchor] = useState<AnchorValue>('bottom-left');
+  const [exposure, setExposure] = useState(2);
   return (
     <div className="w-full max-w-xs bg-app-base">
       <SidebarSection
@@ -51,48 +47,25 @@ function AccordionGroup() {
         defaultOpen={false}
       >
         <p className="text-xs leading-5">
-          synthetic-landscape.jpg
+          park-preview.jpg
           <br />
-          5964 × 3976 px
+          2400 × 1600 px
         </p>
       </SidebarSection>
       <SidebarSection
-        id="story-group-caption"
-        title="Caption"
-        iconTone="caption"
-        icon={<TextQuote />}
-      >
-        <Textarea
-          aria-label="Caption template"
-          rows={3}
-          value={caption}
-          onChange={(event) => setCaption(event.target.value)}
-        />
-      </SidebarSection>
-      <SidebarSection
-        id="story-group-typography"
-        title="Typography"
-        iconTone="typography"
-        icon={<Type />}
+        id="story-group-tone"
+        title="Tone"
+        iconTone="primary"
+        icon={<Sun />}
       >
         <NumberField
-          label="Size (% short edge)"
+          label="Exposure"
           step={0.1}
-          value={size}
-          onValueChange={setSize}
-          min={0.01}
-          max={20}
+          value={exposure}
+          onValueChange={setExposure}
+          min={-4}
+          max={4}
         />
-      </SidebarSection>
-      <SidebarSection
-        id="story-group-position"
-        title="Position"
-        iconTone="position"
-        icon={<Move />}
-
-        defaultOpen={false}
-      >
-        <AnchorPicker value={anchor} onValueChange={setAnchor} />
       </SidebarSection>
     </div>
   );
@@ -114,11 +87,7 @@ export const Collapsed: Story = {
   args: { defaultOpen: false, id: 'storybook-collapsed' },
 };
 
-export const WithIcon: Story = { args: { icon: <Type /> } };
-
-export const ContainerInspector: Story = {
-  args: { title: 'Layer', surface: 'container' },
-};
+export const WithIcon: Story = { args: { icon: <ChartNoAxesColumn /> } };
 
 export const WithModuleSwitch: Story = {
   render: function ModuleSwitchStory() {

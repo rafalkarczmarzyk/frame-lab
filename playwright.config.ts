@@ -5,6 +5,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   updateSnapshots: 'none',
+  snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}{ext}',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:4173',

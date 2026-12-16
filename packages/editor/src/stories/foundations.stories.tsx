@@ -59,7 +59,7 @@ export const Typography: Story = {
           Interface / Montserrat
         </p>
         <p className="font-sans text-sm">
-          Caption, typography, position and export.
+          Negative Conversion, color, tone and export.
         </p>
         <p className="mt-2 text-xs text-content-secondary">
           Supporting text, labels and metadata values.

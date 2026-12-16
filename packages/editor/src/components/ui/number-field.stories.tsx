@@ -6,11 +6,11 @@ const meta = {
   title: 'Fields/NumberField',
   component: NumberField,
   args: {
-    label: 'Size (% short edge)',
+    label: 'Exposure',
     value: 1.35,
     step: 0.1,
     min: 0.01,
-    max: 20,
+    max: 4,
     onValueChange: () => {},
   },
   parameters: {
@@ -35,18 +35,18 @@ function DragToAdjustPrototype() {
   const [value, setValue] = useState(3);
   const step = 0.1;
   const min = 0.1;
-  const max = 20;
+  const max = 4;
 
   return (
     <div className="max-w-72">
       <NumberField
-        label="Font size"
+        label="Exposure"
         value={value}
         onValueChange={setValue}
         min={min}
         max={max}
         step={step}
-        unit="% S"
+        unit="EV"
       />
       <p className="mt-2 text-xs text-content-secondary">
         Drag vertically on either arrow to adjust · click an arrow for one step
@@ -97,21 +97,19 @@ export const StepperLimits: Story = {
   },
 };
 
-export const FontSizeStep: Story = {
+export const ExposureStep: Story = {
   args: {
-    label: 'Font size',
+    label: 'Exposure',
     value: 2,
-    min: 0.0001,
-    max: 20,
+    min: -4,
+    max: 4,
     step: 0.1,
-    unit: '% S',
+    unit: 'EV',
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const input = c.getByRole('spinbutton');
-    await userEvent.click(
-      c.getByRole('button', { name: 'Increase Font size' }),
-    );
+    await userEvent.click(c.getByRole('button', { name: 'Increase Exposure' }));
     await expect(input).toHaveValue(2.1);
     input.focus();
     await userEvent.keyboard('{ArrowUp}');

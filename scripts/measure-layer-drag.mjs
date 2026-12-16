@@ -6,10 +6,12 @@ import { createHash } from 'node:crypto';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { resolve, relative, isAbsolute } from 'node:path';
+import { wildlifeFixture } from '../tests/fixtures.ts';
 import { sceneNames, scenePreset } from './drag-benchmark/scenes.mjs';
 import { summarize } from './drag-benchmark/report.mjs';
 
 const args = process.argv.slice(2);
+const { width: photoWidth, height: photoHeight } = wildlifeFixture.dimensions;
 const option = (name, fallback) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const scenes = option('scenes', sceneNames.join(',')).split(',');
@@ -93,7 +95,7 @@ try {
         pacing: 'wall-clock deadlines; actual delivery may lag',
       },
       dpr: 1,
-      fixture: 'tests/fixtures/synthetic-landscape.jpg',
+      fixture: relative(process.cwd(), wildlifeFixture.path),
       caveats: [
         'Web Chromium, not Electron desktop.',
         'rAF intervals are not presentation latency.',
@@ -188,9 +190,9 @@ try {
             box.x +
             28 +
             view.x +
-            (5964 * view.scale) / 2 -
+            (photoWidth * view.scale) / 2 -
             (scene === 'tiled' ? 0 : 55 * Math.min(1, view.scale / 0.16));
-          const y = box.y + 28 + view.y + (3976 * view.scale) / 2;
+          const y = box.y + 28 + view.y + (photoHeight * view.scale) / 2;
           const prefix = `${scene}-${zoom}-${mode}-${repetition}`;
           const cdp = await context.newCDPSession(page);
           await cdp.send('Tracing.start', {
@@ -214,7 +216,7 @@ try {
               ),
             );
             const delta =
-              (args.includes('--edge') ? (5964 * view.scale) / 2 : 80) *
+              (args.includes('--edge') ? (photoWidth * view.scale) / 2 : 80) *
                 Math.sin((step / 120) * Math.PI * 2) +
               (20 * step) / 120;
             await page.mouse.move(

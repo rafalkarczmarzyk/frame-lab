@@ -7,7 +7,7 @@ const meta = {
   title: 'Selection & feedback/Switch',
   component: Switch,
   args: {
-    label: 'Remove all metadata',
+    label: 'Include export metadata',
     checked: false,
     onCheckedChange: () => {},
   },
@@ -29,12 +29,12 @@ export const DisabledOn: Story = { args: { checked: true, disabled: true } };
 export const Description: Story = {
   args: {
     description:
-      'Source metadata is removed from the exported file. Your visible captions stay on the photo.',
+      'Include the supplied film and camera details in the exported file.',
   },
 };
 export const LongLabel: Story = {
   args: {
-    label: 'Remove all identifying metadata from the exported photograph',
+    label: 'Include film and camera metadata in the exported photograph',
     description: 'A long label wraps without shrinking the control.',
   },
 };
@@ -57,7 +57,7 @@ export const KeyboardAndLabel: Story = {
     await expect(control).toBeChecked();
     await userEvent.keyboard('{Enter}');
     await expect(control).not.toBeChecked();
-    await userEvent.click(canvas.getByText('Remove all metadata'));
+    await userEvent.click(canvas.getByText('Include export metadata'));
     await expect(control).toBeChecked();
   },
 };

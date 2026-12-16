@@ -6,13 +6,13 @@ const meta = {
   title: 'Fields/Select',
   component: Select,
   args: {
-    'aria-label': 'Weight',
-    value: '400',
+    'aria-label': 'Image format',
+    value: 'jpeg',
     onValueChange: () => {},
     options: [
-      { value: '400', label: 'Regular' },
-      { value: '700', label: 'Bold' },
-      { value: '900', label: 'Unavailable', disabled: true },
+      { value: 'jpeg', label: 'JPEG' },
+      { value: 'png', label: 'PNG' },
+      { value: 'tiff', label: 'TIFF', disabled: true },
     ],
   },
   parameters: {
@@ -35,23 +35,9 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('combobox'));
     await userEvent.click(
-      within(document.body).getByRole('option', { name: /^Bold$/ }),
+      within(document.body).getByRole('option', { name: /^PNG$/ }),
     );
-    await expect(canvas.getByRole('combobox')).toHaveTextContent('Bold');
+    await expect(canvas.getByRole('combobox')).toHaveTextContent('PNG');
   },
 };
 export const Disabled: Story = { args: { disabled: true } };
-
-export const PresetGroups: Story = {
-  args: {
-    'aria-label': 'Saved preset',
-    value: 'default',
-    options: [
-      { value: 'default', label: 'Default' },
-      { value: 'signature', label: 'Signature' },
-      { value: 'long-exposure', label: 'Long Exposure' },
-      { value: 'my-preset', label: 'My preset', separatorBefore: true },
-      { value: 'my-signature', label: 'My signature' },
-    ],
-  },
-};

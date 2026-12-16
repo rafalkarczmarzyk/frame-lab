@@ -2,10 +2,10 @@ import { fileURLToPath } from 'node:url';
 
 export const wildlifeFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-landscape.jpg', import.meta.url),
+    new URL('./fixtures/negative-scans/park-preview.jpg', import.meta.url),
   ),
-  sha256: '0fa1ca8e56efe4dee76745ac8c6482847e7fafdf510bff9c803ebd31162dab2b',
-  dimensions: { width: 5964, height: 3976 },
+  sha256: '730a4629ea3fbab46de28a58a6167c73d4d19c45e7135ada9a5d9eae7c4005e7',
+  dimensions: { width: 2400, height: 1600 },
   expectedExif: {
     Model: 'Canon EOS R6m2',
     LensModel: 'RF100-500mm F4.5-7.1 L IS USM + EXTENDER RF1.4x',
@@ -17,10 +17,10 @@ export const wildlifeFixture = {
 
 export const portraitFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-portrait.jpg', import.meta.url),
+    new URL('./fixtures/negative-scans/park-vertical.jpg', import.meta.url),
   ),
-  sha256: 'bc803cfafe10d8c53eb7cfbe497a9b0fe6323ae9636e52c628a97f0c95ebcba3',
-  dimensions: { width: 4000, height: 6000 },
+  sha256: 'ac406e61cd92e7ec0132c5752f0dd74dc2dd05e10552065c22bda734c39693bc',
+  dimensions: { width: 1600, height: 2400 },
   expectedExif: {
     Model: 'Canon EOS R6m2',
     LensModel: 'RF200-800mm F6.3-9 IS USM + EXTENDER RF1.4x',
@@ -32,10 +32,10 @@ export const portraitFixture = {
 
 export const brightBackgroundFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-bright.jpg', import.meta.url),
+    new URL('./fixtures/negative-scans/park-bright.jpg', import.meta.url),
   ),
-  sha256: 'ac89a4757ec27c1df316f66b950ccb28999fbb72b746c0c4020d66b4afedf1e2',
-  dimensions: { width: 3232, height: 2155 },
+  sha256: '7594b74d15ec6ad1208fb2791a11f2e95d17d642b174871db7563cbc1fcfed01',
+  dimensions: { width: 2400, height: 1600 },
   expectedExif: {
     Model: 'Canon EOS R6m2',
     LensModel: 'RF200-800mm F6.3-9 IS USM',
@@ -47,10 +47,10 @@ export const brightBackgroundFixture = {
 
 export const macroFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-detail.jpg', import.meta.url),
+    new URL('./fixtures/negative-scans/park-detail.jpg', import.meta.url),
   ),
-  sha256: '4a3eb840801c26040559cc73d848ba1a0dab262569e4bfc7d22505e54a848694',
-  dimensions: { width: 3908, height: 2605 },
+  sha256: 'fdb2f399351a3a276d11a99cf88f8b4116af79154ce7b18a0965d7b35ee73818',
+  dimensions: { width: 2400, height: 1600 },
   expectedExif: {
     Model: 'Canon EOS R6m2',
     LensModel: 'RF100mm F2.8 L MACRO IS USM',
@@ -62,10 +62,13 @@ export const macroFixture = {
 
 export const heliconFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-stack.jpg', import.meta.url),
+    new URL(
+      './fixtures/negative-scans/park-stack-metadata.jpg',
+      import.meta.url,
+    ),
   ),
-  sha256: 'ad4c4c684521b694312811330ad0622b966ca76a91b2ce880efd0baa883d2844',
-  dimensions: { width: 4835, height: 3275 },
+  sha256: 'accb2df5e3e557a05bc7e3bd0d8b23cc7a9f83d37ad4f8e08aa42404074017fb',
+  dimensions: { width: 2400, height: 1626 },
   expectedExif: {
     Model: 'Canon EOS R6m2',
     LensModel: 'RF100mm F2.8 L MACRO IS USM',
@@ -78,10 +81,10 @@ export const heliconFixture = {
 
 export const nightFixture = {
   path: fileURLToPath(
-    new URL('./fixtures/synthetic-dark.jpg', import.meta.url),
+    new URL('./fixtures/negative-scans/avenue-dark.jpg', import.meta.url),
   ),
-  sha256: 'abd6062a197945c5217bb6d3bfc50b1aa7be00692a81252be1d870e12813bb03',
-  dimensions: { width: 3856, height: 5784 },
+  sha256: '685b1ca3312f57c769bf413a67b1fa9f086c096d5c5362d24c772a9df36553d4',
+  dimensions: { width: 1600, height: 2400 },
   expectedExif: {
     Model: 'Canon EOS RP',
     LensModel: 'RF24-105mm F4 L IS USM',
@@ -92,7 +95,9 @@ export const nightFixture = {
 } as const;
 
 export const xmpPortraitFixture = {
-  path: fileURLToPath(new URL('./fixtures/synthetic-xmp.jpg', import.meta.url)),
-  sha256: 'd256678d0fe77661761a42fc9d2e2272190d8f85fefd784f71c313c54c6acca8',
-  dimensions: { width: 4000, height: 6000 },
+  path: fileURLToPath(
+    new URL('./fixtures/negative-scans/avenue-xmp.jpg', import.meta.url),
+  ),
+  sha256: '475e05753e6e4b57549f413c6b97c9da1e3ce26d99cd1d452356a1ff2bed5257',
+  dimensions: { width: 1600, height: 2400 },
 } as const;
