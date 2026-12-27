@@ -69,7 +69,11 @@ export function verifyRawTiff(bytes) {
   ]);
 }
 
-export async function checkPhotoWorkflow(page, resize) {
+export async function checkPhotoWorkflow(
+  page,
+  resize,
+  { dispatchZoomKey = false } = {},
+) {
   const exportAction = page.getByRole('button', {
     name: 'Export JPG',
     exact: true,
@@ -132,8 +136,11 @@ export async function checkPhotoWorkflow(page, resize) {
   await expect(canvas).toHaveAttribute('data-view-x', panned);
 
   const zoom = page.getByRole('slider', { name: 'Toolbar zoom', exact: true });
-  await zoom.focus();
-  await zoom.press('ArrowRight');
+  if (dispatchZoomKey) {
+    await zoom.dispatchEvent('keydown', { key: 'ArrowRight' });
+  } else {
+    await zoom.press('ArrowRight');
+  }
   await expect(canvas).toHaveAttribute('data-view-scale', '1.01');
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect(canvas).toHaveAttribute('data-view-mode', 'fit');

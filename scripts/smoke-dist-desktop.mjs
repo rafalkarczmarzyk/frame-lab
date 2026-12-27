@@ -69,7 +69,10 @@ try {
       { width, height },
     );
   await resize(1280, 800);
-  await checkPhotoWorkflow(page, () => resize(970, 660));
+  // The hosted macOS window can receive clicks without owning keyboard focus.
+  await checkPhotoWorkflow(page, () => resize(970, 660), {
+    dispatchZoomKey: process.platform === 'darwin',
+  });
   const output = join(profile, 'raw-output.tif');
   await app.evaluate(({ dialog }, filePath) => {
     // Keep the real IPC and file-writing path, replacing only the OS picker.
