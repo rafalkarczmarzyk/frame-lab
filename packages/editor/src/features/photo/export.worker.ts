@@ -196,6 +196,10 @@ async function render(input: Input) {
       ? await matchRawEmbeddedPreview(preview, input.embeddedReference)
       : undefined;
   input.previewPpm = undefined;
+  const rawDecoder = raw
+    ? { settings: adjustments.rawDecoder, match: rawMatch }
+    : undefined;
+  const negative = !adjustments.bypassInversion;
 
   let reference = adjustmentAnalysis(adjustments);
   const samples = hasPhotoSamples(adjustments);
@@ -205,9 +209,8 @@ async function render(input: Input) {
     if (!calibrationSource)
       throw Error('The preview calibration source is missing.');
     let workingFrame = preparePhotoFrame(calibrationSource, {
-      raw: raw
-        ? { settings: adjustments.rawDecoder, match: rawMatch }
-        : undefined,
+      raw: rawDecoder,
+      negative,
       base: adjustments.filmBase,
       reference,
     });
@@ -226,9 +229,8 @@ async function render(input: Input) {
   input.linearPpm = undefined;
   if (!source) throw Error('The photo source is missing.');
   const frame = preparePhotoFrame(source, {
-    raw: raw
-      ? { settings: adjustments.rawDecoder, match: rawMatch }
-      : undefined,
+    raw: rawDecoder,
+    negative,
     base: input.adjustments.filmBase,
     reference,
   });

@@ -39,6 +39,10 @@ exposure and monotonic curve candidates. Color fitting iteratively adjusts
 a bounded chroma transform to account for hue and saturation differences.
 Both retain results that improve the error measured on held-out patches.
 Color fitting also checks neutral patches when enough are available.
+When Negative Conversion is enabled, the chroma transform is blended back
+toward the input color wherever it would reduce a channel by more than one
+stop. This preserves luminance and keeps near-zero channels introduced by
+matching from dominating the automatic white point after inversion.
 The working-resolution RAW determines the match used at all output sizes.
 Missing or unreliable references contribute 0 EV. The **Scan** histogram
 continues to measure before this adjustment.

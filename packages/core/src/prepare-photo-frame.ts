@@ -18,6 +18,7 @@ export function preparePhotoFrame(
   source: LinearPhoto,
   {
     raw,
+    negative,
     base,
     reference,
   }: {
@@ -25,13 +26,14 @@ export function preparePhotoFrame(
       settings?: NegativeAdjustments['rawDecoder'];
       match?: RawPreviewMatch;
     };
+    negative?: boolean;
     base?: FilmBase;
     reference?: AnalysisLevels;
   } = {},
 ) {
   const { rgb, width, height, alpha } = source;
   return calibrateColorNegative(
-    raw ? applyRawDecoder(rgb, raw.settings, raw.match) : rgb,
+    raw ? applyRawDecoder(rgb, raw.settings, raw.match, negative) : rgb,
     width,
     height,
     alpha,

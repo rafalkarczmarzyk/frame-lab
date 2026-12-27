@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.3.1-beta] - 2026-12-27
+
+### Fixed
+
+- Prevent embedded preview color matching from making some RAW negatives render almost black with blue speckles.
+
 ## [0.3.0-beta] - 2026-12-16
 
 ### Added

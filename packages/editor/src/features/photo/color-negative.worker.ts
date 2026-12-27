@@ -125,10 +125,12 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
     if (rawSource) {
       const decoderSettings = data.adjustments.rawDecoder;
       const decoderMatch = data.adjustments.rawMatch ?? rawMatch;
-      const key = JSON.stringify([decoderSettings, decoderMatch]);
+      const negative = !data.adjustments.bypassInversion;
+      const key = JSON.stringify([decoderSettings, decoderMatch, negative]);
       if (key !== decoderKey) {
         frame = preparePhotoFrame(rawSource, {
           raw: { settings: decoderSettings, match: decoderMatch },
+          negative,
         });
         decoderKey = key;
         sampledFrame = undefined;

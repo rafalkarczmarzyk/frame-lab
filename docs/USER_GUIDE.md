@@ -43,7 +43,9 @@ For JPEG previews, the switch is labeled **Match Embedded JPEG**. The
 automatic fit keeps adjustments that improve the comparison. **Baseline
 Exposure** adds a manual offset to the RAW before the regular editing tools.
 The same settings apply to preview and export, before Negative Conversion
-and other edits. Turn off matching to keep only your manual Baseline Exposure.
+and other edits. When developing a negative, FrameLab limits the color
+correction to protect the RAW channel values used for automatic levels.
+Turn off matching to keep only your manual Baseline Exposure.
 If a saved `.framelab` file has no matching setting, reopening it leaves matching off,
 while newly imported RAW frames start with matching enabled.
 

@@ -367,6 +367,7 @@ export function applyRawDecoder(
   rgb: Uint16Array,
   settings = defaultRawDecoder,
   match?: RawPreviewMatch,
+  preserveNegativeChannels = false,
 ) {
   const activeMatch = settings.matchEmbeddedJpeg ? match : undefined;
   const rawExposure =
@@ -408,9 +409,22 @@ export function applyRawDecoder(
           -(0.2126 * matchedRed + 0.0722 * matchedBlue) / 0.7152;
         const lowest = Math.min(matchedRed, matchedGreen, matchedBlue);
         const scale = lowest < -1 ? -1 / lowest : 1;
-        baseRed = light * (1 + matchedRed * scale);
-        baseGreen = light * (1 + matchedGreen * scale);
-        baseBlue = light * (1 + matchedBlue * scale);
+        const red = light * (1 + matchedRed * scale);
+        const green = light * (1 + matchedGreen * scale);
+        const blue = light * (1 + matchedBlue * scale);
+        // A near-zero channel becomes a very bright highlight after inversion.
+        // Limit the chroma change to one stop of attenuation per channel.
+        const amount = preserveNegativeChannels
+          ? Math.min(
+              1,
+              negativeChromaLimit(baseRed, red),
+              negativeChromaLimit(baseGreen, green),
+              negativeChromaLimit(baseBlue, blue),
+            )
+          : 1;
+        baseRed = red + (baseRed - red) * (1 - amount);
+        baseGreen = green + (baseGreen - green) * (1 - amount);
+        baseBlue = blue + (baseBlue - blue) * (1 - amount);
       }
     }
     corrected[i] = toRgb16(baseRed);
@@ -418,4 +432,9 @@ export function applyRawDecoder(
     corrected[i + 2] = toRgb16(baseBlue);
   }
   return corrected;
+}
+
+function negativeChromaLimit(source: number, matched: number) {
+  const floor = source * 0.5;
+  return matched < floor ? floor / (source - matched) : 1;
 }
