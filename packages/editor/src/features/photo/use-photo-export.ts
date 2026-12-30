@@ -1,3 +1,4 @@
+import { confirmedRollFrame } from '../roll/confirmed-roll';
 import { useEffect, useRef, useState } from 'react';
 import { platform } from '@/lib/platform';
 import {
@@ -53,7 +54,8 @@ export function usePhotoExport(
         photoExportName(
           frame.file.name,
           format,
-          !frame.adjustments.bypassInversion,
+          !!confirmedRollFrame(frame.file) ||
+            !frame.adjustments.bypassInversion,
         ),
       );
     } catch (cause) {

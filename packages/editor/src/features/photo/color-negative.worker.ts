@@ -1,3 +1,8 @@
+import {
+  prepareRollFrame,
+  resolveRollPhotoEdits,
+  type RollConversion,
+} from '../../../../core/src/roll-development';
 import { preparePhotoFrame } from '../../../../core/src/prepare-photo-frame';
 import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
 import {
@@ -24,6 +29,7 @@ import {
 export type NegativeWorkerInput =
   | (({ linearPpm: ArrayBuffer } | { file: File }) & {
       histogramMode?: HistogramMode;
+      roll?: RollConversion;
       embeddedReference?: RawEmbeddedPreview;
     })
   | { adjustments: NegativeAdjustments; draft: boolean };
@@ -45,6 +51,11 @@ export type NegativeWorkerResult =
       tonalInputHistogram?: Uint32Array;
     }
   | { error: string };
+let rollSource:
+  | (Parameters<typeof prepareRollFrame>[0] & { conversion: RollConversion })
+  | undefined;
+let rollOffset: number | undefined;
+let rollFrame: ReturnType<typeof prepareRollFrame>['frame'];
 let rawSource: ReturnType<typeof readLinearPpm> | undefined;
 let decoderKey: string | undefined;
 let frame: ReturnType<typeof calibrateColorNegative> | undefined;
@@ -109,7 +120,16 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         ? measurePhotoHistogram(rgb, width, height, alpha)
         : undefined;
       if (histogramMode !== 'scan') {
-        if ('linearPpm' in data)
+        if (data.roll) {
+          rollSource = {
+            rgb,
+            width,
+            height,
+            alpha,
+            ...data.roll.scan,
+            conversion: data.roll,
+          };
+        } else if ('linearPpm' in data)
           rawSource = { rgb, width, height, alpha: undefined };
         else frame = preparePhotoFrame({ rgb, width, height, alpha });
       }
@@ -121,6 +141,23 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
         embeddedPreviewType: data.embeddedReference?.sourceType,
       } satisfies NegativeWorkerResult);
       return;
+    }
+    const offset =
+      (rollSource?.conversion.exposureOffset ?? 0) +
+      (data.adjustments.scanExposureOffset ?? 0);
+    if (rollSource && (!rollFrame || rollOffset !== offset)) {
+      const { conversion } = rollSource;
+      const result = prepareRollFrame(
+        rollSource,
+        conversion.profile,
+        conversion.calibration,
+        offset,
+        conversion.brightness,
+      );
+      if (!result.frame)
+        throw Error('This scan needs a compatible film calibration.');
+      rollFrame = result.frame;
+      rollOffset = offset;
     }
     if (rawSource) {
       const decoderSettings = data.adjustments.rawDecoder;
@@ -139,10 +176,13 @@ self.onmessage = async ({ data }: MessageEvent<NegativeWorkerInput>) => {
     }
     const base =
       adjustmentAnalysis(data.adjustments)?.base ?? data.adjustments.filmBase;
-    const sampled = resolvePhotoSamples(frameWithBase(base), data.adjustments);
-    const baseline =
-      sampled.adjustments.automaticAnalysis ??
-      defaultAnalysis(sampled.adjustments.filmBase);
+    const sampled: ReturnType<typeof resolvePhotoSamples> = rollFrame
+      ? resolveRollPhotoEdits(rollFrame, data.adjustments)
+      : resolvePhotoSamples(frameWithBase(base), data.adjustments);
+    const baseline = rollFrame
+      ? analysisLevels(rollFrame)
+      : (sampled.adjustments.automaticAnalysis ??
+        defaultAnalysis(sampled.adjustments.filmBase));
     const { rgba, width, height, tonalInputHistogram } = renderColorNegative(
       sampled.frame,
       sampled.adjustments,

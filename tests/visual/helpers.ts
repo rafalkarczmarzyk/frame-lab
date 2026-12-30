@@ -1,14 +1,15 @@
 import { expect, type Page } from '@playwright/test';
-import { chooser, preview } from './photo-fixtures.js';
+import {
+  landscape,
+  landscapeName,
+  openScanRoll,
+  portrait,
+  readyFrame,
+} from '../photo-workflow.mjs';
 
-export async function openPhotos(page: Page, paths: string[], name: string) {
-  await page.goto('/');
-  await chooser(page).setInputFiles(paths);
-  await expect(preview(page, name)).toBeVisible();
-  await expect(page.locator('main[aria-busy]')).toHaveAttribute(
-    'aria-busy',
-    'false',
-  );
+export async function openPhotos(page: Page) {
+  await openScanRoll(page, [landscape, portrait]);
+  await readyFrame(page, landscapeName);
 }
 
 export async function shot(page: Page, name: string) {

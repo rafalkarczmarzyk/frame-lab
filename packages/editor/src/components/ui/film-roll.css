@@ -16,6 +16,9 @@
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
+.film-roll-viewport:focus {
+  outline: none;
+}
 .film-roll-viewport::-webkit-scrollbar {
   display: none;
 }
@@ -84,7 +87,7 @@
   left: calc(100% * 8 / 148);
   top: calc(100% * 21 / 129);
   width: calc(100% * 132 / 148);
-  height: calc(100% * 88 / 129);
+  aspect-ratio: 3 / 2;
   overflow: hidden;
   background: var(--color-film-photo-base);
 }
@@ -394,4 +397,27 @@
   display: block;
   width: 14px;
   height: 14px;
+}
+
+.film-roll-cassette-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.film-roll-cassette-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.film-roll-preview .film-roll-viewport {
+  scrollbar-width: thin;
+}
+
+.film-roll-preview .film-roll-viewport::-webkit-scrollbar {
+  display: block;
+  height: 8px;
 }

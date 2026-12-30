@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { copySettingsSnapshot } from './copy-photo-settings';
 import { CopySettingsDialog } from './copy-settings-dialog';
 
-function Preview() {
+function Preview({ rollFrame = false }: { rollFrame?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -14,7 +14,11 @@ function Preview() {
       {open && (
         <CopySettingsDialog
           sourceName="Frame 01.CR3"
-          settings={copySettingsSnapshot({})}
+          settings={copySettingsSnapshot(
+            {},
+            rollFrame ? { temperature: 24, tint: -12 } : undefined,
+          )}
+          rollFrame={rollFrame}
           rawSource
           onCancel={() => setOpen(false)}
           onCopy={() => setOpen(false)}
@@ -41,3 +45,5 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Playground: Story = {};
+
+export const RollColorBalance: Story = { args: { rollFrame: true } };

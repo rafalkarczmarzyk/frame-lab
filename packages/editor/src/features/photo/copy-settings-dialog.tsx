@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import {
   copySettingGroups,
+  rollCopySettingGroups,
   selectCopySettings,
   type CopiedPhotoSettings,
   type CopySetting as Setting,
@@ -70,7 +71,9 @@ export function CopySettingsDialog({
   settings,
   disabledModules,
   rawSource = false,
+  rollFrame = false,
   sampleControlled,
+  colorBalanceStatus,
   onCancel,
   onCopy,
 }: {
@@ -78,13 +81,15 @@ export function CopySettingsDialog({
   settings: ReturnType<typeof copySettingsSnapshot>;
   disabledModules?: readonly AutoEnablePhotoModule[];
   rawSource?: boolean;
+  rollFrame?: boolean;
   sampleControlled?: readonly Setting[];
+  colorBalanceStatus?: 'loading' | 'unavailable';
   onCancel: () => void;
   onCopy: (settings: CopiedPhotoSettings) => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
-  const groups = copySettingGroups
+  const groups = (rollFrame ? rollCopySettingGroups : copySettingGroups)
     .filter((group) => !group.rawOnly || rawSource)
     .map(({ title, module, controls }) => ({
       module,
@@ -106,9 +111,14 @@ export function CopySettingsDialog({
       new Set(
         groups
           .filter(({ module }) => !module || !disabledModules?.includes(module))
-          .flatMap(({ node }) => settingsIn(node)),
+          .flatMap(({ node }) => settingsIn(node))
+          .filter((setting) => !rollFrame || setting !== 'vignetteBounds'),
       ),
   );
+
+  const blockedByColorBalance =
+    !!colorBalanceStatus &&
+    (selected.has('temperature') || selected.has('tint'));
 
   function selectSettings(fields: Setting[], checked: boolean) {
     setSelected((previous) => {
@@ -138,7 +148,7 @@ export function CopySettingsDialog({
             className="break-all text-sm text-content-secondary"
           >
             Choose settings to copy from {sourceName}. Sample locations stay
-            with their original photo.
+            with their original frame.
           </p>
         </header>
         <div className="flex flex-wrap gap-2 px-4 pb-3">
@@ -151,12 +161,14 @@ export function CopySettingsDialog({
           <Button variant="outline" onClick={() => setSelected(new Set())}>
             Select none
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => setSelected(new Set(settingsWithoutCalibration))}
-          >
-            Skip calibration
-          </Button>
+          {!rollFrame && (
+            <Button
+              variant="outline"
+              onClick={() => setSelected(new Set(settingsWithoutCalibration))}
+            >
+              Skip calibration
+            </Button>
+          )}
         </div>
         <div className="grid min-h-0 items-start gap-3 overflow-y-auto border-y border-panel-border px-4 py-2 text-sm sm:grid-cols-2">
           {columns
@@ -174,12 +186,19 @@ export function CopySettingsDialog({
               </ul>
             ))}
         </div>
-        <footer className="flex justify-end gap-2 px-4 py-3">
+        <footer className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
+          {blockedByColorBalance && (
+            <p role="status" className="me-auto text-sm text-content-secondary">
+              {colorBalanceStatus === 'loading'
+                ? 'Reading sampled color balance…'
+                : 'Sampled color balance is unavailable.'}
+            </p>
+          )}
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
           <Button
-            disabled={selected.size === 0}
+            disabled={selected.size === 0 || blockedByColorBalance}
             onClick={() => onCopy(selectCopySettings(settings, selected))}
           >
             Copy

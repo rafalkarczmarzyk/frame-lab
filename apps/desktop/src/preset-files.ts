@@ -207,3 +207,6 @@ export { PhotoEditFiles } from './photo-edit-files';
 export { themeOptions } from '../../../packages/core/src/appearance.ts';
 
 export * as photoLimits from '../../../packages/core/src/photo-limits';
+
+export { parsePhotoEditFile } from '../../../packages/core/src/photo-edits';
+export { jpegPreviewSchema } from '../../../packages/core/src/jpeg-preview';

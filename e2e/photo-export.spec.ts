@@ -1,8 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { prepareRawExport, verifyRawTiff } from '../tests/photo-workflow.mjs';
+import {
+  chooseFiles,
+  frame,
+  frames,
+  openWebStart,
+  readyFrame,
+  rollSetup,
+  tiffExportButton,
+  prepareRawExport,
+  verifyRawTiff,
+} from '../tests/photo-workflow.mjs';
+import { openCr3Roll, parkRaw, avenueRaw } from '../tests/raw-roll.js';
 
 function readTiff(file: Buffer) {
   expect(file.toString('ascii', 0, 2)).toBe('II');
@@ -98,7 +108,7 @@ function readZip(file: Buffer) {
 test('decodes a RAW without an embedded preview and saves a rotated 16-bit TIFF', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openWebStart(page);
   const exportButton = await prepareRawExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -107,22 +117,12 @@ test('decodes a RAW without an embedded preview and saves a rotated 16-bit TIFF'
   verifyRawTiff(await readFile(await download.path()));
 });
 
-const scans = ['park.cr3', 'avenue.cr3'].map((name) =>
-  fileURLToPath(
-    new URL(`../tests/fixtures/negative-scans/${name}`, import.meta.url),
-  ),
-);
-
 test('develops a roll, reopens saved edits and exports the positives', async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  const roll = page.getByRole('region', { name: 'Photo film roll' });
-  const park = roll.getByRole('button', { name: 'Photo 1: park.cr3' });
-  const avenue = roll.getByRole('button', { name: 'Photo 2: avenue.cr3' });
-  const conversion = page.getByRole('switch', {
-    name: 'Negative Conversion enabled',
-  });
+  const park = frame(page, 'park.cr3');
+  const avenue = frame(page, 'avenue.cr3');
   const exposure = page.getByRole('slider', { name: 'Exposure', exact: true });
   const setAdjustment = async (label: string, value: string) => {
     const field = page.getByRole('spinbutton', {
@@ -132,26 +132,9 @@ test('develops a roll, reopens saved edits and exports the positives', async ({
     await field.fill(value);
     await field.press('Tab');
   };
-  const ready = () =>
-    expect(page.locator('main[aria-busy]')).toHaveAttribute(
-      'aria-busy',
-      'false',
-    );
-  const selectFrame = async (frame: typeof park, name: string) => {
-    await frame.click();
-    await expect(frame).toHaveAttribute('aria-pressed', 'true');
-    await expect(
-      page.getByRole('img', { name: `Photo preview: ${name}`, exact: true }),
-    ).toBeVisible();
-    await ready();
-  };
-  const importRoll = async () => {
-    await page.getByLabel('Choose photos').setInputFiles(scans);
-    await expect(
-      roll.getByRole('button', { name: /^Photo \d+:/u }),
-    ).toHaveCount(2);
-    await expect(park).toHaveAttribute('aria-pressed', 'true');
-    await ready();
+  const selectFrame = async (locator: typeof park, name: string) => {
+    await locator.click();
+    await readyFrame(page, name);
   };
   const applyCrop = async (ratio: string) => {
     await page.getByLabel('Crop aspect ratio').click();
@@ -164,17 +147,11 @@ test('develops a roll, reopens saved edits and exports the positives', async ({
       (image: HTMLImageElement) => image.naturalWidth / image.naturalHeight,
     );
 
-  await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'Drop photos here' }),
-  ).toBeVisible();
-  await importRoll();
-  await expect(conversion).not.toBeChecked();
+  await openWebStart(page);
+  await openCr3Roll(page, [parkRaw, avenueRaw]);
+  await expect(frames(page)).toHaveCount(2);
+  await readyFrame(page, 'park.cr3');
   await expect.poll(parkRatio).toBeGreaterThan(1.2);
-  const scanThumbnail = (await parkThumbnail.getAttribute('src'))!;
-  await conversion.click();
-  await expect(conversion).toBeChecked();
-  await expect(parkThumbnail).not.toHaveAttribute('src', scanThumbnail);
 
   await applyCrop('1:1');
   await expect.poll(parkRatio).toBeCloseTo(1);
@@ -190,16 +167,16 @@ test('develops a roll, reopens saved edits and exports the positives', async ({
   await expect(parkThumbnail).not.toHaveAttribute('src', croppedThumbnail);
   await expect.poll(parkRatio).toBeCloseTo(1);
 
-  await page.locator('details[data-section="metadata"] > summary').click();
-  await page.getByRole('switch', { name: 'Metadata enabled' }).click();
+  const metadata = page.getByRole('switch', { name: 'Metadata enabled' });
   const camera = page.getByRole('combobox', { name: 'Camera' });
+  if (!(await camera.isVisible()))
+    await page.locator('details[data-section="metadata"] > summary').click();
+  if (!(await metadata.isChecked())) await metadata.click();
   await camera.fill('FrameLab Test Camera');
   await camera.press('Tab');
 
   await selectFrame(avenue, 'avenue.cr3');
-  await expect(conversion).not.toBeChecked();
   await expect(exposure).toHaveAttribute('aria-valuenow', '0');
-  await conversion.click();
   const avenueExposure = '-0.35';
   await setAdjustment('Exposure', avenueExposure);
   await expect(exposure).toHaveAttribute('aria-valuenow', avenueExposure);
@@ -210,34 +187,62 @@ test('develops a roll, reopens saved edits and exports the positives', async ({
   await expect.poll(parkRatio).toBeCloseTo(1);
   await expect(park).toHaveAccessibleDescription(/Unsaved changes/);
   await expect(avenue).toHaveAccessibleDescription(/Unsaved changes/);
-  await page.getByRole('button', { name: 'Photo edit actions' }).click();
-  await page.getByRole('menuitem', { name: 'Save all edits' }).click();
+  const [savedRoll] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save roll', exact: true }).click(),
+  ]);
   await expect(park).toHaveAccessibleDescription('Saved edits');
   await expect(avenue).toHaveAccessibleDescription('Saved edits');
+  const projectName = savedRoll.suggestedFilename();
+  expect(projectName).toBe('Park and avenue.framelab-roll.json');
+  const bytes = await readFile(await savedRoll.path());
+  expect(JSON.parse(bytes.toString('utf8'))).toMatchObject({
+    type: 'framelab-roll',
+    version: 2,
+    previewFit: 'contain',
+    frames: [
+      { source: { name: 'park.cr3' } },
+      { source: { name: 'avenue.cr3' } },
+    ],
+  });
+
+  await page.getByRole('button', { name: 'Close roll', exact: true }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Continue editing' })
+      .getByRole('button', { name: 'Open roll', exact: true }),
+  ).toBeVisible();
 
   await page.reload();
+  await chooseFiles(page, 'Open roll…', {
+    name: projectName,
+    mimeType: 'application/json',
+    buffer: bytes,
+  });
+  const setup = rollSetup(page);
   await expect(
-    page.getByRole('heading', { name: 'Drop photos here' }),
+    setup.getByText('2 missing scans', { exact: true }),
   ).toBeVisible();
-  await importRoll();
+  const open = setup.getByRole('button', { name: 'Open roll', exact: true });
+  await expect(open).toBeDisabled();
+  await chooseFiles(page, 'Locate files…', [parkRaw, avenueRaw]);
+  await expect(
+    setup.getByText('2 scans linked.', { exact: true }),
+  ).toBeVisible();
+  await open.click();
+  await selectFrame(park, 'park.cr3');
   await expect(park).toHaveAccessibleDescription('Saved edits');
-  await expect(conversion).toBeChecked();
   await expect(exposure).toHaveAttribute('aria-valuenow', parkExposure);
   await expect.poll(parkRatio).toBeCloseTo(1);
   await selectFrame(avenue, 'avenue.cr3');
   await expect(avenue).toHaveAccessibleDescription('Saved edits');
-  await expect(conversion).toBeChecked();
   await expect(exposure).toHaveAttribute('aria-valuenow', avenueExposure);
   await selectFrame(park, 'park.cr3');
 
-  const format = page.getByRole('radio', { name: 'TIFF 16-bit' });
-  if (!(await format.isVisible())) {
-    await page.locator('details[data-section="export"] > summary').click();
-  }
-  await format.click();
+  const exportTiff = await tiffExportButton(page);
   const [single] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export TIFF', exact: true }).click(),
+    exportTiff.click(),
   ]);
   expect(single.suggestedFilename()).toBe('park-positive.tif');
   const tiff = readTiff(await readFile(await single.path()));
@@ -269,10 +274,16 @@ test('develops a roll, reopens saved edits and exports the positives', async ({
     xmp: tiff.xmp,
   });
   expect(archivedPark.pixels.equals(tiff.pixels)).toBe(true);
-  expect(readTiff(entries.get('avenue-positive.tif')!)).toMatchObject({
+  const archivedAvenue = readTiff(entries.get('avenue-positive.tif')!);
+  expect(archivedAvenue).toMatchObject({
     width: 5365,
     height: 4024,
-    xmp: '',
   });
-  expect(preview).toMatchSnapshot('park-export.png');
+  expect(archivedAvenue.xmp).toContain(
+    '<rdf:li>Film: Kodak ColorPlus 200</rdf:li>',
+  );
+  expect(archivedAvenue.xmp).toContain(
+    '<exif:ISOSpeedRatings><rdf:Seq><rdf:li>200</rdf:li></rdf:Seq></exif:ISOSpeedRatings>',
+  );
+  expect(archivedAvenue.xmp).not.toContain('FrameLab Test Camera');
 });

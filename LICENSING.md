@@ -24,7 +24,7 @@ The software license does **not** grant rights to photographs or other artwork.
   with permission for use in this public repository, including their photographic
   content in test references such as the E2E export PNG. The software license
   does not grant further rights to the photographs.
-- `tests/fixtures/synthetic-cfa.dng`: generated test image covered by the repository license.
+- `tests/fixtures/synthetic-cfa.dng` and `tests/fixtures/synthetic-film-base.dng`: generated test images covered by the repository license.
 - `public/fonts/**`: SIL Open Font License 1.1; retain the supplied OFL.txt files.
   Montserrat from Fontsource retains its own OFL and copyright notices.
 - Third-party dependencies retain their original licenses. Build-generated

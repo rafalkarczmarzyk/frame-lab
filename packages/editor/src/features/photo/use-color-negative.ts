@@ -1,3 +1,4 @@
+import { confirmedRollFrame } from '../roll/confirmed-roll';
 import { PreviewRenderQueue } from './preview-render-queue';
 import { readRawEmbeddedPreview } from './raw-embedded-preview';
 import type { RawPreviewMatch } from '../../../../core/src/raw-preview-match';
@@ -16,6 +17,7 @@ import type { HistogramMode, PhotoHistogram } from './photo-histogram-data';
 
 type Preview = {
   draft: boolean;
+  conversion?: import('../../../../core/src/roll-development').RollConversion;
   image: ImageBitmap;
   overviewUrl: string;
   adjustments: NegativeAdjustments;
@@ -54,9 +56,10 @@ export function useColorNegative(
     histogramMode?: HistogramMode;
   } = {},
 ) {
+  const conversion = confirmedRollFrame(file)?.conversion;
   const request = useMemo(
-    () => ({ file, fullResolution, histogramMode }),
-    [file, fullResolution, histogramMode],
+    () => ({ file, fullResolution, histogramMode, conversion }),
+    [file, fullResolution, histogramMode, conversion],
   );
   const [rendered, setRendered] = useState<{
     request: typeof request;
@@ -82,6 +85,7 @@ export function useColorNegative(
   useEffect(() => {
     const { file, fullResolution, histogramMode } = request;
     if (!file) return;
+    const roll = request.conversion;
     let active = true;
     const controller = new AbortController();
     let worker: Worker | undefined;
@@ -93,14 +97,19 @@ export function useColorNegative(
       histogramMode === 'scan' ? undefined : retainedPreviews.get(file);
     if (retained) {
       retainedPreviews.delete(file);
-      if (retained.adjustments === latest.current) {
+      if (
+        retained.adjustments === latest.current &&
+        retained.conversion === roll
+      ) {
         setRendered({ request, result: retained });
       } else {
         disposePreview(retained);
       }
     }
     const cached =
-      retained?.adjustments === latest.current ? retained : undefined;
+      retained?.adjustments === latest.current && retained?.conversion === roll
+        ? retained
+        : undefined;
     let scanHistogram = cached?.scanHistogram;
     let rawMatch = cached?.rawMatch;
     let embeddedPreviewType = cached?.embeddedPreviewType;
@@ -180,6 +189,7 @@ export function useColorNegative(
         if (sourceDimensions && completed) {
           const result = {
             image: data.image,
+            conversion: roll,
             draft: completed.draft,
             overviewUrl: URL.createObjectURL(data.overview),
             adjustments: completed.adjustments,
@@ -202,7 +212,11 @@ export function useColorNegative(
         pump();
       };
       worker.onerror = () => fail('Could not render the positive.');
-      const source = { ...input, histogramMode } satisfies NegativeWorkerInput;
+      const source = {
+        ...input,
+        histogramMode,
+        roll,
+      } satisfies NegativeWorkerInput;
       if ('linearPpm' in source) worker.postMessage(source, [source.linearPpm]);
       else worker.postMessage(source);
     };
@@ -220,12 +234,13 @@ export function useColorNegative(
             if (!decode) throw Error('Linear RAW decoding is unavailable.');
             const bytes = await file.arrayBuffer();
             controller.signal.throwIfAborted();
-            const embeddedReference = fullResolution
-              ? undefined
-              : await readRawEmbeddedPreview(file);
+            const embeddedReference =
+              fullResolution || roll
+                ? undefined
+                : await readRawEmbeddedPreview(file);
             controller.signal.throwIfAborted();
             render({
-              linearPpm: await decode(bytes, controller.signal),
+              linearPpm: await decode(bytes, controller.signal, !!roll),
               embeddedReference,
             });
           } catch {

@@ -1,3 +1,5 @@
+import { confirmedRollFrame } from '../roll/confirmed-roll';
+import type { RollConversion } from '../../../../core/src/roll-development';
 import {
   readRawEmbeddedPreview,
   type RawEmbeddedPreview,
@@ -23,6 +25,8 @@ export interface PhotoExportRequest {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
+  roll?: RollConversion;
+  preview?: number;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
@@ -47,6 +51,8 @@ export async function renderPhotoExport({
   quality,
   compression,
   adjustments,
+  roll = confirmedRollFrame(file)?.conversion,
+  preview,
   orientation,
   crop,
   metadata,
@@ -57,12 +63,15 @@ export async function renderPhotoExport({
   let previewPpm: ArrayBuffer | undefined;
   let embeddedReference: RawEmbeddedPreview | undefined;
   if (isRawSource(file)) {
-    const decode = platform().decodeRawPhotoLinearFull;
+    const decode = preview
+      ? platform().decodeRawPhotoLinear
+      : platform().decodeRawPhotoLinearFull;
     if (!decode) throw Error('Full-resolution RAW decoding is unavailable.');
     const pending = rawExportQueue.then(async () => {
       signal.throwIfAborted();
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
+      if (roll) return { full: await decode(bytes, signal, true) };
       const reference = (adjustments.rawDecoder ?? defaultRawDecoder)
         .matchEmbeddedJpeg
         ? await readRawEmbeddedPreview(file)
@@ -117,6 +126,8 @@ export async function renderPhotoExport({
       ...(linearPpm ? { linearPpm } : { file }),
       previewPpm,
       embeddedReference,
+      roll,
+      preview,
       format,
       quality,
       compression,

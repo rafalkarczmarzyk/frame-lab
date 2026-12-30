@@ -1,0 +1,8 @@
+.recent-entry-label-detail {
+  color: var(--color-content-secondary);
+}
+
+.recent-entry-roll-label {
+  background-color: var(--film-label-mid);
+  color: var(--film-label-ink);
+}

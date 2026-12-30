@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { jpegPreviewSchema } from './jpeg-preview';
 import { colorSettingsSchema } from './color-presets';
 import { midtoneGammaRange } from './color-negative';
 import { cropOverscan } from './frame-crop';
@@ -33,7 +34,9 @@ const analysis = z.strictObject({
   black: z.number(),
   white: z.number(),
 });
-const adjustments = colorSettingsSchema.extend({
+export const photoAdjustmentsSchema = colorSettingsSchema.extend({
+  scanExposureOffset: z.number().min(-4).max(4).optional(),
+  positiveBrightness: z.number().min(-4).max(4).optional(),
   rawDecoder: z
     .strictObject({
       matchEmbeddedJpeg: z.boolean().default(false),
@@ -93,7 +96,9 @@ const adjustments = colorSettingsSchema.extend({
 });
 
 const editFileSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
+  previewJpeg: jpegPreviewSchema.optional(),
+  previewFit: z.literal('contain').optional(),
   source: z.strictObject({
     name: z.string().min(1),
     fingerprint: z.string().regex(/^[0-9a-f]{64}$/u),
@@ -109,7 +114,7 @@ const editFileSchema = z.strictObject({
       .array(z.enum(autoEnablePhotoModules))
       .max(autoEnablePhotoModules.length)
       .optional(),
-    adjustments,
+    adjustments: photoAdjustmentsSchema,
     crop: frameCrop.extend({
       proportion: z.string().regex(/^(?:free|original|[1-9]\d*:[1-9]\d*)$/u),
       swapped: z.boolean(),

@@ -6,7 +6,7 @@
 <h2 align="center">Develop your color negatives.</h2>
 
 <p align="center">
-  Turn scans into positives, fine-tune each frame, and export the whole roll.<br />
+  Develop a roll of scans into consistent positives, then export to Lightroom.<br />
   Photos stay on your device in the browser or desktop app.
 </p>
 
@@ -25,84 +25,54 @@
 ---
 
 FrameLab is a local workspace for digitally developing color film negatives.
-The web and Electron apps share the same editor.
+The web and Electron apps share the same photo workspace. Choose **Create roll** on the start screen to open roll setup.
 
 ## Features
 
-- Import camera RAW, JPEG, and PNG scans individually or in batches. FrameLab uses LibRaw to decode RAW photos.
-- Enable Negative Conversion for color negatives and refine it by sampling the film base or neutral spots.
-- Adjust color and tone, crop, rotate, and flip frames. Inspect details with the Navigator and RGB histogram.
-- Switch between frames in a film roll and save per-photo edits in portable `.framelab` files.
-- Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full roll as a ZIP.
+- Develop camera RAW, JPEG and PNG scans in a roll with one or more scans.
+- Choose a film profile and use its default calibration or sample an unexposed patch for the roll.
+- Normalize differences in scan exposure time on linear RAW when camera settings match.
+- Review positives in a grid, then rotate, flip, crop or straighten individual frames.
+- Save and reopen portable roll projects that link to the original scans.
+- Export a 16-bit TIFF for Lightroom, an 8-bit PNG or JPEG, or a ZIP of the whole roll.
 
 ## Image processing pipeline
 
-The diagram follows render order. Controls from one sidebar section can act
-at multiple points. Export decodes the original at full resolution and runs the
-same color conversion as the preview before applying output geometry. Sidebar
-switches bypass a module's adjustments while retaining its settings. New
-frames open with **Negative Conversion** off. The remaining modules work on the
-linear scan until conversion is enabled. Disabling **Input Levels** uses
-automatic black and white points with neutral gamma.
+The film strip lists saved frames before decoding their scans. Preview and export
+use the same calibration and film profile. Export decodes
+the original at full resolution. The reference exposure is read from the scan
+used to sample the film base.
 
 ```mermaid
----
-config:
-  flowchart:
-    wrappingWidth: 300
-    rankSpacing: 30
----
 flowchart TD
-    source["<div style='text-align:left'><b>Import</b><br/>Open a scan from disk.<br/><br/>• Camera RAW<br/>• JPEG or PNG</div>"]
-    decode["<div style='text-align:left'><b>Decode</b><br/>Read the scan pixels.<br/><br/>• LibRaw for camera RAW<br/>• Image decoder for JPEG and PNG</div>"]
-    enabled{"Negative Conversion enabled?"}
-    rawMatch["<div style='text-align:left'><b>RAW Decoder</b><br/>Apply optional embedded preview matching before calibration and editing.<br/><br/>• Match Embedded Preview: brightness, contrast and color<br/>• Limit channel attenuation from color matching when developing negatives<br/>• Baseline Exposure</div>"]
-    cameraJpeg["<div style='text-align:left'><b>Embedded raster preview</b><br/>Align to the RAW orientation, show immediately, and supply the matching and split comparison reference.</div>"]
-    rawCompare["<div style='text-align:left'><b>RAW comparison preview</b><br/>Encode RAW Decoder output to sRGB and use the same orientation and crop as the embedded preview.</div>"]
-    calibration["<div style='text-align:left'><b>Negative Conversion</b><br/>Calibrate from the film base and analysis area.<br/><br/>• Film base, analysis area and neutral spots resampled from saved coordinates</div>"]
-    invert["<div style='text-align:left'><b>Negative Conversion</b><br/>Convert the scan to a linear positive.<br/><br/>• Reference Exponent<br/>• Red Ratio<br/>• Blue Ratio</div>"]
-    balance["<div style='text-align:left'><b>Color</b><br/>Set channel balance using manual settings or a saved sample location.<br/><br/>• Temperature<br/>• Tint</div>"]
-    exposure["<div style='text-align:left'><b>Tone</b><br/>Scale brightness before input levels.<br/><br/>• Exposure</div>"]
-    levels["<div style='text-align:left'><b>Input Levels</b><br/>Set the input luminance range.<br/><br/>• Black point: Auto or manual<br/>• White point: Auto or manual</div>"]
-    vignette["<div style='text-align:left'><b>Vignette Correction</b><br/>Darken or brighten toward the edges of the exposed frame.<br/><br/>• Frame bounds<br/>• Amount<br/>• Start Radius<br/>• Full Strength Radius</div>"]
-    gamma["<div style='text-align:left'><b>Input Levels</b><br/>Shape the normalized midtones.<br/><br/>• Midtone gamma</div>"]
-    shoulder["<div style='text-align:left'><b>Highlight mapping</b><br/>Map luminance and limit chroma.</div>"]
-    saturation["<div style='text-align:left'><b>Color</b><br/>Adjust color intensity.<br/><br/>• Saturation</div>"]
-    tone["<div style='text-align:left'><b>Tone</b><br/>Shape the tonal response.<br/><br/>• Contrast<br/>• Highlights<br/>• Shadows<br/>• Whites<br/>• Blacks</div>"]
-    colorByTone["<div style='text-align:left'><b>Color by tone</b><br/>Balance shadows and highlights independently.<br/><br/>• Shadow temperature<br/>• Shadow tint<br/>• Highlight temperature<br/>• Highlight tint</div>"]
-    srgb["<div style='text-align:left'><b>Display encoding</b><br/>Convert the edited image to sRGB at the output bit depth.</div>"]
-    histogram["<div style='text-align:left'><b>Histogram RGB</b><br/>Sample the full preview before crop and orientation.<br/><br/>• Scan: linear RGB<br/>• Positive / Edited scan: rendered sRGB</div>"]
-    orientation["<div style='text-align:left'><b>Orientation</b><br/>Rotate and reflect the image.<br/><br/>• Quarter-turn rotation<br/>• Horizontal flip<br/>• Vertical flip</div>"]
-    crop["<div style='text-align:left'><b>Crop</b><br/>Select the output area and straighten it.<br/><br/>• Crop bounds<br/>• Aspect ratio<br/>• Angle</div>"]
-    preview["<div style='text-align:left'><b>Preview</b><br/>Display the edited frame.</div>"]
-    export["<div style='text-align:left'><b>Export settings</b><br/>Encode the full-resolution image.<br/><br/>• TIFF: 16-bit, compression setting<br/>• PNG: 8-bit<br/>• JPEG: 8-bit, quality setting</div>"]
-    metadata["<div style='text-align:left'><b>Metadata</b><br/>Embed optional fields at export.<br/><br/>• Camera<br/>• Lens<br/>• Film<br/>• Author<br/>• Date and time taken</div>"]
-    output["<div style='text-align:left'><b>Output</b><br/>Save a single frame or the roll as a ZIP.</div>"]
-
-    source --> decode
-    decode -->|"RAW"| rawMatch --> enabled
-    decode -->|"JPEG or PNG"| enabled
-    enabled -->|"On"| calibration --> invert --> balance
-    enabled -->|"Off"| balance
-    source -.-> cameraJpeg
-    cameraJpeg -.-> rawMatch
-    rawMatch -.-> rawCompare
-    cameraJpeg -.-> rawCompare
-    rawCompare -.-> preview
-    balance --> exposure --> levels --> vignette --> gamma --> shoulder
-    shoulder --> saturation --> tone --> colorByTone --> srgb
-    decode -.->|Scan| histogram
-    srgb -.->|Positive or Edited scan| histogram
-    srgb --> orientation --> crop
-    crop --> preview
-    crop --> export --> output
-    metadata -.-> export
+    source[Original scan] --> decode{Decode input}
+    source -.-> referencePreview[Early reference preview when available]
+    decode -->|Full reference scan| sample
+    decode -->|Camera RAW| raw[LibRaw linear camera RGB]
+    decode -->|JPEG or PNG| raster[Linearize decoded raster]
+    raw --> time[Normalize shutter time when EXIF and scan settings match]
+    sample[Unexposed film-base sample and reference EXIF] --> time
+    sample --> invert[Film-base normalization and inversion]
+    time --> invert
+    raster --> invert
+    invert --> brightness[Starting brightness and manual EV on the positive]
+    invert -.-> estimate[Estimate starting brightness from roll highlights]
+    estimate -.-> brightness
+    brightness --> tone[Film profile tone and highlight compression]
+    tone --> output[Output encoding and frame geometry]
+    output -->|Preview resolution| grid[Grid and frame detail]
+    output -->|Original resolution| export[TIFF, JPEG or PNG]
+    export --> zip[Frame or roll ZIP]
 ```
+
+See the [technical reference](docs/IMAGE_PIPELINE.md) for format and
+calibration details.
 
 ## Quick start
 
-[Open FrameLab in your browser](https://framelabapp.netlify.app/) and choose
-**Add photos** or drop scans onto the photo viewport to start a roll.
+[Open FrameLab in your browser](https://framelabapp.netlify.app/), choose **Create roll**,
+choose a film profile and add scans. In **Calibration**, use **Default** if it matches your scanning setup or choose **Custom**
+to sample the film base from an unexposed reference scan. The calibration is saved with the roll. Choose **Open roll** to return to the photo workspace with the developed frames.
 
 ### Run locally
 

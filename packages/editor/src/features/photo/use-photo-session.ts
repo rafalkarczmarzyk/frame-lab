@@ -1,5 +1,10 @@
+import {
+  confirmedRollFrame,
+  confirmRollFrame,
+  type ConfirmedFrame,
+} from '../roll/confirmed-roll';
+import { emptyFrame } from './use-frame-edits';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createId } from '@/lib/create-id';
 import {
   isRawSource,
   loadPhoto,
@@ -12,9 +17,45 @@ import { photoThumbnail } from './photo-thumbnail';
 import { readRawEmbeddedPreview, readRawInfo } from './raw-embedded-preview';
 import { imageType } from './metadata';
 import { validateFileSize } from './limits';
-import { platform } from '@/lib/platform';
+import { platform, type RollSource } from '@/lib/platform';
+import type {
+  RollProject,
+  RollProjectFrame,
+} from '../../../../core/src/roll-project';
+import {
+  combinedBrightness,
+  prepareRollFrame,
+  readRollSource,
+} from '../roll/roll-source';
 
 const previewCacheLimit = 160 * 1024 * 1024;
+
+function rollFrameEdits(frame: RollProjectFrame, film: string) {
+  return {
+    ...emptyFrame,
+    adjustments: frame.adjustments ?? emptyFrame.adjustments,
+    disabledModules:
+      frame.disabledModules ??
+      emptyFrame.disabledModules?.filter(
+        (module) =>
+          module !== 'inversion' &&
+          (module !== 'orientation' || !frame.orientation) &&
+          (module !== 'crop' || !frame.crop),
+      ),
+    orientation: frame.orientation,
+    ...(frame.crop
+      ? { crop: { ...frame.crop, proportion: 'free', swapped: false } }
+      : {}),
+    metadata: frame.metadata ?? {
+      enabled: true,
+      film,
+      camera: '',
+      lens: '',
+      author: '',
+      capturedAt: '',
+    },
+  };
+}
 
 function previewBytes(photo: LoadedPhoto) {
   const { width, height } = photo.document.photo.dimensions;
@@ -77,6 +118,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
   const generation = useRef(0);
   const selection = useRef(0);
   const requested = useRef<string | null>(null);
+  const [pendingPhotoId, setPendingPhotoId] = useState<string>();
   const selectionWork = useRef(Promise.resolve());
   const detailRequest = useRef<LoadedPhoto | null>(null);
   const failedDetails = useRef(new WeakSet<LoadedPhoto>());
@@ -107,6 +149,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
   }, []);
   const showFrame = useCallback(
     (id: string, loaded: LoadedPhoto) => {
+      setPendingPhotoId(undefined);
       cache.current.delete(id);
       cache.current.set(id, loaded);
       let bytes = 0;
@@ -153,6 +196,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
       requested.current = null;
       setError('');
       if (state.current.activeId === id && currentPhoto.current) {
+        setPendingPhotoId(undefined);
         setPreviewLoading(false);
         return;
       }
@@ -163,26 +207,63 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
         return;
       }
       requested.current = id;
+      setPendingPhotoId(id);
       selectionWork.current = selectionWork.current.then(async () => {
         if (token !== selection.current) return;
         try {
-          const embedded = isRawSource(item.file)
-            ? await loadEmbeddedPreview(item.file, true, item.rawDimensions)
+          const source = item.resolveSource
+            ? await item.resolveSource()
+            : item.file;
+          if (token !== selection.current) return;
+          const embedded = isRawSource(source)
+            ? await loadEmbeddedPreview(source, true, item.rawDimensions)
             : undefined;
           if (token !== selection.current) {
             embedded?.dispose();
             return;
           }
-          const loaded = embedded ?? (await loadPhoto(item.file));
+          const loaded = embedded ?? (await loadPhoto(source));
           if (token !== selection.current) {
             loaded.dispose();
             return;
+          }
+          if (item.resolveSource) {
+            const binding = confirmedRollFrame(source);
+            if (binding) confirmRollFrame(loaded.sourceFile, binding);
+            const editStorage = createPhotoEditStorage(
+              source,
+              loaded.sourceFile,
+              false,
+            );
+            const sourceIdentity = await editStorage
+              .identity()
+              .catch(() => undefined);
+            if (token !== selection.current) {
+              editStorage.release();
+              loaded.dispose();
+              return;
+            }
+            commit({
+              ...state.current,
+              items: state.current.items.map((frame) =>
+                frame.id === id
+                  ? {
+                      ...frame,
+                      file: loaded.sourceFile,
+                      resolveSource: undefined,
+                      sourceIdentity,
+                      editStorage,
+                    }
+                  : frame,
+              ),
+            });
           }
           requested.current = null;
           showFrame(id, loaded);
         } catch (cause) {
           if (token !== selection.current) return;
           requested.current = null;
+          setPendingPhotoId(undefined);
           setPreviewLoading(false);
           setError(
             `${item.file.name}: ${cause instanceof Error ? cause.message : 'Could not open photo.'}`,
@@ -190,7 +271,92 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
         }
       });
     },
-    [showFrame],
+    [commit, showFrame],
+  );
+
+  const openProjectFrames = useCallback(
+    (
+      project: RollProject,
+      sources: ReadonlyMap<string, RollSource>,
+      previous?: {
+        sources: ReadonlyMap<string, RollSource>;
+        developmentChanged: boolean;
+      },
+    ) => {
+      const existing = new Map(
+        previous
+          ? state.current.items.map((item) => [item.rollFrameId, item])
+          : [],
+      );
+      const items = project.frames.map((frame): NegativeRollFrame => {
+        const current = existing.get(frame.id);
+        const source = sources.get(frame.id);
+        const resolveSource = async () => {
+          if (!source)
+            throw Error(
+              `Locate ${frame.source.name} before opening this frame.`,
+            );
+          const file = await readRollSource(source);
+          confirmRollFrame(file, await prepareRollFrame(project, frame, file));
+          return file;
+        };
+        if (current && previous?.sources.get(frame.id) === source) {
+          if (current.resolveSource) return { ...current, resolveSource };
+          const binding = confirmedRollFrame(current.file);
+          if (
+            binding &&
+            previous?.developmentChanged &&
+            project.profile &&
+            project.calibration
+          )
+            confirmRollFrame(current.file, {
+              ...binding,
+              conversion: {
+                ...binding.conversion,
+                profile: project.profile,
+                calibration: project.calibration,
+                exposureOffset: project.exposureOffset,
+                brightness: combinedBrightness(project),
+              },
+            });
+          return current;
+        }
+        if (current) {
+          current.editStorage?.release();
+          cache.current.delete(current.id);
+        }
+        return {
+          id: current?.id ?? frame.id,
+          rollFrameId: frame.id,
+          file: new File([], frame.source.name, {
+            lastModified: frame.source.lastModified,
+          }),
+          photo: {
+            name: frame.source.name,
+            byteLength: frame.source.size,
+            mimeType: /\.png$/iu.test(frame.source.name)
+              ? 'image/png'
+              : 'image/jpeg',
+            dimensions: { width: 1, height: 1 },
+            metadata: [],
+          },
+          savedEdits: rollFrameEdits(frame, project.profile?.film ?? ''),
+          thumbnailUrl: '',
+          resolveSource,
+        };
+      });
+      const previousActiveId = state.current.activeId;
+      const retained = items.find(({ id }) => id === previousActiveId);
+      if (retained && !retained.resolveSource) {
+        commit({ items, activeId: retained.id });
+        return;
+      }
+      showPhoto(null);
+      commit({ items, activeId: null });
+      const next = retained ?? items[0];
+      if (next) void selectPhoto(next.id);
+    },
+    [commit, selectPhoto, showPhoto],
   );
 
   const requestPhotoDetail = useCallback(
@@ -233,8 +399,11 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
   const openFiles = useCallback(
     async (
       files: readonly File[],
-      origin: 'picker' | 'drop' | 'recent',
-      onOpened?: (identity: string, file: File) => void,
+      origin: 'picker' | 'drop',
+      rollImport: {
+        prepare(file: File): Promise<ConfirmedFrame>;
+        added(file: File, frame: ConfirmedFrame): void;
+      },
     ) => {
       if (!files.length) return;
       if (busy.current) {
@@ -303,32 +472,35 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
             }
             if (!loaded) break;
             if (generation.current !== token) break;
-            const editStorage = createPhotoEditStorage(file, loaded.sourceFile);
+            const editStorage = createPhotoEditStorage(
+              file,
+              loaded.sourceFile,
+              false,
+            );
             unclaimedStorage = editStorage;
             const sourceIdentity = await editStorage.identity();
             if (generation.current !== token) break;
+
             const existing = state.current.items.find(
               (frame) => frame.sourceIdentity === sourceIdentity,
             );
             if (existing) {
-              onOpened?.(sourceIdentity, file);
-              if (origin !== 'picker') duplicateToSelect ??= existing.id;
+              if (origin === 'drop') duplicateToSelect ??= existing.id;
               duplicates.push(file.name);
               continue;
             }
 
-            const savedEdits = await editStorage
-              .read()
-              .catch((error: unknown) => {
-                failures.push(
-                  `${file.name}: ${error instanceof Error ? error.message : 'Could not read saved edits.'}`,
-                );
-                return undefined;
-              });
+            const confirmed = await rollImport.prepare(file);
             if (generation.current !== token) break;
-            const id = createId();
+            confirmRollFrame(loaded.sourceFile, confirmed);
+            const savedEdits = rollFrameEdits(
+              confirmed.frame,
+              confirmed.conversion.profile.film,
+            );
+            const id = confirmed.frame.id;
             const item = {
               id,
+              rollFrameId: confirmed.frame.id,
               sourceIdentity,
               editStorage,
               savedEdits,
@@ -343,7 +515,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
               items: [...state.current.items, item],
             });
             unclaimedStorage = undefined;
-            onOpened?.(sourceIdentity, file);
+            rollImport.added(file, confirmed);
             const thumbnailPhoto = loaded;
             if (!activated) {
               activated = true;
@@ -378,7 +550,10 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
             loaded?.dispose();
             unclaimedStorage?.release();
             if (generation.current === token)
-              setProgress({ done: index + 1, total: files.length });
+              setProgress({
+                done: index + 1,
+                total: files.length,
+              });
           }
         }
       } finally {
@@ -408,6 +583,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
     generation.current++;
     selection.current++;
     requested.current = null;
+    setPendingPhotoId(undefined);
     busy.current = false;
     setProgress(null);
     setPreviewLoading(false);
@@ -422,6 +598,7 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
       if (id === previous.activeId || id === requested.current) {
         selection.current++;
         requested.current = null;
+        setPendingPhotoId(undefined);
         setPreviewLoading(false);
         setError('');
       }
@@ -486,9 +663,11 @@ export function usePhotoSession(reportNotice: (message: string) => void) {
     photo,
     progress,
     previewLoading,
+    pendingPhotoId,
     error,
     setError,
     openFiles,
+    openProjectFrames,
     selectPhoto,
     closePhoto,
     disposeRoll,

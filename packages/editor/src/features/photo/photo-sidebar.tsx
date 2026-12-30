@@ -285,6 +285,7 @@ export function ExportSettingsSection({
 }
 
 export function PhotoSidebar({
+  showColorControls = true,
   sections,
   photo,
   activePhotoId,
@@ -294,7 +295,6 @@ export function PhotoSidebar({
   displayCropTransform,
   croppedOverview,
   positive,
-  thumbnail,
   orientation,
   fit,
   loading,
@@ -309,6 +309,7 @@ export function PhotoSidebar({
   settingsActions,
   editActions,
 }: {
+  showColorControls?: boolean;
   sections: Record<(typeof photoSidebarOrder)[number], ReactNode>;
   photo: LoadedPhoto | null;
   activePhotoId: string;
@@ -318,7 +319,6 @@ export function PhotoSidebar({
   displayCropTransform: boolean;
   croppedOverview: string;
   positive: Preview | undefined;
-  thumbnail: string | undefined;
   orientation: PhotoOrientation;
   fit: boolean;
   loading: boolean;
@@ -338,6 +338,9 @@ export function PhotoSidebar({
   editActions: ReactNode;
 }) {
   const overviewStart = useRef({ x: 0, y: 0 });
+  const overview = displayCropTransform
+    ? croppedOverview
+    : (positive?.overviewUrl ?? '');
   return (
     <ToolSidebar aria-label="Photo tools">
       <div
@@ -352,11 +355,7 @@ export function PhotoSidebar({
           photo={displaySize}
           viewport={viewport}
           view={navigation.state.view}
-          preview={
-            displayCropTransform
-              ? croppedOverview
-              : (positive?.overviewUrl ?? thumbnail ?? '')
-          }
+          preview={overview}
           orientation={displayCropTransform ? undefined : orientation}
           mode={fit ? 'fit' : 'manual'}
           status={
@@ -364,7 +363,7 @@ export function PhotoSidebar({
               ? 'busy'
               : !photo
                 ? 'empty'
-                : disabled || !thumbnail || !positive
+                : disabled || !overview
                   ? 'busy'
                   : 'ready'
           }
@@ -386,21 +385,23 @@ export function PhotoSidebar({
         ))}
         {photo && (
           <>
-            <Button
-              className="w-full"
-              size="sm"
-              color="crimson"
-              disabled={
-                !canClearEdits ||
-                !Object.entries(defaultNegativeAdjustments).some(
-                  ([field, value]) =>
-                    adjustments[field as keyof NegativeAdjustments] !== value,
-                )
-              }
-              onClick={() => setResetAdjustmentsKey(documentKey)}
-            >
-              Reset color and tone sliders…
-            </Button>
+            {showColorControls && (
+              <Button
+                className="w-full"
+                size="sm"
+                color="crimson"
+                disabled={
+                  !canClearEdits ||
+                  !Object.entries(defaultNegativeAdjustments).some(
+                    ([field, value]) =>
+                      adjustments[field as keyof NegativeAdjustments] !== value,
+                  )
+                }
+                onClick={() => setResetAdjustmentsKey(documentKey)}
+              >
+                Reset color and tone sliders…
+              </Button>
+            )}
             <Button
               className="w-full"
               size="sm"

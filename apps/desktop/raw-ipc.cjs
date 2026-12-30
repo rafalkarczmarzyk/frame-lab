@@ -105,7 +105,27 @@ function registerRawIpc(
         )
           return undefined;
         const flip = /^Image flip:\s+([0-7])\s*$/mu.exec(stdout);
-        return { width, height, flip: flip ? Number(flip[1]) : undefined };
+        const shutter = /^Shutter:\s+(?:(1)\/)?(\d+(?:\.\d+)?)/mu.exec(stdout);
+        const speed = shutter ? Number(shutter[2]) : undefined;
+        return {
+          width,
+          height,
+          flip: flip ? Number(flip[1]) : undefined,
+          exposure: {
+            camera: /^Normalized Make\/Model: =[^/]+\/([^=]+)=/mu
+              .exec(stdout)?.[1]
+              ?.trim(),
+            lens: /^\s+Lens:[ \t]+([^\r\n]+)/mu.exec(stdout)?.[1]?.trim(),
+            seconds: speed && (shutter?.[1] ? 1 / speed : speed),
+            iso:
+              Number(/^ISO speed:[ \t]+(\d+(?:\.\d+)?)/mu.exec(stdout)?.[1]) ||
+              undefined,
+            aperture:
+              Number(
+                /^Aperture:[ \t]+f\/(\d+(?:\.\d+)?)/mu.exec(stdout)?.[1],
+              ) || undefined,
+          },
+        };
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
@@ -173,9 +193,12 @@ function registerRawIpc(
         linear = false,
         fullResolution = false,
         requestId,
+        forRoll = false,
       ) => {
         if (
           !trusted(event) ||
+          typeof forRoll !== 'boolean' ||
+          (forRoll && !linear) ||
           typeof linear !== 'boolean' ||
           typeof fullResolution !== 'boolean' ||
           (fullResolution && !linear) ||
@@ -204,7 +227,7 @@ function registerRawIpc(
               libraw,
               [
                 '-4',
-                '-w',
+                ...(forRoll ? ['-c', '0', '-r', '1', '1', '1', '1'] : ['-w']),
                 '-o',
                 // Preserve camera channels for negative inversion. The sRGB
                 // transform can clip blue in scans with an orange film mask.

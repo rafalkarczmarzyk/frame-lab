@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## [0.4.0-beta] - 2026-12-30
+
+### Added
+
+- Create, save and reopen film rolls with a shared film profile, calibration and per-frame edits. Review positives in a grid before opening the roll in the editor.
+- Start a roll by choosing or dropping scans on the start screen. Continue editing the last opened roll or open another project from Recent rolls, with its previews, scan count and cassette color.
+- Develop Kodak ColorPlus 200 with a default calibration or sample an unexposed area from a reference scan. Estimate starting brightness for the roll, compensate for shutter-time differences in compatible RAW scans, and fine-tune brightness per frame.
+- Open Roll settings from the cassette or File menu. Rename saved projects and choose from 15 cassette colors.
+- Save 3:2 JPEG previews with roll projects so recent rolls and the film strip can show developed frames before their originals are decoded. Relink moved or missing originals by selecting a folder or individual scans.
+
+### Changed
+
+- Add scans and remove frames directly in the open roll. A shared history covers roll settings, scan imports, frame removal and frame edits. Copy selected color, tone, brightness, levels and vignette adjustments between frames.
+- Preserve the active frame and reuse thumbnails when returning from Roll settings. Show developed thumbnails during frame changes and progress during multi-scan imports, brightness measurement and ZIP exports. Confirm before saving a partial ZIP when scans are missing.
+- Ask before closing a roll with unsaved changes. Open Settings and the User guide from the start screen, and clear recent history from the Recent rolls menu.
+- Lighten the start screen background in the Light theme.
+
+### Fixed
+
+- Include Temperature and Tint in Copy settings for frames with sampled color. Pasting applies the calculated values.
+- Show the Navigator preview when a developed frame is ready, including when opening a saved roll.
+
+### Compatibility
+
+- Save edits in a `.framelab-roll.json` project and keep the original scans. Projects with embedded previews use format version 2 and require a build that supports it. FrameLab still opens version 1 projects.
+- Import crop, orientation and export metadata from a matching legacy `.framelab` sidecar through **File → Import old geometry and metadata**. The roll profile supplies the starting color and tone. Keep the sidecar if you need to reopen the previous edits in an older build.
+
 ## [0.3.1-beta] - 2026-12-27
 
 ### Fixed

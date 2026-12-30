@@ -47,6 +47,7 @@ for (const name of [
   'main.cjs',
   'window-geometry.cjs',
   'raw-ipc.cjs',
+  'roll-project-ipc.cjs',
   'preload.cjs',
   'preset-files.cjs',
   'package.json',

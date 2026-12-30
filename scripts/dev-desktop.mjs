@@ -21,6 +21,7 @@ const nativeFiles = [
   'preload.cjs',
   'window-geometry.cjs',
   'raw-ipc.cjs',
+  'roll-project-ipc.cjs',
 ].map((name) => resolve(root, 'apps/desktop', name));
 let adapterSources = new Set();
 let server;

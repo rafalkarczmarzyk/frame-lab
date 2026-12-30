@@ -3,38 +3,44 @@
 Run commands from the workspace root with the Node.js version in `.nvmrc`
 and the pnpm version pinned in `package.json`.
 
-| Command                          | Purpose                                                           |
-| -------------------------------- | ----------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Install the pinned workspace dependencies                         |
-| `pnpm dev`                       | Web development server on port 3000                               |
-| `pnpm desktop`                   | Electron and loopback live development server on port 3001        |
-| `pnpm build`                     | Typecheck and build to `apps/web/dist`                            |
-| `pnpm desktop:compile`           | Compile the Electron renderer and adapter                         |
-| `pnpm desktop:preview`           | Compile and launch the Electron app                               |
-| `pnpm desktop:build`             | Build a standalone macOS arm64 app                                |
-| `pnpm desktop:dist`              | Package a precompiled app for the current platform                |
-| `pnpm typecheck`                 | Check workspace TypeScript                                        |
-| `pnpm lint`                      | Check ESLint rules                                                |
-| `pnpm check:tokens`              | Check semantic color tokens                                       |
-| `pnpm test:unit`                 | Run inherited and current Vitest tests                            |
-| `pnpm test:e2e`                  | Verify import, the photo session and navigation in Chromium       |
-| `pnpm test:visual`               | Compare six Chromium compositions with platform references        |
-| `pnpm test:desktop`              | Smoke-test the compiled Electron app in a macOS graphical session |
-| `pnpm storybook`                 | Start the shared component catalog on port 6006                   |
-| `pnpm build-storybook`           | Build the static component catalog                                |
+| Command                          | Purpose                                                            |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `pnpm install --frozen-lockfile` | Install the pinned workspace dependencies                          |
+| `pnpm dev`                       | Web development server on port 3000                                |
+| `pnpm desktop`                   | Electron and loopback live development server on port 3001         |
+| `pnpm build`                     | Typecheck and build to `apps/web/dist`                             |
+| `pnpm desktop:compile`           | Compile the Electron renderer and adapter                          |
+| `pnpm desktop:preview`           | Compile and launch the Electron app                                |
+| `pnpm desktop:build`             | Build a standalone macOS arm64 app                                 |
+| `pnpm desktop:dist`              | Package a precompiled app for the current platform                 |
+| `pnpm typecheck`                 | Check workspace TypeScript                                         |
+| `pnpm lint`                      | Check ESLint rules                                                 |
+| `pnpm check:tokens`              | Check semantic color tokens                                        |
+| `pnpm test:unit`                 | Run inherited and current Vitest tests                             |
+| `pnpm test:e2e`                  | Verify roll import, calibration, navigation and export in Chromium |
+| `pnpm test:visual`               | Compare six Chromium compositions with platform references         |
+| `pnpm test:desktop`              | Smoke-test the compiled Electron app in a macOS graphical session  |
+| `pnpm storybook`                 | Start the shared component catalog on port 6006                    |
+| `pnpm build-storybook`           | Build the static component catalog                                 |
 
 Install Chromium with `pnpm exec playwright install chromium`. On Linux CI
 use `--with-deps`. Browser tests serve the production bundle. Run desktop and
 browser suites sequentially. Review visual changes before accepting references.
 See [visual scenarios](UI_VISUAL_TESTS.md).
 
-The release checks decode a synthetic DNG without an embedded preview, rotate
-it, and check the dimensions and bit depth of the TIFF saved by the web build
-and packaged desktop app. The desktop check launches the app from the DMG,
-the AppImage, and the unpacked Windows payload. A separate check opens and
-edits the DNG from the portable EXE. For manual acceptance, repeat the full
-import, edit, save and reopen flow with real RAW samples on each target,
-including on Windows without a separately installed Visual C++ runtime.
+The browser suite covers start-screen import, shared calibration, active roll
+navigation and history, and saving and relinking portable projects. It checks
+a rotated 16-bit TIFF from a synthetic DNG without an embedded preview. With
+real CR3 scans it also verifies that cropped TIFF exports retain the expected
+dimensions and metadata and match the corresponding frame in the roll ZIP.
+
+The package smoke check exercises calibration and scan navigation, then saves
+a rotated DNG in a portable roll and reopens it through Continue editing.
+It verifies the exported TIFF after reopening the project. This runs from the
+DMG, the AppImage and the unpacked Windows payload. A separate smoke check
+imports and develops the DNG from the portable EXE. For manual acceptance,
+repeat import, calibration, save and reopen with real RAW samples on each target,
+including Windows without a separately installed Visual C++ runtime.
 
 `apps/web` and `apps/desktop` mount the editor in `packages/editor`;
 `packages/core` holds shared models and platform-independent logic.

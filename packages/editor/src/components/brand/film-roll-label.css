@@ -31,3 +31,73 @@
   --film-label-mid: var(--color-film-coral-mid);
   --film-label-end: var(--color-film-coral-end);
 }
+
+.film-roll-label-amber {
+  --film-label-start: var(--color-film-roll-amber);
+  --film-label-light: var(--film-roll-amber-light);
+  --film-label-mid: var(--color-film-roll-amber);
+  --film-label-end: var(--film-roll-amber-end);
+}
+
+.film-roll-label-terracotta {
+  --film-label-start: var(--color-film-roll-terracotta);
+  --film-label-light: var(--film-roll-terracotta-light);
+  --film-label-mid: var(--color-film-roll-terracotta);
+  --film-label-end: var(--film-roll-terracotta-end);
+}
+
+.film-roll-label-rose {
+  --film-label-start: var(--color-film-roll-rose);
+  --film-label-light: var(--film-roll-rose-light);
+  --film-label-mid: var(--color-film-roll-rose);
+  --film-label-end: var(--film-roll-rose-end);
+}
+
+.film-roll-label-plum {
+  --film-label-start: var(--color-film-roll-plum);
+  --film-label-light: var(--film-roll-plum-light);
+  --film-label-mid: var(--color-film-roll-plum);
+  --film-label-end: var(--film-roll-plum-end);
+}
+
+.film-roll-label-lavender {
+  --film-label-start: var(--color-film-roll-lavender);
+  --film-label-light: var(--film-roll-lavender-light);
+  --film-label-mid: var(--color-film-roll-lavender);
+  --film-label-end: var(--film-roll-lavender-end);
+}
+
+.film-roll-label-slate {
+  --film-label-start: var(--color-film-roll-slate);
+  --film-label-light: var(--film-roll-slate-light);
+  --film-label-mid: var(--color-film-roll-slate);
+  --film-label-end: var(--film-roll-slate-end);
+}
+
+.film-roll-label-sky {
+  --film-label-start: var(--color-film-roll-sky);
+  --film-label-light: var(--film-roll-sky-light);
+  --film-label-mid: var(--color-film-roll-sky);
+  --film-label-end: var(--film-roll-sky-end);
+}
+
+.film-roll-label-teal {
+  --film-label-start: var(--color-film-roll-teal);
+  --film-label-light: var(--film-roll-teal-light);
+  --film-label-mid: var(--color-film-roll-teal);
+  --film-label-end: var(--film-roll-teal-end);
+}
+
+.film-roll-label-olive {
+  --film-label-start: var(--color-film-roll-olive);
+  --film-label-light: var(--film-roll-olive-light);
+  --film-label-mid: var(--color-film-roll-olive);
+  --film-label-end: var(--film-roll-olive-end);
+}
+
+.film-roll-label-silver {
+  --film-label-start: var(--color-film-roll-silver);
+  --film-label-light: var(--film-roll-silver-light);
+  --film-label-mid: var(--color-film-roll-silver);
+  --film-label-end: var(--film-roll-silver-end);
+}

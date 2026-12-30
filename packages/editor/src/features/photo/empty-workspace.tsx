@@ -38,10 +38,12 @@ export function EmptyPhotoCanvas({
   loadingLabel,
   onCancelLoading,
   draggingPhoto = false,
+  addToRoll = false,
 }: {
   loadingLabel?: string;
   onCancelLoading?: () => void;
   draggingPhoto?: boolean;
+  addToRoll?: boolean;
 }) {
   return (
     <div
@@ -54,7 +56,7 @@ export function EmptyPhotoCanvas({
           onCancel={onCancelLoading}
         />
       )}
-      {draggingPhoto && <PhotoDropOverlay />}
+      {draggingPhoto && <PhotoDropOverlay addToRoll={addToRoll} />}
       <div className="flex flex-1 items-center justify-center p-8">
         <section
           className="flex max-w-sm flex-col items-center text-center"

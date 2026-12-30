@@ -1,21 +1,16 @@
 import { useId, type SVGProps } from 'react';
 import { cn } from '@/lib/utils';
+import {
+  rollColorName,
+  type FilmRollVariant,
+} from '../../../../core/src/roll-colors';
+export type { FilmRollVariant } from '../../../../core/src/roll-colors';
 import './film-roll-label.css';
 
-export type FilmRollVariant =
-  'film-base' | 'emerald' | 'gold' | 'ivory' | 'coral';
 export interface FilmRollStartProps extends SVGProps<SVGSVGElement> {
   variant?: FilmRollVariant;
   exposures?: number;
 }
-
-const variantNames = {
-  'film-base': 'FILM BASE',
-  emerald: 'EMERALD',
-  gold: 'GOLD',
-  ivory: 'IVORY',
-  coral: 'CORAL',
-};
 
 export function FilmRollStart({
   variant = 'film-base',
@@ -96,7 +91,7 @@ export function FilmRollStart({
           fontWeight="750"
           letterSpacing="0.7269"
         >
-          {variantNames[variant]}
+          {rollColorName(variant).toUpperCase()}
         </text>
         <text
           x="13.5"

@@ -1,3 +1,9 @@
+import type { RecentFileService } from './recent-files';
+import type {
+  RollProject,
+  RollProjectFrame,
+} from '../../../core/src/roll-project';
+import type { ScanExposure } from '../../../core/src/roll-development';
 import type { PhotoEditCommand } from '../features/photo/use-photo-edit-actions';
 import type { DesktopPhotoEdits } from '../features/photo/photo-edit-storage';
 import type {
@@ -18,17 +24,51 @@ export interface RawPhotoInfo {
   width: number;
   height: number;
   flip?: number;
+  exposure?: ScanExposure;
 }
+
+export type NativeRollSource = {
+  projectFile: File;
+  frameId: string;
+  read(): Promise<File>;
+};
+export type RollSource = File | NativeRollSource;
+export type RollProjectCommand =
+  'new-roll' | 'open-roll' | 'save-roll' | 'roll-settings' | 'close-roll';
 
 /** Platform services are installed once by the application entry point. */
 export interface PlatformServices {
   photoEdits?: DesktopPhotoEdits;
-  onRecentPhoto?(open: (read: () => Promise<File>) => void): () => void;
-  openPhotoEditsFolder?(): Promise<void>;
+  recentFiles?: RecentFileService;
+  calibrationFiles?: {
+    write(name: string, file: File): Promise<void>;
+    read(name: string): Promise<ArrayBuffer>;
+    remove(name: string): Promise<void>;
+  };
+  rollProjects?: {
+    open(): Promise<File | undefined>;
+    remember?(file: File): Promise<void>;
+    save(
+      project: RollProject,
+      sources: ReadonlyMap<string, RollSource>,
+      name: string,
+    ): Promise<'saved' | 'cancelled'>;
+    locateSources(
+      file: File,
+      frames: readonly RollProjectFrame[],
+      signal: AbortSignal,
+    ): Promise<ReadonlyMap<string, RollSource>>;
+    subscribe(run: (command: RollProjectCommand) => void): () => void;
+  };
   photoEditCommands?: {
     subscribe(callback: (command: PhotoEditCommand) => void): () => void;
     respondToClose(allow: boolean): void;
-    updateMenu(state: { active: boolean; dirty: boolean }): void;
+    updateMenu(state: {
+      active: boolean;
+      canImport?: boolean;
+      dirty: boolean;
+      roll?: boolean;
+    }): void;
   };
   identifyRaw?: (bytes: ArrayBuffer) => Promise<RawPhotoInfo | undefined>;
   extractRawPreview?: (bytes: ArrayBuffer) => Promise<Blob | undefined>;
@@ -36,10 +76,12 @@ export interface PlatformServices {
   decodeRawPhotoLinear?: (
     bytes: ArrayBuffer,
     signal?: AbortSignal,
+    forRoll?: boolean,
   ) => Promise<ArrayBuffer>;
   decodeRawPhotoLinearFull?: (
     bytes: ArrayBuffer,
     signal?: AbortSignal,
+    forRoll?: boolean,
   ) => Promise<ArrayBuffer>;
   updates?: {
     startup?: Promise<UpdateCheckResult>;

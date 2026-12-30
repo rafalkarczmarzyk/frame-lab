@@ -1,3 +1,8 @@
+import {
+  prepareRollFrame,
+  resolveRollPhotoEdits,
+  type RollConversion,
+} from '../../../../core/src/roll-development';
 import { preparePhotoFrame } from '../../../../core/src/prepare-photo-frame';
 import {
   matchRawEmbeddedPreview,
@@ -32,6 +37,8 @@ type Input = {
   quality: number;
   compression: TiffCompression;
   adjustments: NegativeAdjustments;
+  roll?: RollConversion;
+  preview?: number;
   orientation: PhotoOrientation;
   crop?: FrameCrop;
   metadata?: AnalogMetadata;
@@ -185,7 +192,11 @@ function compositeWhiteRgb16(rgb: Uint16Array, alpha?: Uint8Array) {
   }
 }
 
-async function render(input: Input) {
+async function prepareLegacyExport(
+  input: Input,
+  source:
+    Awaited<ReturnType<typeof readRaster>> | ReturnType<typeof readLinearPpm>,
+) {
   let adjustments = input.adjustments;
   const raw = input.linearPpm !== undefined;
   const preview = input.previewPpm
@@ -221,28 +232,62 @@ async function render(input: Input) {
     }
     reference = analysisLevels(workingFrame);
   }
-  const source = input.linearPpm
-    ? readLinearPpm(input.linearPpm)
-    : input.file
-      ? await readRaster(input.file, true)
-      : undefined;
-  input.linearPpm = undefined;
-  if (!source) throw Error('The photo source is missing.');
   const frame = preparePhotoFrame(source, {
     raw: rawDecoder,
     negative,
     base: input.adjustments.filmBase,
     reference,
   });
+  return { frame, adjustments };
+}
+
+async function render(input: Input) {
+  const source = input.linearPpm
+    ? readLinearPpm(input.linearPpm)
+    : input.file
+      ? await readRaster(input.file, !input.preview)
+      : undefined;
+  if (!source) throw Error('The photo source is missing.');
+  const prepared = input.roll
+    ? prepareRollFrame(
+        { ...source, ...input.roll.scan },
+        input.roll.profile,
+        input.roll.calibration,
+        (input.roll.exposureOffset ?? 0) +
+          (input.adjustments.scanExposureOffset ?? 0),
+        input.roll.brightness,
+      )
+    : undefined;
+  if (prepared && !prepared.frame)
+    throw Error('This scan needs a compatible film calibration.');
+  const rollEdits = prepared?.frame
+    ? resolveRollPhotoEdits(prepared.frame, input.adjustments)
+    : undefined;
+  const legacy = prepared
+    ? undefined
+    : await prepareLegacyExport(input, source);
+  input.linearPpm = undefined;
+  const step = input.preview
+    ? Math.max(
+        1,
+        Math.ceil(Math.max(source.width, source.height) / input.preview),
+      )
+    : 1;
+  const rasterSize = {
+    width: Math.ceil(source.width / step),
+    height: Math.ceil(source.height / step),
+  };
   const geometry = exportGeometry(
-    source.width,
-    source.height,
+    rasterSize.width,
+    rasterSize.height,
     input.orientation,
     input.crop,
   );
   const { width, height, angle, centerX, centerY, size } = geometry;
   if (input.format === 'tiff') {
-    const { rgb } = renderColorNegative16(frame, adjustments);
+    const { rgb } = rollEdits
+      ? renderColorNegative16(rollEdits.frame, rollEdits.adjustments)
+      : renderColorNegative16(legacy!.frame, legacy!.adjustments);
     compositeWhiteRgb16(rgb, source.alpha);
     const oriented = orientRgb16(
       rgb,
@@ -258,12 +303,14 @@ async function render(input: Input) {
       input.metadata,
     );
   }
-  const { rgba } = renderColorNegative(frame, adjustments, 1);
-  const sourceCanvas = new OffscreenCanvas(source.width, source.height);
+  const { rgba } = rollEdits
+    ? renderColorNegative(rollEdits.frame, rollEdits.adjustments, step)
+    : renderColorNegative(legacy!.frame, legacy!.adjustments, step);
+  const sourceCanvas = new OffscreenCanvas(rasterSize.width, rasterSize.height);
   const sourceContext = sourceCanvas.getContext('2d');
   if (!sourceContext) throw Error('Could not prepare the exported image.');
   sourceContext.putImageData(
-    new ImageData(rgba, source.width, source.height),
+    new ImageData(rgba, rasterSize.width, rasterSize.height),
     0,
     0,
   );
@@ -286,17 +333,17 @@ async function render(input: Input) {
   context.translate(size.width / 2 - centerX, size.height / 2 - centerY);
   context.scale(input.orientation.mirrored ? -1 : 1, 1);
   context.rotate((quarterTurns * Math.PI) / 2);
-  const left = -source.width / 2;
-  const top = -source.height / 2;
+  const left = -rasterSize.width / 2;
+  const top = -rasterSize.height / 2;
   if (input.format === 'jpg' && source.alpha) {
     context.fillStyle = 'white';
-    context.fillRect(left, top, source.width, source.height);
+    context.fillRect(left, top, rasterSize.width, rasterSize.height);
   } else if (input.format === 'png' && hasPadding) {
     // Fill only the area outside the transformed scan so PNG keeps source alpha.
     const outside = new Path2D();
     outside.rect(0, 0, width, height);
     const imageBounds = new Path2D();
-    imageBounds.rect(left, top, source.width, source.height);
+    imageBounds.rect(left, top, rasterSize.width, rasterSize.height);
     outside.addPath(imageBounds, context.getTransform());
     context.save();
     context.resetTransform();

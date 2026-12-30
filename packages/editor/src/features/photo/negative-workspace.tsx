@@ -1,3 +1,8 @@
+import { useBlobUrl } from '@/hooks/use-blob-url';
+import { SidebarSection } from '@/components/layout/sidebar-section';
+import { Lightbulb } from 'lucide-react';
+import { RangeField } from '@/components/ui/range-field';
+import { confirmedRollFrame } from '../roll/confirmed-roll';
 import { replacesPhotoSamples } from './photo-sample-replacement';
 import { AppMenu } from '@/components/layout/app-menu';
 import { EditorWorkspace } from '@/components/layout/editor-workspace';
@@ -27,6 +32,7 @@ import {
   minimumTonalSpan,
   snapshotColorSettings,
   type ColorSettings,
+  type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
 import {
   defaultColorPreset,
@@ -71,6 +77,7 @@ import {
 } from './photo-sidebar';
 import { PhotoZoomSlider } from './photo-zoom-slider';
 import { RawDecoderSection } from './raw-decoder-section';
+import { useColorNegative } from './use-color-negative';
 import { useCroppedOverview } from './use-cropped-overview';
 import { type useFrameEdits } from './use-frame-edits';
 import { useNegativePreview } from './use-negative-preview';
@@ -105,10 +112,14 @@ function isMenuTextField(
 
 export function NegativeWorkspace({
   photo,
-  thumbnail,
+  pendingPhotoId,
+  savedRollPreviews,
+  backgroundRollPreview,
+  temporaryRollPreview,
   documentKey,
   viewKeys,
   filmRoll,
+  onRecentThumbnails,
   photoFeedback,
   showPhotoFeedback,
   zoomHost,
@@ -119,6 +130,7 @@ export function NegativeWorkspace({
   loadingLabel,
   onCancelLoading,
   draggingPhoto = false,
+  addToRoll = false,
   onPreviewReady,
   onRequestPhotoDetail,
   detailLoading,
@@ -135,7 +147,10 @@ export function NegativeWorkspace({
   registerExport,
 }: {
   photo: LoadedPhoto | null;
-  thumbnail?: string;
+  pendingPhotoId?: string;
+  savedRollPreviews?: ReadonlyMap<string, string>;
+  backgroundRollPreview?: Blob;
+  temporaryRollPreview?: string;
   documentKey: string;
   viewKeys?: readonly string[];
   photoFeedback?: PhotoFeedback;
@@ -144,6 +159,7 @@ export function NegativeWorkspace({
     thumbnails: ReadonlyMap<string, RollThumbnail>,
     renderPhotoActions: (item: FilmRollPhoto) => ReactNode,
   ) => ReactNode;
+  onRecentThumbnails?(thumbnails: ReadonlyMap<string, RollThumbnail>): void;
   zoomHost?: HTMLElement | null;
   historyHost?: HTMLElement | null;
   editMenuHost?: HTMLElement | null;
@@ -152,6 +168,7 @@ export function NegativeWorkspace({
   loadingLabel?: string;
   onCancelLoading?: () => void;
   draggingPhoto?: boolean;
+  addToRoll?: boolean;
   onPreviewReady?: (photo: LoadedPhoto) => void;
   onRequestPhotoDetail?: (photo: LoadedPhoto) => void;
   detailLoading?: LoadedPhoto | null;
@@ -163,6 +180,8 @@ export function NegativeWorkspace({
   exportPhotos?: readonly {
     id: string;
     file: File;
+    rollFrameId?: string;
+    resolveSource?: () => Promise<File>;
     thumbnailUrl?: string;
     thumbnailFailed?: boolean;
     mayHaveTransparency?: boolean;
@@ -212,7 +231,8 @@ export function NegativeWorkspace({
     commitEdit,
     cancelEdit,
   } = edits;
-  const negativeConversion = !renderAdjustments.bypassInversion;
+  const rollFrame = confirmedRollFrame(photo?.sourceFile);
+  const negativeConversion = !!rollFrame || !renderAdjustments.bypassInversion;
   const editInteraction = (label: string) => ({
     begin: () => beginEdit(label),
     commit: commitEdit,
@@ -250,55 +270,11 @@ export function NegativeWorkspace({
     disabledModules: readonly AutoEnablePhotoModule[];
     rawSource: boolean;
     sampleControlled: readonly CopySetting[];
+    pendingBalance?: { adjustments: NegativeAdjustments; file?: File };
+    balanceUnavailable?: boolean;
   } | null>(null);
   const [copiedSettings, setCopiedSettings] =
     useState<CopiedPhotoSettings | null>(null);
-  const isRawFrame = (id: string) => {
-    const file = exportPhotos.find((frame) => frame.id === id)?.file;
-    return !!file && isRawSource(file);
-  };
-  const settingsActions = (
-    placement: 'sidebar' | 'film',
-    id: string,
-    name: string,
-  ) => (
-    <PhotoSettingsActions
-      placement={placement}
-      copied={copiedSettings !== null}
-      disabled={loading || exporting}
-      onCopy={() => {
-        const source = snapshot(id);
-        setCopySource({
-          name,
-          settings: copySettingsSnapshot(source),
-          disabledModules: [
-            ...(source.disabledModules ?? []),
-            ...(source.metadata?.enabled ? [] : (['metadata'] as const)),
-          ],
-          rawSource: isRawFrame(id),
-          sampleControlled: [
-            ...(source.adjustments?.colorSample
-              ? (['temperature', 'tint'] as const)
-              : []),
-            ...(source.adjustments?.neutralPoints
-              ? (['redRatio', 'blueRatio'] as const)
-              : []),
-          ],
-        });
-      }}
-      onPaste={() => {
-        if (!copiedSettings) return;
-        if (pasteSettings(id, copiedSettings, isRawFrame(id))) {
-          showPhotoFeedback(`Settings pasted to ${name}.`);
-        } else {
-          showPhotoFeedback(
-            'The copied RAW Decoder settings require a RAW photo.',
-            'error',
-          );
-        }
-      }}
-    />
-  );
   const {
     rawFile,
     conversion,
@@ -311,6 +287,114 @@ export function NegativeWorkspace({
     detailFile,
     setDetailFile,
   } = useNegativePreview(photo, exportPhotos, renderAdjustments);
+  const pendingBalance = copySource?.pendingBalance;
+  const { result: copyPreview } = useColorNegative(
+    pendingBalance?.file,
+    pendingBalance?.adjustments ?? defaultNegativeAdjustments,
+  );
+  const currentCopyPreview =
+    copyPreview &&
+    'image' in copyPreview &&
+    copyPreview.adjustments === pendingBalance?.adjustments
+      ? copyPreview
+      : undefined;
+  const copyBalance = currentCopyPreview?.sampleStatus.colorBalance;
+  const copyBalanceStatus =
+    copySource?.balanceUnavailable || (copyPreview && 'error' in copyPreview)
+      ? 'unavailable'
+      : pendingBalance && !currentCopyPreview
+        ? 'loading'
+        : undefined;
+  const isRawFrame = (id: string) => {
+    const file = exportPhotos.find((frame) => frame.id === id)?.file;
+    return !!file && isRawSource(file);
+  };
+  const settingsActions = (
+    placement: 'sidebar' | 'film',
+    id: string,
+    name: string,
+  ) => (
+    <PhotoSettingsActions
+      placement={placement}
+      copied={copiedSettings !== null}
+      disabled={loading || exporting || batchBusy}
+      onCopy={() => {
+        const source = snapshot(id);
+        const frame = exportPhotos.find((frame) => frame.id === id);
+        const sampledColor = source.adjustments?.colorSample;
+        const currentPreview =
+          id === activePhotoId &&
+          previewPositive?.adjustments === renderAdjustments &&
+          renderAdjustments.colorSample === sampledColor
+            ? previewPositive
+            : undefined;
+        const pendingBalance =
+          addToRoll && frame && sampledColor && !currentPreview
+            ? {
+                adjustments: {
+                  ...defaultNegativeAdjustments,
+                  ...renderAdjustmentsByFrame.get(id),
+                  colorSample: sampledColor,
+                },
+                file: frame.resolveSource ? undefined : frame.file,
+              }
+            : undefined;
+        const request = {
+          name,
+          settings: copySettingsSnapshot(
+            source,
+            currentPreview?.sampleStatus.colorBalance,
+          ),
+          disabledModules: [
+            ...(source.disabledModules ?? []),
+            ...(source.metadata?.enabled ? [] : (['metadata'] as const)),
+          ],
+          rawSource: isRawFrame(id),
+          sampleControlled: [
+            ...(!addToRoll && sampledColor
+              ? (['temperature', 'tint'] as const)
+              : []),
+            ...(source.adjustments?.neutralPoints
+              ? (['redRatio', 'blueRatio'] as const)
+              : []),
+          ],
+          pendingBalance,
+        };
+        setCopySource(request);
+        if (pendingBalance && frame?.resolveSource) {
+          void frame.resolveSource().then(
+            (file) =>
+              setCopySource((current) =>
+                current === request
+                  ? { ...request, pendingBalance: { ...pendingBalance, file } }
+                  : current,
+              ),
+            () =>
+              setCopySource((current) =>
+                current === request
+                  ? {
+                      ...request,
+                      pendingBalance: undefined,
+                      balanceUnavailable: true,
+                    }
+                  : current,
+              ),
+          );
+        }
+      }}
+      onPaste={() => {
+        if (!copiedSettings) return;
+        if (pasteSettings(id, copiedSettings, isRawFrame(id), addToRoll)) {
+          showPhotoFeedback(`Settings pasted to ${name}.`);
+        } else {
+          showPhotoFeedback(
+            'The copied RAW Decoder settings require a RAW photo.',
+            'error',
+          );
+        }
+      }}
+    />
+  );
   const {
     embeddedPreviewType,
     embeddedIsJpeg,
@@ -329,15 +413,17 @@ export function NegativeWorkspace({
     setComparisonEnabled,
     closeComparison,
   } = useRawComparison({ photo, previewPositive, rawFile, adjustments });
-  const automaticLevels = renderAdjustments.bypassInversion
-    ? linearScanLevels
-    : (adjustmentAnalysis(adjustments) ??
-      (previewPositive?.adjustments.filmBase === adjustments.filmBase
-        ? previewPositive?.defaultAnalysis
-        : undefined));
+  const automaticLevels = rollFrame
+    ? { black: 0, white: rollFrame.conversion.profile.white }
+    : renderAdjustments.bypassInversion
+      ? linearScanLevels
+      : (adjustmentAnalysis(renderAdjustments) ??
+        (previewPositive?.adjustments.filmBase === renderAdjustments.filmBase
+          ? previewPositive?.defaultAnalysis
+          : undefined));
   const tonalRange =
-    automaticLevels && effectiveTonalRange(automaticLevels, adjustments);
-  const midtoneGamma = adjustments.midtoneGamma ?? 1;
+    automaticLevels && effectiveTonalRange(automaticLevels, renderAdjustments);
+  const midtoneGamma = renderAdjustments.midtoneGamma ?? 1;
   const setTonalPoint = (endpoint: 'black' | 'white', level: number) => {
     if (!automaticLevels || !tonalRange) return;
     const field = endpoint === 'black' ? 'blackPoint' : 'whitePoint';
@@ -381,8 +467,10 @@ export function NegativeWorkspace({
     return () => observer.disconnect();
   }, []);
   const ready = size.width > 1 && size.height > 1;
+  const developedPreviewReady =
+    !rollFrame || !!positive || (!!conversion && 'error' in conversion);
   useEffect(() => {
-    if (!photo || !ready || !onPreviewReady) return;
+    if (!photo || !ready || !developedPreviewReady || !onPreviewReady) return;
     let secondFrame = 0;
     const frame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => onPreviewReady(photo));
@@ -391,7 +479,7 @@ export function NegativeWorkspace({
       cancelAnimationFrame(frame);
       cancelAnimationFrame(secondFrame);
     };
-  }, [photo, ready, onPreviewReady]);
+  }, [photo, ready, developedPreviewReady, onPreviewReady]);
 
   const sourceDimensions =
     photo?.rawDimensions ??
@@ -549,8 +637,7 @@ export function NegativeWorkspace({
       )
       ? photo.previewImage
       : photo?.image;
-  // Keep the decoded scan visible until the developed preview is ready.
-  const displayImage = positive?.image ?? image;
+  const displayImage = positive?.image ?? (rollFrame ? undefined : image);
   const displayCropTransform = cropped;
   const {
     setColorPicker,
@@ -625,8 +712,12 @@ export function NegativeWorkspace({
     orientation,
   );
 
+  const loadedExportPhotos = useMemo(
+    () => exportPhotos.filter(({ resolveSource }) => !resolveSource),
+    [exportPhotos],
+  );
   const rollThumbnails = useRollThumbnails({
-    frames: exportPhotos,
+    frames: loadedExportPhotos,
     activeId: activePhotoId,
     alphaMatte,
     frameAdjustments: renderAdjustmentsByFrame,
@@ -637,6 +728,31 @@ export function NegativeWorkspace({
       !previewPositive.draft,
     activeFailed: !!conversion && 'error' in conversion,
   });
+
+  useEffect(
+    () => onRecentThumbnails?.(rollThumbnails),
+    [onRecentThumbnails, rollThumbnails],
+  );
+
+  const previewTarget = exportPhotos.find(
+    ({ id }) => id === (pendingPhotoId ?? activePhotoId),
+  );
+  const previewFrameId = previewTarget?.rollFrameId;
+  const showingRollPreview =
+    !!previewFrameId && (!!pendingPhotoId || !positive);
+  const backgroundPreviewUrl = useBlobUrl(
+    showingRollPreview ? backgroundRollPreview : undefined,
+  );
+  const rollPreview = showingRollPreview
+    ? {
+        src:
+          rollThumbnails.get(pendingPhotoId ?? activePhotoId)?.src ||
+          savedRollPreviews?.get(previewFrameId) ||
+          backgroundPreviewUrl ||
+          temporaryRollPreview,
+        failed: !pendingPhotoId && !!conversion && 'error' in conversion,
+      }
+    : undefined;
 
   const exportFile = exportPhotos.find(({ id }) => id === activePhotoId)?.file;
   const exportActive = () => {
@@ -655,8 +771,9 @@ export function NegativeWorkspace({
   });
 
   const historyDisabled =
-    !photo ||
+    (!photo && !addToRoll) ||
     loading ||
+    batchBusy ||
     exporting ||
     !!editingCrop ||
     !!editingArea ||
@@ -725,14 +842,36 @@ export function NegativeWorkspace({
     'color-by-tone': colorByToneSection,
   } = adjustmentSections;
 
+  const filmControls = rollFrame && (
+    <RangeField
+      label="Frame brightness"
+      unit="EV"
+      min={-4}
+      max={4}
+      step={0.1}
+      value={adjustments.positiveBrightness ?? 0}
+      onValueChange={(positiveBrightness) =>
+        adjust({ positiveBrightness }, documentKey, 'Frame brightness')
+      }
+      interaction={editInteraction('Frame brightness')}
+      resetValue={0}
+      tooltip="Negative values darken the positive before tone mapping."
+    />
+  );
   return (
     <EditorWorkspace>
       {copySource && (
         <CopySettingsDialog
           sourceName={copySource.name}
-          settings={copySource.settings}
+          settings={
+            copyBalance
+              ? { ...copySource.settings, ...copyBalance }
+              : copySource.settings
+          }
+          colorBalanceStatus={copyBalanceStatus}
           disabledModules={copySource.disabledModules}
           rawSource={copySource.rawSource}
+          rollFrame={addToRoll}
           sampleControlled={copySource.sampleControlled}
           onCancel={() => setCopySource(null)}
           onCopy={(settings) => {
@@ -928,6 +1067,7 @@ export function NegativeWorkspace({
         loadingLabel={loadingLabel}
         onCancelLoading={onCancelLoading}
         draggingPhoto={draggingPhoto}
+        addToRoll={addToRoll}
         embeddedLabel={embeddedLabel}
         size={size}
         layer={layer}
@@ -935,6 +1075,7 @@ export function NegativeWorkspace({
         alphaMatte={alphaMatte}
         comparisonRaw={comparisonRaw}
         displayImage={displayImage}
+        rollPreview={rollPreview}
         positive={positive}
         comparisonSplit={comparisonSplit}
         embeddedSideLabel={embeddedSideLabel}
@@ -988,44 +1129,46 @@ export function NegativeWorkspace({
           className="max-h-[40vh] w-full shrink-0 md:max-h-none md:w-80"
         />
       )}
-      <PresetLibraryControls
-        subject="color settings"
-        builtinPresets={[defaultColorPreset]}
-        createCollection={() => new ColorPresetStore()}
-        toolbarHost={presetToolbarHost ?? null}
-        panelHost={presetPanelHost}
-        onBrowse={() => setPresetPanelOpen(true)}
-        onClose={() => setPresetPanelOpen(false)}
-        selectedPresetId={presetId ?? defaultColorPreset.id}
-        onSelectedPresetChange={selectPreset}
-        capture={(id, name) => ({
-          id,
-          name,
-          settings: snapshotColorSettings(adjustments),
-        })}
-        duplicate={(id, name, source) => ({ ...source, id, name })}
-        parse={parseColorPreset}
-        isModified={(preset) => {
-          if (!preset) return false;
-          const current = snapshotColorSettings(adjustments);
-          return (Object.keys(current) as (keyof ColorSettings)[]).some(
-            (field) => preset.settings[field] !== current[field],
-          );
-        }}
-        confirmApply={(preset) =>
-          replacesPhotoSamples(adjustments, preset.settings)
-        }
-        disabled={!activePhotoId || loading || exporting}
-        onApply={(preset) => {
-          adjust(preset.settings, documentKey, 'Apply preset', preset.id);
-        }}
-      />
+      {
+        <PresetLibraryControls
+          subject="color settings"
+          builtinPresets={[defaultColorPreset]}
+          createCollection={() => new ColorPresetStore()}
+          toolbarHost={presetToolbarHost ?? null}
+          panelHost={presetPanelHost}
+          onBrowse={() => setPresetPanelOpen(true)}
+          onClose={() => setPresetPanelOpen(false)}
+          selectedPresetId={presetId ?? defaultColorPreset.id}
+          onSelectedPresetChange={selectPreset}
+          capture={(id, name) => ({
+            id,
+            name,
+            settings: snapshotColorSettings(adjustments),
+          })}
+          duplicate={(id, name, source) => ({ ...source, id, name })}
+          parse={parseColorPreset}
+          isModified={(preset) => {
+            if (!preset) return false;
+            const current = snapshotColorSettings(adjustments);
+            return (Object.keys(current) as (keyof ColorSettings)[]).some(
+              (field) => preset.settings[field] !== current[field],
+            );
+          }}
+          confirmApply={(preset) =>
+            replacesPhotoSamples(adjustments, preset.settings)
+          }
+          disabled={!activePhotoId || loading || exporting}
+          onApply={(preset) => {
+            adjust(preset.settings, documentKey, 'Apply preset', preset.id);
+          }}
+        />
+      }
       <PhotoSidebar
         sections={{
           photo: (
             <PhotoInfoSection photo={photo} width={width} height={height} />
           ),
-          'raw-decoder': (
+          'raw-decoder': !rollFrame && (
             <RawDecoderSection
               rawFile={rawFile}
               embeddedPreviewType={embeddedPreviewType}
@@ -1044,8 +1187,18 @@ export function NegativeWorkspace({
               editInteraction={editInteraction}
             />
           ),
-          inversion: (
+          inversion: rollFrame ? (
+            <SidebarSection
+              id="process"
+              title="Negative Conversion"
+              icon={<Lightbulb />}
+              iconTone="primary"
+            >
+              {filmControls}
+            </SidebarSection>
+          ) : (
             <NegativeConversionSection
+              filmControls={filmControls}
               moduleSwitch={moduleSwitch}
               process={process}
               setProcess={setProcess}
@@ -1249,7 +1402,6 @@ export function NegativeWorkspace({
         displayCropTransform={displayCropTransform}
         croppedOverview={croppedOverview}
         positive={positive}
-        thumbnail={thumbnail}
         orientation={orientation}
         fit={fit}
         loading={loading}

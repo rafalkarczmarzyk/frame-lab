@@ -1,3 +1,5 @@
+import { confirmedRollFrame } from '../roll/confirmed-roll';
+import type { RollConversion } from '../../../../core/src/roll-development';
 import { useEffect, useMemo, useState } from 'react';
 import {
   defaultNegativeAdjustments,
@@ -18,6 +20,7 @@ export type RollThumbnail = { src: string; loading: boolean; failed: boolean };
 
 type Revision = {
   file: File;
+  conversion?: RollConversion;
   adjustments?: NegativeAdjustments;
   crop: CropSettings;
   orientation: PhotoOrientation;
@@ -31,6 +34,7 @@ type SavedThumbnail = { revision: Revision; src: string; failed: boolean };
 function matches(saved: SavedThumbnail | undefined, revision: Revision) {
   return (
     saved?.revision.file === revision.file &&
+    saved.revision.conversion === revision.conversion &&
     saved.revision.adjustments === revision.adjustments &&
     saved.revision.crop === revision.crop &&
     saved.revision.orientation === revision.orientation &&
@@ -48,6 +52,7 @@ function useThumbnailJob(
   save: React.Dispatch<React.SetStateAction<Map<string, SavedThumbnail>>>,
 ) {
   const file = revision?.file;
+  const conversion = revision?.conversion;
   const adjustments = revision?.adjustments;
   const crop = revision?.crop;
   const orientation = revision?.orientation;
@@ -86,6 +91,7 @@ function useThumbnailJob(
         new Map(previous).set(id, {
           revision: {
             file,
+            conversion,
             adjustments,
             crop,
             orientation,
@@ -106,6 +112,7 @@ function useThumbnailJob(
   }, [
     id,
     file,
+    conversion,
     adjustments,
     crop,
     orientation,
@@ -155,6 +162,7 @@ export function useRollThumbnails({
             id,
             {
               file,
+              conversion: confirmedRollFrame(file)?.conversion,
               adjustments:
                 frameAdjustments.get(id) ?? defaultNegativeAdjustments,
               crop: crops.get(id) ?? defaultCrop,
@@ -216,18 +224,22 @@ export function useRollThumbnails({
     save,
   );
 
-  return new Map<string, RollThumbnail>(
-    [...revisions].map(([id, revision]) => {
-      const current = saved.get(id);
-      const ready = matches(current, revision);
-      return [
-        id,
-        {
-          src: current?.src ?? '',
-          loading: !ready,
-          failed: ready && !!current?.failed,
-        },
-      ];
-    }),
+  return useMemo(
+    () =>
+      new Map<string, RollThumbnail>(
+        [...revisions].map(([id, revision]) => {
+          const current = saved.get(id);
+          const ready = matches(current, revision);
+          return [
+            id,
+            {
+              src: current?.src ?? '',
+              loading: !ready,
+              failed: ready && !!current?.failed,
+            },
+          ];
+        }),
+      ),
+    [revisions, saved],
   );
 }

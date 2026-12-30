@@ -1,3 +1,4 @@
+import { confirmedRollFrame } from '../roll/confirmed-roll';
 import type { AnalogMetadata } from './analog-export-metadata';
 import type { FrameCrop } from '../../../../core/src/frame-crop';
 import type { TiffCompression } from './export-tiff';
@@ -14,6 +15,7 @@ import {
 export interface NegativeRollExportPhoto {
   id: string;
   file: File;
+  resolveSource?: () => Promise<File>;
   orientation?: PhotoOrientation;
 }
 
@@ -30,7 +32,7 @@ export async function exportNegativeRoll(
   photos: readonly NegativeRollExportPhoto[],
   options: NegativeRollExportOptions,
   signal: AbortSignal,
-  onProgress: (completed: number, name: string) => void,
+  onProgress: (processed: number) => void,
 ) {
   const zip = new StoredZip();
   const names = new Set<string>();
@@ -38,12 +40,14 @@ export async function exportNegativeRoll(
   let completed = 0;
   for (const [index, photo] of photos.entries()) {
     signal.throwIfAborted();
-    onProgress(index, photo.file.name);
     const adjustments: NegativeAdjustments =
       options.adjustments.get(photo.id) ?? defaultNegativeAdjustments;
     try {
+      const file = photo.resolveSource
+        ? await photo.resolveSource()
+        : photo.file;
       const blob = await renderPhotoExport({
-        file: photo.file,
+        file,
         format: options.format,
         quality: options.quality / 100,
         compression: options.compression,
@@ -59,7 +63,7 @@ export async function exportNegativeRoll(
           photoExportName(
             photo.file.name,
             options.format,
-            !adjustments.bypassInversion,
+            !!confirmedRollFrame(file) || !adjustments.bypassInversion,
           ),
           names,
         ),
@@ -73,6 +77,7 @@ export async function exportNegativeRoll(
         `${photo.file.name}: ${cause instanceof Error ? cause.message : 'Export failed.'}`,
       );
     }
+    onProgress(index + 1);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
   signal.throwIfAborted();

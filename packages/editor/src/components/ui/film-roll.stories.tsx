@@ -1,3 +1,5 @@
+import { rollColors } from '../../../../core/src/roll-colors';
+import { RollColorDialog } from '@/features/roll/roll-color-dialog';
 import { Button } from './button';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -41,7 +43,7 @@ const meta = {
     height: { control: { type: 'range', min: 78, max: 312, step: 1 } },
     variant: {
       control: 'select',
-      options: ['film-base', 'emerald', 'gold', 'ivory', 'coral'],
+      options: rollColors,
     },
     photos: { control: false },
     onSelectPhoto: { control: false },
@@ -52,6 +54,38 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+export const RollSettings: Story = {
+  args: {
+    onRollSettings: () => {},
+    onClosePhoto: () => {},
+    closePhotoLabel: 'Remove from roll',
+  },
+};
+export const ChooseRollColor: Story = {
+  render: function ChooseRollColor(args) {
+    const [color, setColor] = useState(args.variant);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <FilmRoll
+          {...args}
+          variant={color}
+          onChooseColor={() => setOpen(true)}
+        />
+        {open && (
+          <RollColorDialog
+            value={color}
+            onClose={() => setOpen(false)}
+            onSelect={(value) => {
+              setColor(value);
+              setOpen(false);
+            }}
+          />
+        )}
+      </>
+    );
+  },
+};
 export const Compact: Story = { args: { height: 156 } };
 export const TwoPhotos: Story = { args: { photos: photos.slice(0, 2) } };
 export const LongRoll: Story = {
@@ -80,6 +114,14 @@ export const DifferentProportions: Story = {
   args: {
     photos: photos.filter((photo) => photo.id !== 'macro'),
     activePhotoId: 'portrait',
+  },
+};
+export const RotatedFrame: Story = {
+  args: {
+    photos: [
+      { ...photos[0]!, orientation: { quarterTurns: 1, mirrored: false } },
+    ],
+    activePhotoId: 'wildlife',
   },
 };
 export const BelowCanvas: Story = {
@@ -113,11 +155,9 @@ export const Coral: Story = { args: { variant: 'coral' } };
 export const ColorVariants: Story = {
   render: (args) => (
     <div className="space-y-7">
-      {(['film-base', 'emerald', 'gold', 'ivory', 'coral'] as const).map(
-        (variant) => (
-          <InteractiveRoll key={variant} {...args} variant={variant} />
-        ),
-      )}
+      {rollColors.map((variant) => (
+        <InteractiveRoll key={variant} {...args} variant={variant} />
+      ))}
     </div>
   ),
 };

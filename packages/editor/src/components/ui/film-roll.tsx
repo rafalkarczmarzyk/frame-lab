@@ -1,3 +1,4 @@
+import { useBlobUrl } from '@/hooks/use-blob-url';
 import {
   useEffect,
   useRef,
@@ -23,6 +24,7 @@ import './film-roll.css';
 export interface FilmRollPhoto {
   id: string;
   src: string;
+  blob?: Blob;
   name: string;
   orientation?: PhotoOrientation;
   saved?: boolean;
@@ -30,11 +32,55 @@ export interface FilmRollPhoto {
   thumbnailStatus?: 'loading' | 'failed';
 }
 
+function FilmRollImage({
+  photo,
+  missingThumbnailLabel,
+}: {
+  photo: FilmRollPhoto;
+  missingThumbnailLabel?: string;
+}) {
+  const blobUrl = useBlobUrl(photo.blob);
+  const src = blobUrl || photo.src;
+  return (
+    <span className="film-roll-photo" data-status={photo.thumbnailStatus}>
+      <img
+        src={src || undefined}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={orientedImageStyle(photo.orientation)}
+      />
+      {!src && missingThumbnailLabel && photo.thumbnailStatus !== 'loading' && (
+        <span className="film-roll-thumbnail-status">
+          {missingThumbnailLabel}
+        </span>
+      )}
+      {photo.thumbnailStatus && (
+        <span className="film-roll-thumbnail-status">
+          {photo.thumbnailStatus === 'loading' ? (
+            <LoaderCircle
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : (
+            <CircleAlert aria-hidden="true" />
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export interface FilmRollProps {
   photos: readonly FilmRollPhoto[];
   activePhotoId?: string;
   onSelectPhoto?: (id: string) => void;
   onClosePhoto?: (id: string) => void;
+  closePhotoLabel?: string;
+  onRollSettings?: () => void;
+  onChooseColor?: () => void;
+  previewOnly?: boolean;
+  missingThumbnailLabel?: string;
   /** Reference height for film artwork; cassetteScale adjusts the shell independently. */
   height?: number;
   /** Scale the cassette independently while preserving film frame size. */
@@ -51,6 +97,11 @@ export function FilmRoll({
   activePhotoId,
   onSelectPhoto,
   onClosePhoto,
+  closePhotoLabel = 'Close photo',
+  onRollSettings,
+  onChooseColor,
+  previewOnly = false,
+  missingThumbnailLabel,
   height = 180,
   cassetteScale = 0.9,
   className,
@@ -179,7 +230,7 @@ export function FilmRoll({
 
   useEffect(() => {
     const roll = rollRef.current;
-    if (!roll) return;
+    if (!roll || previewOnly) return;
 
     function scrollFilm(event: WheelEvent) {
       if (
@@ -212,7 +263,7 @@ export function FilmRoll({
     // vertical wheel movement without also scrolling the surrounding page.
     roll.addEventListener('wheel', scrollFilm, { passive: false });
     return () => roll.removeEventListener('wheel', scrollFilm);
-  }, []);
+  }, [previewOnly]);
 
   useEffect(() => {
     const roll = rollRef.current;
@@ -230,6 +281,7 @@ export function FilmRoll({
     <div
       className={cn(
         'film-roll',
+        previewOnly && 'film-roll-preview',
         renderPhotoActions && 'film-roll-with-actions',
         className,
       )}
@@ -245,11 +297,32 @@ export function FilmRoll({
         } as CSSProperties
       }
     >
-      <FilmRollStart
-        className="film-roll-start"
-        variant={variant}
-        exposures={photos.length}
-      />
+      <div className="film-roll-start">
+        {onRollSettings || onChooseColor ? (
+          <button
+            type="button"
+            className="film-roll-cassette-button"
+            aria-label={onRollSettings ? 'Roll settings' : 'Choose roll color'}
+            aria-haspopup={
+              !onRollSettings && onChooseColor ? 'dialog' : undefined
+            }
+            disabled={disabled}
+            onClick={onRollSettings ?? onChooseColor}
+          >
+            <FilmRollStart
+              className="h-full w-full"
+              variant={variant}
+              exposures={photos.length}
+            />
+          </button>
+        ) : (
+          <FilmRollStart
+            className="h-full w-full"
+            variant={variant}
+            exposures={photos.length}
+          />
+        )}
+      </div>
       <div
         ref={rollRef}
         className="film-roll-viewport"
@@ -285,6 +358,7 @@ export function FilmRoll({
               <button
                 type="button"
                 disabled={disabled}
+                tabIndex={previewOnly ? -1 : undefined}
                 className="film-roll-frame"
                 aria-label={`Photo ${index + 1}: ${photo.name}`}
                 aria-pressed={photo.id === activePhotoId}
@@ -301,30 +375,10 @@ export function FilmRoll({
                 }
                 onClick={() => onSelectPhoto?.(photo.id)}
               >
-                <span
-                  className="film-roll-photo"
-                  data-status={photo.thumbnailStatus}
-                >
-                  <img
-                    src={photo.src || undefined}
-                    alt=""
-                    draggable={false}
-                    decoding="async"
-                    style={orientedImageStyle(photo.orientation)}
-                  />
-                  {photo.thumbnailStatus && (
-                    <span className="film-roll-thumbnail-status">
-                      {photo.thumbnailStatus === 'loading' ? (
-                        <LoaderCircle
-                          className="animate-spin motion-reduce:animate-none"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <CircleAlert aria-hidden="true" />
-                      )}
-                    </span>
-                  )}
-                </span>
+                <FilmRollImage
+                  photo={photo}
+                  missingThumbnailLabel={missingThumbnailLabel}
+                />
                 {(photo.saved || photo.dirty) && (
                   <Tooltip
                     content={
@@ -349,8 +403,8 @@ export function FilmRoll({
               {onClosePhoto && (
                 <IconButton
                   className="film-roll-close"
-                  label={`Close photo: ${photo.name}`}
-                  tooltip="Close photo"
+                  label={`${closePhotoLabel}: ${photo.name}`}
+                  tooltip={closePhotoLabel}
                   disabled={disabled}
                   onPointerDown={(event) => {
                     suppressClickRef.current = false;

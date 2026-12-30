@@ -45,7 +45,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The production photo loader: a centered card with a rotating 36 px spinner. Positioned absolutely inside its nearest positioned parent, without moving the underlying UI. Uses the shared glass material; reduced motion stops rotation. Edit this component to refine the loader used by the application. StartupRedesign/LoadingPreview shows the same component inside the full interface.',
+          'The production photo loader: a centered card with a progress bar for measurable batches or a rotating 36 px spinner for other operations. Positioned absolutely inside its nearest positioned parent, without moving the underlying UI. Uses the shared glass material; reduced motion stops rotation. Edit this component to refine the loader used by the application. StartupRedesign/LoadingPreview shows the same component inside the full interface.',
       },
     },
   },
@@ -69,12 +69,32 @@ export const OnPhoto: Story = {
   ),
 };
 export const Cancellable: Story = {
-  args: { label: 'Adding photos · 3 of 12', onCancel: () => {} },
+  args: { label: 'Opening photo…', onCancel: () => {} },
   render: (args) => (
     <PreviewSurface photo>
       <PhotoLoadingIndicator {...args} />
     </PreviewSurface>
   ),
+};
+export const ImportProgress: Story = {
+  ...Cancellable,
+  args: {
+    label: 'Adding photos · 3 of 12',
+    progress: { done: 3, total: 12 },
+    onCancel: () => {},
+  },
+};
+export const RollExportProgress: Story = {
+  ...Cancellable,
+  args: {
+    label: 'Exporting roll · 18 of 36 processed',
+    progress: { done: 18, total: 36 },
+    onCancel: () => {},
+  },
+};
+export const SavingRoll: Story = {
+  ...Cancellable,
+  args: { label: 'Saving roll · 240 MB…', onCancel: () => {} },
 };
 export const Narrow: Story = {
   render: (args) => (

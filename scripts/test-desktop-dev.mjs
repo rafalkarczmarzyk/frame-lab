@@ -10,9 +10,7 @@ import { assertDesktopTestEnvironment } from './desktop-test-environment.mjs';
 
 assertDesktopTestEnvironment(process.platform, process.env);
 const profile = await mkdtemp(join(tmpdir(), 'framelab-live-preview-'));
-const uiFile = resolve(
-  'packages/editor/src/features/photo/empty-workspace.tsx',
-);
+const uiFile = resolve('packages/editor/src/features/start/start-screen.tsx');
 const preloadFile = resolve('apps/desktop/preload.cjs');
 const originals = new Map(
   await Promise.all(
@@ -45,7 +43,7 @@ async function connect(index) {
   browser = await chromium.connectOverCDP(urls[index]);
   const page = browser.contexts()[0].pages()[0];
   await expect(
-    page.getByRole('heading', { name: 'Drop photos here' }),
+    page.getByText('Drop scans anywhere on this screen to create a roll'),
   ).toBeVisible({ timeout: 60000 });
   expect(page.url()).toMatch(/^http:\/\/127\.0\.0\.1:3001\//);
   expect(
@@ -81,10 +79,15 @@ try {
   });
   await edit(
     uiFile,
-    originals.get(uiFile).replace('Drop photos here', 'Live preview works'),
+    originals
+      .get(uiFile)
+      .replace(
+        'Drop scans anywhere on this screen to create a roll',
+        'Live preview works',
+      ),
   );
   await expect(
-    page.getByRole('heading', { name: 'Live preview works' }),
+    page.getByText('Live preview works', { exact: false }),
   ).toBeVisible({ timeout: 30000 });
   expect(await page.evaluate(() => window.__framelabHmrSentinel)).toBe(
     'preserved',
@@ -92,7 +95,7 @@ try {
   expect(urls).toHaveLength(1);
   await restore(uiFile);
   await expect(
-    page.getByRole('heading', { name: 'Drop photos here' }),
+    page.getByText('Drop scans anywhere on this screen to create a roll'),
   ).toBeVisible({ timeout: 30000 });
   await edit(preloadFile, originals.get(preloadFile) + '\nfunction (\n');
   await expect
@@ -100,7 +103,7 @@ try {
     .toBe(true);
   expect(urls).toHaveLength(1);
   await expect(
-    page.getByRole('heading', { name: 'Drop photos here' }),
+    page.getByText('Drop scans anywhere on this screen to create a roll'),
   ).toBeVisible();
   await restore(preloadFile);
   page = await connect(1);

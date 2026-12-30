@@ -78,6 +78,16 @@
   --color-film-coral-light: #e7b29a;
   --color-film-coral-mid: #c88870;
   --color-film-coral-end: #965e4c;
+  --color-film-roll-amber: #e6a351;
+  --color-film-roll-terracotta: #d9795b;
+  --color-film-roll-rose: #d895a9;
+  --color-film-roll-plum: #ae84b9;
+  --color-film-roll-lavender: #b8a7dd;
+  --color-film-roll-slate: #90a4bf;
+  --color-film-roll-sky: #82bce0;
+  --color-film-roll-teal: #65b9b3;
+  --color-film-roll-olive: #a9b271;
+  --color-film-roll-silver: #b9bec5;
   --color-film-ink: #172019;
   --color-film-light-core: #fff3cf;
   --color-film-photo-base: #000000;
@@ -109,6 +119,106 @@
     in srgb,
     var(--color-film-base) 65%,
     var(--color-emulsion)
+  );
+  --film-roll-amber-light: color-mix(
+    in srgb,
+    var(--color-film-roll-amber) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-amber-end: color-mix(
+    in srgb,
+    var(--color-film-roll-amber) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-terracotta-light: color-mix(
+    in srgb,
+    var(--color-film-roll-terracotta) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-terracotta-end: color-mix(
+    in srgb,
+    var(--color-film-roll-terracotta) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-rose-light: color-mix(
+    in srgb,
+    var(--color-film-roll-rose) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-rose-end: color-mix(
+    in srgb,
+    var(--color-film-roll-rose) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-plum-light: color-mix(
+    in srgb,
+    var(--color-film-roll-plum) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-plum-end: color-mix(
+    in srgb,
+    var(--color-film-roll-plum) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-lavender-light: color-mix(
+    in srgb,
+    var(--color-film-roll-lavender) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-lavender-end: color-mix(
+    in srgb,
+    var(--color-film-roll-lavender) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-slate-light: color-mix(
+    in srgb,
+    var(--color-film-roll-slate) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-slate-end: color-mix(
+    in srgb,
+    var(--color-film-roll-slate) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-sky-light: color-mix(
+    in srgb,
+    var(--color-film-roll-sky) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-sky-end: color-mix(
+    in srgb,
+    var(--color-film-roll-sky) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-teal-light: color-mix(
+    in srgb,
+    var(--color-film-roll-teal) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-teal-end: color-mix(
+    in srgb,
+    var(--color-film-roll-teal) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-olive-light: color-mix(
+    in srgb,
+    var(--color-film-roll-olive) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-olive-end: color-mix(
+    in srgb,
+    var(--color-film-roll-olive) 80%,
+    var(--color-film-ink)
+  );
+  --film-roll-silver-light: color-mix(
+    in srgb,
+    var(--color-film-roll-silver) 62%,
+    var(--color-porcelain)
+  );
+  --film-roll-silver-end: color-mix(
+    in srgb,
+    var(--color-film-roll-silver) 80%,
+    var(--color-film-ink)
   );
   --control-height: 36px;
   --button-icon-size: 14px;
@@ -227,6 +337,7 @@
   --header-base: var(--app-base);
   --sidebar-base: var(--app-base);
   --workspace-base: var(--surface-workspace);
+  --start-screen-base: var(--workspace-base);
   --section-photo: var(--color-turquoise);
   --section-caption: var(--color-rose-brown);
   --section-typography: var(--color-violet);
@@ -438,6 +549,7 @@
   --surface-base: var(--color-light-base);
   --surface-raised: var(--color-light-panel);
   --surface-workspace: var(--color-light-workspace);
+  --start-screen-base: var(--surface-raised);
   --surface-text: var(--color-light-ink);
   --accent-color: var(--color-light-accent);
   --tone-accent-hover: var(--color-light-accent-hover);
@@ -467,6 +579,7 @@
   --color-header-base: var(--header-base);
   --color-sidebar-base: var(--sidebar-base);
   --color-workspace-base: var(--workspace-base);
+  --color-start-screen-base: var(--start-screen-base);
   --color-container-settings-base: var(--container-settings-base);
   --color-container-settings-border: var(--container-settings-border);
   --color-layer-preview-base: var(--layer-preview-base);
@@ -1115,6 +1228,56 @@
     var(--color-violet),
     var(--color-crimson)
   );
+}
+
+.glass-progress {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--slider-track);
+  box-shadow: var(--slider-track-shadow);
+}
+.glass-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background:
+    linear-gradient(to bottom, var(--tone-thumb-glass), transparent),
+    linear-gradient(
+        135deg,
+        var(--slider-fill-highlight) 25%,
+        var(--slider-fill) 25% 50%,
+        var(--slider-fill-highlight) 50% 75%,
+        var(--slider-fill) 75%
+      )
+      0 0 / 12px 12px;
+  animation: glass-progress-stripes 700ms linear infinite;
+  transition: width 180ms ease-out;
+}
+.glass-progress[data-complete='true'] .glass-progress-fill {
+  animation: none;
+}
+@keyframes glass-progress-stripes {
+  to {
+    background-position:
+      0 0,
+      12px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-progress-fill {
+    animation: none;
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-progress {
+    outline: 1px solid CanvasText;
+  }
+  .glass-progress-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+    animation: none;
+  }
 }
 
 /* Shared switch material: colors derive exclusively from semantic UI roles. */

@@ -1,11 +1,16 @@
 import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
 import { assertDesktopTestEnvironment } from './desktop-test-environment.mjs';
+import { stopDesktopSmoke } from './stop-desktop-smoke.mjs';
 import {
   checkPhotoWorkflow,
-  prepareRawExport,
+  discardRoll,
   verifyRawTiff,
 } from '../tests/photo-workflow.mjs';
+import {
+  chooseDesktopSavePath,
+  saveAndReopenDesktopRoll,
+} from '../tests/desktop-roll-workflow.mjs';
 import { verifyDesktopLicenseReader } from './desktop-license-reader.mjs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -73,12 +78,10 @@ try {
   await checkPhotoWorkflow(page, () => resize(970, 660), {
     dispatchZoomKey: process.platform === 'darwin',
   });
+  await discardRoll(page);
+  const exportButton = await saveAndReopenDesktopRoll(app, page, profile);
   const output = join(profile, 'raw-output.tif');
-  await app.evaluate(({ dialog }, filePath) => {
-    // Keep the real IPC and file-writing path, replacing only the OS picker.
-    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
-  }, output);
-  const exportButton = await prepareRawExport(page);
+  await chooseDesktopSavePath(app, output);
   await exportButton.click();
   await expect
     .poll(
@@ -103,16 +106,8 @@ try {
         timeout: 10_000,
       });
     }
-  } else if (app) {
-    // The smoke profile can contain unsaved edits after rotating the RAW.
-    // Exit the isolated process without opening the interactive close prompt.
-    const closed = app.waitForEvent('close', { timeout: 15_000 });
-    await app
-      .evaluate(({ app }) => {
-        setImmediate(() => app.exit(0));
-      })
-      .catch(() => app.process().kill());
-    await closed;
+  } else {
+    await stopDesktopSmoke(app);
   }
   if (mounted) execFileSync('hdiutil', ['detach', mount]);
   await rm(profile, {

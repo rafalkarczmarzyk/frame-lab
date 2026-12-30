@@ -9,7 +9,11 @@ import {
   ScrollText,
   X,
 } from 'lucide-react';
-import { appVersion as version, appBuild } from '@/lib/build-info';
+import {
+  appVersion as version,
+  appBuild,
+  appCopyright,
+} from '@/lib/build-info';
 import { GitHubMark } from '@/components/brand/github-mark';
 import { FrameLabLogo } from '@/components/brand/frame-lab-logo';
 import { Button } from '@/components/ui/button';
@@ -189,7 +193,7 @@ export function AboutSplash({ onClose }: { onClose: () => void }) {
           </div>
           <footer className="space-y-3">
             <p className="text-[11px] leading-5 text-content-secondary">
-              © 2026 Rafał Karczmarzyk
+              {appCopyright}
               <br />
               GPL-3.0-or-later · No warranty
             </p>

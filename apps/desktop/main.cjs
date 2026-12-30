@@ -14,8 +14,19 @@ const {
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
-const { readFile } = require('node:fs/promises');
+const {
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
+const {
+  readProject,
+  registerRollProjectIpc,
+} = require('./roll-project-ipc.cjs');
 const { registerRawIpc } = require('./raw-ipc.cjs');
 const { requestUpdate } = require('./update-check.cjs');
 const { startupWindowGeometry } = require('./window-geometry.cjs');
@@ -27,7 +38,7 @@ const userData = profile || path.join(app.getPath('appData'), 'FrameLab');
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
 const recentPhotosFile = path.join(userData, 'recent-photos.json');
-const recentPhotosLimit = 10;
+const recentFilesLimit = 20;
 const isPhotoPath = (pathname) =>
   typeof pathname === 'string' &&
   path.isAbsolute(pathname) &&
@@ -35,17 +46,28 @@ const isPhotoPath = (pathname) =>
     pathname,
   );
 
-function readRecentPhotos() {
+function readRecentFiles() {
   try {
     const stored = JSON.parse(fs.readFileSync(recentPhotosFile, 'utf8'));
     if (Array.isArray(stored))
-      return [...new Set(stored.filter(isPhotoPath))].slice(
-        0,
-        recentPhotosLimit,
-      );
+      return stored
+        .flatMap((entry) => {
+          if (isPhotoPath(entry))
+            return [{ id: entry, kind: 'scan', openedAt: 0 }];
+          if (
+            typeof entry?.id === 'string' &&
+            path.isAbsolute(entry.id) &&
+            (entry.kind === 'roll' ||
+              (entry.kind === 'scan' && isPhotoPath(entry.id))) &&
+            Number.isFinite(entry.openedAt)
+          )
+            return [entry];
+          return [];
+        })
+        .slice(0, recentFilesLimit);
   } catch (error) {
     if (error.code !== 'ENOENT')
-      console.warn('Could not read recent photos.', error.code);
+      console.warn('Could not read recent files.', error.code);
   }
   return [];
 }
@@ -73,6 +95,8 @@ const {
   ColorPresetFiles,
   ConfigFile,
   PhotoEditFiles,
+  jpegPreviewSchema,
+  parsePhotoEditFile,
   themeOptions,
   photoLimits,
 } = require('./preset-files.cjs');
@@ -110,19 +134,130 @@ function trusted(event) {
 }
 app.whenReady().then(async () => {
   await configuration.load();
-  let recentPhotos = readRecentPhotos();
+  let recentFiles = readRecentFiles();
   const openedFromRecent = new Set();
-  const setRecentPhotos = (next) => {
-    if (
-      next.length === recentPhotos.length &&
-      next.every((photo, index) => photo === recentPhotos[index])
-    )
-      return;
+  const setRecentFiles = (next) => {
     writeRecentPhotos(next);
-    recentPhotos = next;
+    recentFiles = next;
     updateApplicationMenu();
+    window?.webContents.send('recent-files-changed');
   };
+  const pruneRecentFiles = async () => {
+    const checked = await Promise.all(
+      recentFiles.map(async (entry) => {
+        try {
+          return (await fs.promises.stat(entry.id)).isFile()
+            ? undefined
+            : entry;
+        } catch (error) {
+          return error.code === 'ENOENT' || error.code === 'ENOTDIR'
+            ? entry
+            : undefined;
+        }
+      }),
+    );
+    const missing = new Set(checked.filter(Boolean));
+    const remaining = recentFiles.filter((entry) => !missing.has(entry));
+    if (remaining.length === recentFiles.length) return;
+    try {
+      setRecentFiles(remaining);
+    } catch (error) {
+      console.warn('Could not remove unavailable recent files.', error.code);
+    }
+  };
+  const rememberFile = (
+    pathname,
+    kind,
+    previewKey,
+    renamedFrom,
+    openedRoll = false,
+  ) => {
+    const id = path.normalize(pathname);
+    const now = Date.now();
+    const existing = recentFiles.find(
+      (entry) => entry.id === (renamedFrom ?? id),
+    );
+    try {
+      setRecentFiles(
+        [
+          {
+            id,
+            kind,
+            openedAt: now,
+            previewKey,
+            rollOpenedAt: openedRoll ? now : existing?.rollOpenedAt,
+          },
+          ...recentFiles.filter(
+            (entry) => entry.id !== id && entry.id !== renamedFrom,
+          ),
+        ].slice(0, recentFilesLimit),
+      );
+    } catch (error) {
+      console.warn('Could not save recent files.', error.code);
+    }
+  };
+  const calibrationDirectory = path.join(dataDirectory, 'calibrations');
+  function calibrationPath(event, name) {
+    if (
+      !trusted(event) ||
+      typeof name !== 'string' ||
+      !/^calibration-[a-zA-Z0-9-]{1,40}-[a-f0-9]{64}\.[a-z0-9]{1,8}$/u.test(
+        name,
+      )
+    )
+      throw Error('Invalid calibration file request.');
+    return path.join(calibrationDirectory, name);
+  }
+  ipcMain.handle('calibration-file-write', async (event, name, bytes) => {
+    const target = calibrationPath(event, name);
+    if (
+      !(bytes instanceof ArrayBuffer) ||
+      !bytes.byteLength ||
+      bytes.byteLength > photoLimits.MAX_FILE_BYTES
+    )
+      throw Error('Invalid calibration scan size.');
+    await mkdir(calibrationDirectory, { recursive: true });
+    const temporary = target + '.' + randomUUID() + '.tmp';
+    try {
+      await writeFile(temporary, Buffer.from(bytes), {
+        flag: 'wx',
+        mode: 0o600,
+      });
+      await rename(temporary, target);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  });
+  ipcMain.handle('calibration-file-read', async (event, name) => {
+    const target = calibrationPath(event, name);
+    const info = await stat(target);
+    if (!info.isFile() || info.size > photoLimits.MAX_FILE_BYTES)
+      throw Error('Invalid calibration scan size.');
+    return readFile(target);
+  });
+  ipcMain.handle('calibration-file-remove', async (event, name) => {
+    await rm(calibrationPath(event, name), { force: true });
+  });
   const rawAvailable = registerRawIpc(trusted, photoLimits);
+  registerRollProjectIpc({
+    ipcMain,
+    dialog,
+    trusted,
+    getWindow: () => window,
+    isPhotoPath,
+    isSelectedRecentPhoto: (pathname) => openedFromRecent.has(pathname),
+    isRecentRoll: (id) =>
+      recentFiles.some((entry) => entry.id === id && entry.kind === 'roll'),
+    rememberRoll: (pathname, projectId, renamedFrom, openedRoll) =>
+      rememberFile(
+        pathname,
+        'roll',
+        `roll:${projectId}`,
+        renamedFrom && path.normalize(renamedFrom),
+        openedRoll,
+      ),
+    projectDirectory: path.join(dataDirectory, 'Rolls'),
+  });
   const photoEditRequest =
     (handler) =>
     (event, ...args) => {
@@ -130,36 +265,90 @@ app.whenReady().then(async () => {
       return handler(event.sender.id, ...args);
     };
   const editStorage = () => configuration.snapshot().config.editStorage;
-  const registerPhoto = async (owner, pathname) => {
+  const registerPhoto = async (owner, pathname, remember = true) => {
     const photo = await photoEditFiles.register(owner, pathname);
-    const source = path.normalize(pathname);
-    try {
-      setRecentPhotos(
-        [source, ...recentPhotos.filter((recent) => recent !== source)].slice(
-          0,
-          recentPhotosLimit,
-        ),
-      );
-    } catch (error) {
-      console.warn('Could not save recent photos.', error.code);
-    }
+    if (remember) rememberFile(pathname, 'scan', `scan:path:${photo.identity}`);
     return photo;
   };
   ipcMain.handle('photo-edits-register', photoEditRequest(registerPhoto));
   ipcMain.handle('raw-available', (event) => trusted(event) && rawAvailable);
   ipcMain.handle(
     'recent-photo-register',
-    photoEditRequest((owner, pathname) => {
+    photoEditRequest((owner, pathname, remember) => {
       if (!openedFromRecent.has(pathname))
         throw Error('This recent photo was not selected.');
-      return registerPhoto(owner, pathname);
+      return registerPhoto(owner, pathname, remember);
+    }),
+  );
+  ipcMain.handle(
+    'recent-files-list',
+    photoEditRequest(async () => {
+      await pruneRecentFiles();
+      return recentFiles.map((entry) => ({
+        ...entry,
+        name: path.basename(entry.id),
+        location: path.dirname(entry.id),
+      }));
+    }),
+  );
+  ipcMain.handle(
+    'recent-files-preview',
+    photoEditRequest(async (owner, id) => {
+      const entry = recentFiles.find((item) => item.id === id);
+      if (!entry) return { frames: [] };
+      if (entry.kind === 'roll') {
+        const project = await readProject(entry.id);
+        const previews = new Map(
+          project.previewFit === 'contain' && Array.isArray(project.previews)
+            ? project.previews.map((item) => [item?.frameId, item?.jpeg])
+            : [],
+        );
+        return {
+          frameCount: project.frames.length,
+          rollColor: project.rollColor,
+          rollName: project.name,
+          frames: project.frames.map(({ id, source }) => {
+            const jpeg = jpegPreviewSchema.safeParse(previews.get(id));
+            return {
+              id,
+              name: source.name,
+              src: jpeg.success ? jpeg.data : '',
+            };
+          }),
+        };
+      }
+      const { token } = await photoEditFiles.register(owner, entry.id);
+      try {
+        const stored = await photoEditFiles.read(owner, token, editStorage());
+        const edits = stored && parsePhotoEditFile(stored.source);
+        const src =
+          edits?.previewFit === 'contain' ? edits.previewJpeg : undefined;
+        return src
+          ? { frames: [{ name: path.basename(entry.id), src }] }
+          : { frames: [], edits: edits?.edits };
+      } finally {
+        photoEditFiles.release(owner, token);
+      }
+    }),
+  );
+  ipcMain.handle(
+    'recent-files-remove',
+    photoEditRequest((_owner, id) => {
+      setRecentFiles(
+        id === undefined ? [] : recentFiles.filter((entry) => entry.id !== id),
+      );
     }),
   );
   ipcMain.handle(
     'recent-photo-read',
     photoEditRequest(async (_owner, pathname) => {
-      if (!openedFromRecent.has(pathname))
-        throw Error('This recent photo was not selected.');
+      if (
+        !recentFiles.some(
+          (entry) => entry.id === pathname && entry.kind === 'scan',
+        )
+      )
+        throw Error('This recent photo is unavailable.');
+      openedFromRecent.add(pathname);
       try {
         const info = await fs.promises.stat(pathname);
         if (
@@ -224,7 +413,6 @@ app.whenReady().then(async () => {
             'exportQuality',
             'removeMetadata',
             'historyLimit',
-            'editStorage',
             'rememberWindow',
             'checkUpdatesAtStartup',
           ].includes(key),
@@ -251,12 +439,6 @@ app.whenReady().then(async () => {
     configurationInitialized = true;
     syncViewMenu(result.config);
     return result;
-  });
-  ipcMain.handle('photo-edits-open-folder', async (event) => {
-    if (!trusted(event)) throw Error('Untrusted photo edit request.');
-    await fs.promises.mkdir(photoEditDirectory, { recursive: true });
-    const error = await shell.openPath(photoEditDirectory);
-    if (error) throw Error(error);
   });
   ipcMain.handle('configuration-reveal', (event) => {
     if (!trusted(event)) throw Error('Untrusted configuration request.');
@@ -405,6 +587,10 @@ app.whenReady().then(async () => {
     },
   });
   window.once('ready-to-show', () => window.show());
+  if (process.platform !== 'darwin') {
+    window.on('enter-full-screen', () => window.setMenuBarVisibility(false));
+    window.on('leave-full-screen', () => window.setMenuBarVisibility(true));
+  }
   let geometryTimer;
   let closing = false;
   let editCommandsReady = false;
@@ -430,17 +616,16 @@ app.whenReady().then(async () => {
     )
       return;
     const menu = Menu.getApplicationMenu();
-    for (const id of [
-      'save-photo-edits',
-      'import-photo-edits',
-      'export-photo-edits',
-      'clear-photo-edits',
-    ]) {
+    const saveRoll = menu?.getMenuItemById('save-photo-edits');
+    if (saveRoll) saveRoll.enabled = state.active;
+    const clearEdits = menu?.getMenuItemById('clear-photo-edits');
+    if (clearEdits) clearEdits.enabled = state.active;
+    const importEdits = menu?.getMenuItemById('import-photo-edits');
+    if (importEdits) importEdits.enabled = state.canImport === true;
+    for (const id of ['film-roll-settings', 'close-film-roll']) {
       const item = menu?.getMenuItemById(id);
-      if (item) item.enabled = state.active;
+      if (item) item.enabled = state.roll === true;
     }
-    const saveAll = menu?.getMenuItemById('save-all-photo-edits');
-    if (saveAll) saveAll.enabled = state.dirty;
   });
   const saveGeometry = () => {
     if (
@@ -487,6 +672,8 @@ app.whenReady().then(async () => {
       url === 'https://github.com/rafalkarczmarzyk/frame-lab' ||
       url ===
         'https://github.com/rafalkarczmarzyk/frame-lab/blob/master/CHANGELOG.md' ||
+      url ===
+        'https://github.com/rafalkarczmarzyk/frame-lab/blob/master/docs/USER_GUIDE.md' ||
       /^https:\/\/github\.com\/rafalkarczmarzyk\/frame-lab\/releases\/tag\/[\w.-]+$/u.test(
         url,
       )
@@ -556,9 +743,7 @@ app.whenReady().then(async () => {
   };
   const updateApplicationMenu = () => {
     const previous = Menu.getApplicationMenu();
-    const recentPhotoNames = recentPhotos.map((pathname) =>
-      path.basename(pathname),
-    );
+
     const { theme, showFilmRoll } = configuration.snapshot().config;
     const menu = Menu.buildFromTemplate([
       {
@@ -587,20 +772,28 @@ app.whenReady().then(async () => {
         label: 'File',
         submenu: [
           {
-            label: 'Open photos…',
+            label: 'Create roll',
+            accelerator: 'CmdOrCtrl+N',
+            click: () => command('new-roll'),
+          },
+          {
+            label: 'Open roll…',
             accelerator: 'CmdOrCtrl+O',
-            click: () => command('open'),
+            click: () => command('open-roll'),
           },
           {
             label: 'Open Recent',
             submenu: [
-              ...recentPhotos.map((pathname, index) => ({
-                label: (recentPhotoNames.indexOf(recentPhotoNames[index]) ===
-                recentPhotoNames.lastIndexOf(recentPhotoNames[index])
-                  ? recentPhotoNames[index]
-                  : `${recentPhotoNames[index]} (${path.dirname(pathname)})`
+              ...recentFiles.map(({ id }) => ({
+                label: (recentFiles.some(
+                  (entry) =>
+                    entry.id !== id &&
+                    path.basename(entry.id) === path.basename(id),
+                )
+                  ? `${path.basename(id)} (${path.dirname(id)})`
+                  : path.basename(id)
                 ).replaceAll('&', '&&'),
-                toolTip: pathname,
+                toolTip: id,
                 click: () => {
                   if (
                     !editCommandsReady ||
@@ -608,20 +801,19 @@ app.whenReady().then(async () => {
                     window.webContents.isCrashed()
                   )
                     return;
-                  openedFromRecent.add(pathname);
-                  window.webContents.send('open-recent-photo', pathname);
+                  window.webContents.send('open-recent-file', id);
                 },
               })),
-              ...(recentPhotos.length ? [{ type: 'separator' }] : []),
+              ...(recentFiles.length ? [{ type: 'separator' }] : []),
               {
                 label: 'Clear Recent',
-                enabled: recentPhotos.length > 0,
+                enabled: recentFiles.length > 0,
                 click: () => {
                   try {
-                    setRecentPhotos([]);
+                    setRecentFiles([]);
                   } catch {
                     dialog.showErrorBox(
-                      'Could not clear recent photos',
+                      'Could not clear recent files',
                       'Check that FrameLab can write to its profile folder and try again.',
                     );
                   }
@@ -631,29 +823,22 @@ app.whenReady().then(async () => {
           },
           {
             id: 'save-photo-edits',
-            label: 'Save edits',
+            label: 'Save roll',
             accelerator: 'CmdOrCtrl+S',
             enabled: false,
             click: () => command('save-edits'),
           },
           {
-            id: 'save-all-photo-edits',
-            label: 'Save all edits',
-            accelerator: 'CmdOrCtrl+Shift+S',
+            id: 'film-roll-settings',
+            label: 'Roll settings…',
             enabled: false,
-            click: () => command('save-all-edits'),
+            click: () => command('roll-settings'),
           },
           {
             id: 'import-photo-edits',
-            label: 'Import edits…',
+            label: 'Import old geometry and metadata…',
             enabled: false,
             click: () => command('import-edits'),
-          },
-          {
-            id: 'export-photo-edits',
-            label: 'Export edits…',
-            enabled: false,
-            click: () => command('export-edits'),
           },
           {
             label: 'Export…',
@@ -661,6 +846,12 @@ app.whenReady().then(async () => {
             click: () => command('export'),
           },
           { type: 'separator' },
+          {
+            id: 'close-film-roll',
+            label: 'Close roll…',
+            enabled: false,
+            click: () => command('close-roll'),
+          },
           { role: 'close' },
         ],
       },
@@ -746,10 +937,10 @@ app.whenReady().then(async () => {
       },
     ]);
     for (const id of [
+      'film-roll-settings',
+      'close-film-roll',
       'save-photo-edits',
-      'save-all-photo-edits',
       'import-photo-edits',
-      'export-photo-edits',
       'clear-photo-edits',
       'edit-undo',
       'edit-redo',

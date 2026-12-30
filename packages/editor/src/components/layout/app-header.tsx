@@ -1,3 +1,4 @@
+import type { RecentFile } from '@/lib/recent-files';
 import { SettingsDialog } from '@/features/settings/settings-dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { platform as platformServices } from '@/lib/platform';
@@ -39,6 +40,11 @@ export function AppHeader({
   fileMenuItems,
   editMenu,
   viewMenuItems,
+  showToolbar = true,
+  hideAppMenu = false,
+  recentFiles,
+  onOpenRecent,
+  onRemoveRecent,
 }: {
   children?: ReactNode;
   photoAction?: ReactNode;
@@ -48,9 +54,14 @@ export function AppHeader({
   fileMenuItems?: readonly ActionMenuItem[];
   editMenu?: ReactNode;
   viewMenuItems?: readonly ActionMenuItem[];
+  showToolbar?: boolean;
+  hideAppMenu?: boolean;
+  recentFiles?: readonly RecentFile[];
+  onOpenRecent?(entry: RecentFile): void;
+  onRemoveRecent?(id?: string): void;
 }) {
   const [aboutOpen, setAboutOpen] = useState(
-    () => platformServices().startupAbout?.show ?? false,
+    () => showToolbar && (platformServices().startupAbout?.show ?? false),
   );
   useEffect(() => {
     if (aboutOpen) platformServices().startupAbout?.markShown();
@@ -122,12 +133,20 @@ export function AppHeader({
             else if (values.theme) selectTheme(values.theme);
           }}
           onReveal={configuration?.reveal}
-          onOpenPhotoEditsFolder={platformServices().openPhotoEditsFolder}
+          recentFiles={recentFiles}
+          onOpenRecent={
+            onOpenRecent &&
+            ((entry) => {
+              setSettingsOpen(false);
+              onOpenRecent(entry);
+            })
+          }
+          onRemoveRecent={onRemoveRecent}
           onClose={() => setSettingsOpen(false)}
         />
       )}
       {isMacOS && <MacOSTitleBar />}
-      {isWeb && (
+      {isWeb && !fullscreen && !hideAppMenu && (
         <nav
           aria-label="Application menu"
           className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border-subtle bg-header-base px-3 py-1 text-content-primary sm:px-5"
@@ -166,7 +185,7 @@ export function AppHeader({
               label="Window"
               items={[
                 {
-                  label: fullscreen ? 'Exit Full Screen' : 'Enter Full Screen',
+                  label: 'Enter Full Screen',
                   onSelect: () => {
                     setMenuError('');
                     const change = document.fullscreenElement
@@ -192,31 +211,33 @@ export function AppHeader({
           )}
         </nav>
       )}
-      <header
-        data-platform={platform}
-        className={cn(
-          '@container flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle bg-header-base text-content-primary sm:gap-4',
-          isWeb ? 'min-h-12 px-3 sm:px-5' : 'p-1.5',
-        )}
-      >
-        {aboutOpen && <AboutSplash onClose={() => setAboutOpen(false)} />}
-        {(photoAction || historyAction) && (
-          <div className="flex shrink-0 items-center gap-1">
-            {photoAction}
-            {historyAction}
-          </div>
-        )}
-        {zoomAction && (
-          <div className="order-last min-w-0 basis-full @min-[1280px]:order-none @min-[1280px]:basis-auto">
-            {zoomAction}
-          </div>
-        )}
-        <div className="min-w-0 flex-1" />
-        {presetAction}
-        {children && (
-          <div className="flex shrink-0 items-center">{children}</div>
-        )}
-      </header>
+      {aboutOpen && <AboutSplash onClose={() => setAboutOpen(false)} />}
+      {showToolbar && (
+        <header
+          data-platform={platform}
+          className={cn(
+            '@container flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle bg-header-base text-content-primary sm:gap-4',
+            isWeb ? 'min-h-12 px-3 sm:px-5' : 'p-1.5',
+          )}
+        >
+          {(photoAction || historyAction) && (
+            <div className="flex shrink-0 items-center gap-1">
+              {photoAction}
+              {historyAction}
+            </div>
+          )}
+          {zoomAction && (
+            <div className="order-last min-w-0 basis-full @min-[1280px]:order-none @min-[1280px]:basis-auto">
+              {zoomAction}
+            </div>
+          )}
+          <div className="min-w-0 flex-1" />
+          {presetAction}
+          {children && (
+            <div className="flex shrink-0 items-center">{children}</div>
+          )}
+        </header>
+      )}
     </>
   );
 }

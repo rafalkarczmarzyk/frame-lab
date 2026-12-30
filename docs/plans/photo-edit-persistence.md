@@ -1,6 +1,6 @@
 # Zapis edycji zdjęć
 
-Stan: implementacja etapów 1–3 na `codex/photo-edit-persistence`. Scenariusze działania pozostają do odbioru.
+Plan historyczny zapisu pojedynczych klatek. Bieżący zapis odbywa się w projekcie rolki. Ustawienie **Edit storage** usunięto z interfejsu. Dotychczasowa wartość w konfiguracji służy do obsługi starszych zapisów. Szczegóły importu są w [przewodniku użytkownika](../USER_GUIDE.md).
 
 ## Zakres i proponowane decyzje
 

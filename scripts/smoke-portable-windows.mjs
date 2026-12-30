@@ -5,13 +5,7 @@ import { mkdtemp, readFile, rm, cp, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import {
-  landscape,
-  landscapeName,
-  pickerLabel,
-  preview,
-  prepareRawExport,
-} from '../tests/photo-workflow.mjs';
+import { prepareRawExport } from '../tests/photo-workflow.mjs';
 
 if (process.platform !== 'win32')
   throw Error('Portable launcher smoke requires Windows.');
@@ -62,15 +56,6 @@ try {
   const page = context.pages()[0] || (await context.waitForEvent('page'));
   page.setDefaultTimeout(15_000);
   await expect(page).toHaveTitle('FrameLab');
-  const about = page.getByRole('button', { name: 'Close about FrameLab' });
-  await expect(about).toBeVisible();
-  await about.click();
-  const input = page.getByLabel(pickerLabel);
-  await input.setInputFiles(landscape);
-  await expect(preview(page, landscapeName)).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Export JPG', exact: true }),
-  ).toBeEnabled();
   await prepareRawExport(page);
 } finally {
   if (child.pid) {

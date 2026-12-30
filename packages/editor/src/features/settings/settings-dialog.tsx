@@ -1,5 +1,6 @@
+import type { RecentFile } from '@/lib/recent-files';
 import { useId, useState } from 'react';
-import { Info, FileSearch, FolderOpen, RotateCcw, X } from 'lucide-react';
+import { Info, FileSearch, RotateCcw, X } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -18,7 +19,6 @@ const defaults = {
   history: 100,
   checkUpdates: true,
   window: false,
-  editStorage: 'global' as const,
 };
 function Help({ label, children }: { label: string; children: string }) {
   return (
@@ -37,7 +37,9 @@ export function SettingsDialog({
   warning = '',
   onSave,
   onReveal,
-  onOpenPhotoEditsFolder,
+  recentFiles,
+  onOpenRecent,
+  onRemoveRecent,
   onClose,
 }: {
   initial: SettingsValues;
@@ -47,21 +49,20 @@ export function SettingsDialog({
     values: Omit<SettingsValues, 'theme'> & { theme?: AppTheme },
   ): Promise<void>;
   onReveal?(): Promise<void>;
-  onOpenPhotoEditsFolder?(): Promise<void>;
+  recentFiles?: readonly RecentFile[];
+  onOpenRecent?(entry: RecentFile): void;
+  onRemoveRecent?(id?: string): void;
   onClose(): void;
 }) {
   const [draft, setDraft] = useState(() => ({
     history: initial.historyLimit,
     checkUpdates: initial.checkUpdatesAtStartup,
-    editStorage: initial.editStorage,
     window: initial.rememberWindow,
   }));
   const [draftTheme, setDraftTheme] = useState<AppTheme>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [openingFolder, setOpeningFolder] = useState(false);
-  const [folderError, setFolderError] = useState('');
   const title = useId();
   const toggleClass =
     'flex-1 items-center [&_label]:text-sm [&_label]:font-semibold [&_label]:text-content-primary';
@@ -83,7 +84,6 @@ export function SettingsDialog({
             await onSave({
               ...(draftTheme ? { theme: draftTheme } : {}),
               historyLimit: draft.history,
-              editStorage: draft.editStorage,
               rememberWindow: draft.window,
               checkUpdatesAtStartup: draft.checkUpdates,
             });
@@ -171,50 +171,6 @@ export function SettingsDialog({
                     }}
                   />
                 </div>
-                <div className="space-y-3 rounded-xl border border-panel-border bg-accordion-base p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">Edit storage</span>
-                    <Select
-                      aria-label="Edit storage"
-                      value={draft.editStorage}
-                      options={[
-                        { value: 'adjacent', label: 'Next to the photo' },
-                        { value: 'global', label: 'FrameLab folder' },
-                      ]}
-                      onValueChange={(editStorage) => {
-                        if (
-                          editStorage === 'adjacent' ||
-                          editStorage === 'global'
-                        )
-                          setDraft({ ...draft, editStorage });
-                      }}
-                    />
-                  </div>
-                  {onOpenPhotoEditsFolder && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={<FolderOpen aria-hidden="true" />}
-                      disabled={openingFolder}
-                      onClick={async () => {
-                        setOpeningFolder(true);
-                        setFolderError('');
-                        try {
-                          await onOpenPhotoEditsFolder();
-                        } catch {
-                          setFolderError('Could not open the FrameLab folder.');
-                        } finally {
-                          setOpeningFolder(false);
-                        }
-                      }}
-                    >
-                      Open FrameLab folder
-                    </Button>
-                  )}
-                  {folderError && (
-                    <InlineNotice tone="error">{folderError}</InlineNotice>
-                  )}
-                </div>
               </section>
               <section
                 aria-labelledby={`${title}-startup`}
@@ -301,6 +257,49 @@ export function SettingsDialog({
                 </div>
               </section>
             </>
+          )}
+          {recentFiles && (
+            <section aria-labelledby={`${title}-recent`} className="space-y-3">
+              <h2 id={`${title}-recent`} className="text-sm font-semibold">
+                Recent files
+              </h2>
+              {recentFiles.length ? (
+                <>
+                  <ul className="max-h-56 space-y-2 overflow-auto">
+                    {recentFiles.map((entry) => (
+                      <li key={entry.id} className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-w-0 flex-1 justify-start"
+                          onClick={() => onOpenRecent?.(entry)}
+                        >
+                          <span className="truncate">{entry.name}</span>
+                        </Button>
+                        <IconButton
+                          type="button"
+                          label={`Remove ${entry.name} from recent files`}
+                          onClick={() => onRemoveRecent?.(entry.id)}
+                        >
+                          <X aria-hidden="true" />
+                        </IconButton>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onRemoveRecent?.()}
+                  >
+                    Clear recent files
+                  </Button>
+                </>
+              ) : (
+                <p className="text-sm text-content-secondary">
+                  No recent files yet.
+                </p>
+              )}
+            </section>
           )}
           {error && <InlineNotice tone="error">{error}</InlineNotice>}
         </fieldset>

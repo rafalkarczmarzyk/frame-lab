@@ -1,3 +1,8 @@
+import type { RecentFileService } from '../../../packages/editor/src/lib/recent-files';
+import type {
+  RollProjectCommand,
+  RollSource,
+} from '../../../packages/editor/src/lib/platform';
 import { encodePreviewBitmap } from '../../../packages/editor/src/features/photo/embedded-preview-bitmap';
 import type { DesktopPhotoEdits } from '../../../packages/editor/src/features/photo/photo-edit-storage';
 import { appVersion } from '../../../packages/editor/src/lib/build-info';
@@ -22,14 +27,26 @@ declare global {
     frameLabDesktop?: {
       platform: string;
       photoEdits: DesktopPhotoEdits;
+      calibrationFiles: {
+        write(name: string, bytes: ArrayBuffer): Promise<void>;
+        read(name: string): Promise<Uint8Array<ArrayBuffer>>;
+        remove(name: string): Promise<void>;
+      };
       recentPhotos: {
-        subscribe(callback: (pathname: string) => void): () => void;
+        list: RecentFileService['list'];
+        preview: RecentFileService['preview'];
+        remove: RecentFileService['remove'];
+        subscribe: RecentFileService['subscribe'];
+        onOpen: RecentFileService['onOpen'];
         read(pathname: string): Promise<{
           name: string;
           lastModified: number;
           bytes: Uint8Array<ArrayBuffer>;
         }>;
-        register(pathname: string): ReturnType<DesktopPhotoEdits['register']>;
+        register(
+          pathname: string,
+          remember?: boolean,
+        ): ReturnType<DesktopPhotoEdits['register']>;
       };
       photoEditCommands: NonNullable<PlatformServices['photoEditCommands']>;
       rawAvailable(): Promise<boolean>;
@@ -45,10 +62,12 @@ declare global {
       decodeRawPhotoLinear(
         bytes: ArrayBuffer,
         id: string,
+        forRoll?: boolean,
       ): Promise<ArrayBuffer>;
       beginRawLinearFull(
         bytes: ArrayBuffer,
         id: string,
+        forRoll?: boolean,
       ): Promise<{
         id: string;
         byteLength: number;
@@ -69,13 +88,43 @@ declare global {
       ): void;
       checkUpdates(): Promise<UpdateCheckResult>;
       openRelease(url: string): Promise<void>;
-      openPhotoEditsFolder(): Promise<void>;
       revealConfiguration(): Promise<void>;
       readPresets(): Promise<string>;
       writePresets(
         source: string,
         touchedIds?: readonly string[],
       ): Promise<void>;
+      rollProjects: {
+        remember(file: File, token?: string): Promise<void>;
+        open(
+          id?: string,
+          previewOnly?: boolean,
+        ): Promise<
+          { token: string; name: string; document: string } | undefined
+        >;
+        save(
+          name: string,
+          document: string,
+          sources: {
+            id: string;
+            file?: File;
+            recentPath?: string;
+            projectFile?: File;
+            projectToken?: string;
+            frameId?: string;
+          }[],
+        ): Promise<'saved' | 'cancelled'>;
+        locate(project: File, token?: string): Promise<string[]>;
+        read(
+          project: File,
+          id: string,
+          token?: string,
+        ): Promise<{
+          bytes: Uint8Array<ArrayBuffer>;
+          name: string;
+          lastModified: number;
+        }>;
+      };
       saveFile(name: string, bytes: Uint8Array): Promise<'saved' | 'cancelled'>;
       updateHistoryMenu(state: {
         canUndo: boolean;
@@ -86,6 +135,7 @@ declare global {
       onCommand(
         callback: (
           command:
+            | RollProjectCommand
             | 'open'
             | 'export'
             | 'about'
@@ -152,7 +202,18 @@ async function decodeRaw<T>(
 }
 
 let fullDecodeQueue = Promise.resolve();
+async function readDesktopRoll(id?: string, previewOnly?: boolean) {
+  const opened = await desktop?.rollProjects.open(id, previewOnly);
+  if (!opened) return;
+  const file = new File([opened.document], opened.name, {
+    type: 'application/json',
+  });
+  openedRolls.set(file, opened.token);
+  return file;
+}
+
 const recentPhotoPaths = new WeakMap<File, string>();
+const openedRolls = new WeakMap<File, string>();
 configurePlatform({
   ...((await desktop.rawAvailable())
     ? {
@@ -169,12 +230,15 @@ configurePlatform({
                 preview.height,
               );
         },
-        decodeRawPhotoLinear: (bytes, signal) =>
-          decodeRaw((id) => desktop.decodeRawPhotoLinear(bytes, id), signal),
-        decodeRawPhotoLinearFull: (bytes, signal) => {
+        decodeRawPhotoLinear: (bytes, signal, forRoll) =>
+          decodeRaw(
+            (id) => desktop.decodeRawPhotoLinear(bytes, id, forRoll),
+            signal,
+          ),
+        decodeRawPhotoLinearFull: (bytes, signal, forRoll) => {
           const pending = fullDecodeQueue.then(async () => {
             const decoded = await decodeRaw(
-              (id) => desktop.beginRawLinearFull(bytes, id),
+              (id) => desktop.beginRawLinearFull(bytes, id, forRoll),
               signal,
             );
             try {
@@ -240,28 +304,93 @@ configurePlatform({
     reveal: () => desktop.revealConfiguration(),
   },
   ...browserPlatform,
+  calibrationFiles: {
+    write: async (name, file) =>
+      desktop.calibrationFiles.write(name, await file.arrayBuffer()),
+    read: async (name) =>
+      (await desktop.calibrationFiles.read(name)).slice().buffer,
+    remove: (name) => desktop.calibrationFiles.remove(name),
+  },
   photoEdits: {
     ...desktop.photoEdits,
-    register(file) {
+    register(file, remember) {
       const pathname = recentPhotoPaths.get(file);
       return pathname
-        ? desktop.recentPhotos.register(pathname)
-        : desktop.photoEdits.register(file);
+        ? desktop.recentPhotos.register(pathname, remember)
+        : desktop.photoEdits.register(file, remember);
     },
   },
-  onRecentPhoto: (open) =>
-    desktop.recentPhotos.subscribe((pathname) => {
-      if (document.querySelector('dialog[open]')) return;
-      open(async () => {
-        const { bytes, name, lastModified } =
-          await desktop.recentPhotos.read(pathname);
-        const file = new File([bytes], name, { lastModified });
-        recentPhotoPaths.set(file, pathname);
-        return file;
-      });
-    }),
-  openPhotoEditsFolder: desktop.openPhotoEditsFolder,
+  recentFiles: {
+    list: desktop.recentPhotos.list,
+    preview: desktop.recentPhotos.preview,
+    remove: desktop.recentPhotos.remove,
+    subscribe: desktop.recentPhotos.subscribe,
+    onOpen: desktop.recentPhotos.onOpen,
+    async read(entry, previewOnly) {
+      if (entry.kind === 'roll') return readDesktopRoll(entry.id, previewOnly);
+      const { bytes, name, lastModified } = await desktop.recentPhotos.read(
+        entry.id,
+      );
+      const file = new File([bytes], name, { lastModified });
+      recentPhotoPaths.set(file, entry.id);
+      return file;
+    },
+  },
   photoEditCommands: desktop.photoEditCommands,
+  rollProjects: {
+    open: readDesktopRoll,
+    remember: (file) =>
+      desktop.rollProjects.remember(file, openedRolls.get(file)),
+    save(project, sources, name) {
+      return desktop.rollProjects.save(
+        name,
+        JSON.stringify(project),
+        [...sources].map(([id, source]) =>
+          source instanceof File
+            ? { id, file: source, recentPath: recentPhotoPaths.get(source) }
+            : {
+                id,
+                projectFile: source.projectFile,
+                projectToken: openedRolls.get(source.projectFile),
+                frameId: source.frameId,
+              },
+        ),
+      );
+    },
+    async locateSources(projectFile, frames, signal) {
+      const result = new Map<string, RollSource>();
+      const token = openedRolls.get(projectFile);
+      const ids = new Set(
+        await desktop.rollProjects.locate(projectFile, token),
+      );
+      signal.throwIfAborted();
+      for (const { id } of frames) {
+        if (!ids.has(id)) continue;
+        result.set(id, {
+          projectFile,
+          frameId: id,
+          async read() {
+            const { bytes, name, lastModified } =
+              await desktop.rollProjects.read(projectFile, id, token);
+            return new File([bytes], name, { lastModified });
+          },
+        });
+      }
+      return result;
+    },
+    subscribe(run) {
+      return desktop.onCommand((command) => {
+        if (
+          command === 'new-roll' ||
+          command === 'open-roll' ||
+          command === 'roll-settings' ||
+          command === 'save-roll' ||
+          command === 'close-roll'
+        )
+          run(command);
+      });
+    },
+  },
   updates: {
     startup: configState.config.checkUpdatesAtStartup
       ? checkUpdates()

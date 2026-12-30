@@ -32,11 +32,7 @@ export type DesktopConfig = Pick<
 >;
 export type SettingsValues = Pick<
   DesktopConfig,
-  | 'theme'
-  | 'historyLimit'
-  | 'rememberWindow'
-  | 'checkUpdatesAtStartup'
-  | 'editStorage'
+  'theme' | 'historyLimit' | 'rememberWindow' | 'checkUpdatesAtStartup'
 >;
 export const defaultDesktopConfig = (): DesktopConfig =>
   desktopConfigSchema.parse({ version: 1 });

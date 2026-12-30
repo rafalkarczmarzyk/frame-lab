@@ -1,10 +1,12 @@
 import { clearedPhotoSamples } from './photo-sample-replacement';
 import {
   copySettingGroups,
+  rollCopySettingGroups,
   type CopiedPhotoSettings,
 } from './copy-photo-settings';
+import { defaultVignette } from '../../../../core/src/vignette';
 import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   defaultNegativeAdjustments,
   type NegativeAdjustments,
@@ -24,6 +26,7 @@ import {
   type PhotoOrientation,
 } from '../../../../core/src/photo-orientation';
 import { EditHistorySession } from './edit-history';
+import type { RollHistoryStep } from '../roll/use-roll-history';
 import type { HistoryStatus } from './history-controls';
 import type { AnalogMetadata } from './analog-export-metadata';
 import { adjustmentSections, conversionControls } from './adjustment-sections';
@@ -191,6 +194,7 @@ export function useFrameEdits(
   activeKey: string,
   liveKeys: readonly string[] | undefined,
   initialFrames?: ReadonlyMap<string, FrameEdits>,
+  recordRollStep?: (step: RollHistoryStep) => void,
 ) {
   const [history] = useState(
     () =>
@@ -199,6 +203,9 @@ export function useFrameEdits(
       }),
   );
   const pending = useRef<string | undefined>(undefined);
+  const pendingRollEdit = useRef<
+    { before: FrameEdits; label: string } | undefined
+  >(undefined);
   const [frames, setFrames] = useState(() => new Map<string, FrameEdits>());
   const current = useRef(frames);
   // A null override records that the saved edits loaded at open were removed.
@@ -216,7 +223,7 @@ export function useFrameEdits(
   }, [history]);
 
   useEffect(() => {
-    if (!liveKeys) return;
+    if (!liveKeys || recordRollStep) return;
     const retained = new Set(liveKeys);
     const next = new Map(current.current);
     for (const id of next.keys()) {
@@ -238,13 +245,7 @@ export function useFrameEdits(
       ),
     );
     return () => cancelAnimationFrame(cleanup);
-  }, [history, liveKeys]);
-
-  useEffect(() => {
-    if (!pending.current || pending.current === activeKey) return;
-    history.commit(pending.current);
-    pending.current = undefined;
-  }, [activeKey, history]);
+  }, [history, liveKeys, recordRollStep]);
 
   function publish(key: string, frame: FrameEdits) {
     current.current = new Map(current.current).set(key, frame);
@@ -264,10 +265,37 @@ export function useFrameEdits(
     }
   }
 
+  function recordFrameStep(
+    key: string,
+    label: string,
+    before: FrameEdits,
+    after: FrameEdits,
+  ) {
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    recordRollStep?.({
+      label,
+      undo: () => publish(key, before),
+      redo: () => publish(key, after),
+    });
+  }
+
   function finish(cancel = false) {
     const key = pending.current;
     if (!key) return;
     pending.current = undefined;
+    const rollEdit = pendingRollEdit.current;
+    pendingRollEdit.current = undefined;
+    if (rollEdit) {
+      if (cancel) publish(key, rollEdit.before);
+      else
+        recordFrameStep(
+          key,
+          rollEdit.label,
+          rollEdit.before,
+          current.current.get(key) ?? rollEdit.before,
+        );
+      return;
+    }
     if (cancel) {
       history.cancel(key);
       publish(key, history.document(key));
@@ -276,6 +304,11 @@ export function useFrameEdits(
       refreshHistory((revision) => revision + 1);
     }
   }
+
+  const finishSelectionEdit = useEffectEvent(() => finish());
+  useEffect(() => {
+    if (pending.current && pending.current !== activeKey) finishSelectionEdit();
+  }, [activeKey]);
 
   function update(
     key: string,
@@ -287,6 +320,11 @@ export function useFrameEdits(
       current.current.get(key) ?? initialFrames?.get(key) ?? emptyFrame;
     const next = change(previous);
     if (JSON.stringify(previous) === JSON.stringify(next)) return;
+    if (recordRollStep) {
+      if (pending.current !== key) recordFrameStep(key, label, previous, next);
+      publish(key, next);
+      return;
+    }
     ensure(key);
     if (pending.current === key) history.update(key, next);
     else history.record(key, next, label);
@@ -344,6 +382,14 @@ export function useFrameEdits(
     ...exportEdits,
     dirtyIds,
     savedIds,
+    resetSession() {
+      pending.current = undefined;
+      pendingRollEdit.current = undefined;
+      history.clear();
+      current.current = new Map();
+      setFrames(current.current);
+      setSaved(new Map());
+    },
     snapshot(id: string) {
       return editSnapshot(current.current.get(id) ?? initialFrames?.get(id));
     },
@@ -357,7 +403,8 @@ export function useFrameEdits(
     clear(id: string) {
       finish();
       update(id, 'Clear all edits', () => emptyFrame);
-      setSaved((previous) => new Map(previous).set(id, null));
+      if (!recordRollStep)
+        setSaved((previous) => new Map(previous).set(id, null));
     },
     process: active?.process ?? 'color-negative',
     setProcess(process: NonNullable<FrameEdits['process']>) {
@@ -414,8 +461,18 @@ export function useFrameEdits(
     beginEdit(label: string) {
       if (liveKeys && !liveKeys.includes(activeKey)) return;
       finish();
-      ensure(activeKey);
-      history.begin(activeKey, label);
+      if (recordRollStep) {
+        pendingRollEdit.current = {
+          before:
+            current.current.get(activeKey) ??
+            initialFrames?.get(activeKey) ??
+            emptyFrame,
+          label,
+        };
+      } else {
+        ensure(activeKey);
+        history.begin(activeKey, label);
+      }
       pending.current = activeKey;
     },
     commitEdit: () => finish(),
@@ -424,6 +481,7 @@ export function useFrameEdits(
       key: string,
       settings: CopiedPhotoSettings,
       rawTarget: boolean,
+      rollFrame = false,
     ) {
       finish();
       const {
@@ -433,13 +491,16 @@ export function useFrameEdits(
         process,
         matchEmbeddedJpeg,
         baselineExposure,
+        vignetteBounds,
+        vignetteCorrection,
         ...copiedAdjustments
       } = settings;
       const modules = new Set(
-        copySettingGroups.flatMap(({ module, controls }) =>
-          module && controls.some(([field]) => Object.hasOwn(settings, field))
-            ? [module]
-            : [],
+        (rollFrame ? rollCopySettingGroups : copySettingGroups).flatMap(
+          ({ module, controls }) =>
+            module && controls.some(([field]) => Object.hasOwn(settings, field))
+              ? [module]
+              : [],
         ),
       );
       const copyRaw =
@@ -453,6 +514,15 @@ export function useFrameEdits(
         const adjustments = {
           ...previous,
           ...copiedAdjustments,
+          ...(vignetteBounds || vignetteCorrection
+            ? {
+                vignette: {
+                  ...(previous.vignette ?? defaultVignette),
+                  ...vignetteCorrection,
+                  ...(vignetteBounds ? { bounds: vignetteBounds } : {}),
+                },
+              }
+            : {}),
           ...(copyRaw
             ? {
                 rawDecoder: {

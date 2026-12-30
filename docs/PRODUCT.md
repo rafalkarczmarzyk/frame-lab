@@ -1,68 +1,25 @@
 # FrameLab
 
-FrameLab is a web and Electron desktop application for digitally developing
-color negatives. Photos are processed locally. The interface is English.
+FrameLab is a local digital darkroom for color negatives. The web and desktop
+apps use the same English interface. A roll project groups the original scans,
+a film profile and a calibration for the scanning setup.
 
-## First iteration
+## Workflow
 
-- Import RAW (including Canon CR3), JPEG, and PNG individually or in batches and
-  append them to the current roll.
-- Enable **Negative Conversion** to develop a color negative. Optionally sample
-  the unexposed film edge to calibrate the current frame.
-- Open **Analysis area** in **Negative Conversion** to inspect the part of the scan used
-  for automatic calibration. Move, resize, or rotate the selection and select
-  **Apply** to update the calibration, including any saved neutral spots.
-  The export crop is edited separately.
-- Use **Input Levels** to adjust the black point, midtone gamma, or white point
-  on one track. Black and white can return to Auto independently. The histogram
-  shows luminance across the full scan on a fixed logarithmic input scale.
-- New frames start with conversion disabled. Color, tone and geometry
-  corrections work on the source image until conversion is enabled.
-- Fine-tune the inversion with **Red Ratio** and **Blue Ratio**, or use
-  **Pick neutral spots** to sample two neutral areas of different brightness
-  on the positive. The sampled balance applies to the selected frame.
-  Reopen a picker to see its most recent sample. The film-base picker reveals
-  the film edge while keeping the current zoom and pan.
-- Adjust tone and color per frame, or sample a neutral area on the positive.
-- Use **Color by tone** to adjust temperature and tint separately for shadows
-  and highlights.
-- Use **Vignette Correction** to darken or brighten the edges of an exposed
-  frame. Set its bounds on the full scan, then adjust the amount and radii with optional
-  guides. The correction stays centered on the same part of the scan in the
-  preview and export, including after cropping or changing orientation.
-- Rotate or flip individual frames and reset to the source orientation.
-  Active flip buttons indicate the reflected axes in the displayed frame.
-- Undo and redo edits to the selected frame from the toolbar, keyboard
-  shortcuts, or desktop **Edit** menu. Use Cmd+Z and Cmd+Shift+Z on macOS,
-  or Ctrl+Z and Ctrl+Shift+Z (also Ctrl+Y) on Windows and Linux.
-  History is per frame and lasts for the session. A slider gesture, crop
-  confirmation, or preset application each creates one step. Desktop
-  **Settings → Editing** retains 100 steps per frame by default (1–1000).
-- Save and restore per-photo edits with portable `.framelab` files or browser storage.
-  On desktop, import and export these files from **File**.
-- On desktop, reopen one of the ten most recent photos from **File → Open Recent**.
-  **Clear Recent** removes the history from the app profile.
-- At the bottom of the photo tools, **Reset color and tone sliders** restores
-  the slider defaults, including the inversion ratios. **Clear all edits**
-  clears the active photo’s full edit and removes its saved corrections. Both
-  actions ask for confirmation.
-- Inspect and switch frames using the film roll. Keep each frame's zoom and
-  pan in memory for the session.
-- Toggle **Histogram RGB** in the toolbar to see RGB distribution over the
-  photo. **Scan** measures the linear preview before inversion and
-  **Positive** measures the developed preview. With Negative Conversion disabled, **Edited scan** measures the corrected scan.
-  The chart samples the full preview and reports both channel limits.
-- Export a frame as 16-bit TIFF, 8-bit PNG, or 8-bit JPEG, or save the full
-  roll as a ZIP containing one developed image per frame.
+1. Choose **Create roll** on the start screen, choose a film and add RAW, JPEG or PNG scans to the project. A roll can contain a single scan.
+2. Use the default calibration for a matching setup or sample unexposed film from
+   a separate reference scan. The active calibration is saved with the roll.
+3. Review the developed positives in the setup grid. **Open roll** loads the frames
+   in the main photo workspace, with its canvas, film strip, geometry and export.
+   The roll uses shared inversion with optional per-frame color, tone and vignette adjustments.
+   While a roll is active, **Add scans** and the film strip edit its frame list.
+4. Save the roll project. Export a frame or all frames as a ZIP. The 16-bit TIFF
+   is intended for further editing in Lightroom Classic. JPEG and PNG are
+   available in 8-bit.
 
-## Intended workflow
-
-1. Import CR3 files from the Canon EOS R6 Mark II.
-2. Enable Negative Conversion on the frames to develop.
-3. Correct individual frames.
-4. Export a frame or the full roll as 16-bit TIFF, PNG, or JPEG, with the
-   selected orientation and image corrections applied. TIFF is intended for
-   further editing in Lightroom Classic.
-
-Roll calibration is planned for a later iteration. Export can embed user-entered
-analog metadata. Source metadata stays with the original files.
+The first candidate is Kodak ColorPlus 200. It requires a calibration for the
+input and scanning setup. It is labelled as a preview profile while color and
+tone are evaluated on known ColorPlus 200 material. Scan exposure is corrected
+before inversion on compatible RAW files using EXIF from the scanning camera.
+The film profile renders colors and tones consistently across frames, including
+the color of the photographed light.

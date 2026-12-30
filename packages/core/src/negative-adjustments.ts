@@ -127,6 +127,8 @@ export type NegativeAdjustments = Omit<
     midtoneGamma?: number;
     vignette?: VignetteCorrection;
     bypassInversion?: boolean;
+    scanExposureOffset?: number;
+    positiveBrightness?: number;
     rawDecoder?: RawDecoderSettings;
     rawMatch?: RawPreviewMatch;
   };

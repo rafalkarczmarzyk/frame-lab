@@ -5,6 +5,10 @@ import {
   type ColorSettings,
   type NegativeAdjustments,
 } from '../../../../core/src/color-negative';
+import {
+  defaultVignette,
+  type VignetteCorrection,
+} from '../../../../core/src/vignette';
 import { defaultRawDecoder } from '../../../../core/src/raw-preview-match';
 import { originalOrientation } from '../../../../core/src/photo-orientation';
 import type { AutoEnablePhotoModule } from '../../../../core/src/photo-modules';
@@ -12,11 +16,11 @@ import { adjustmentSections, conversionControls } from './adjustment-sections';
 import type { FrameEdits } from './use-frame-edits';
 
 type CopyableSettings = ColorSettings &
-  Pick<
-    NegativeAdjustments,
-    'blackPoint' | 'whitePoint' | 'midtoneGamma' | 'vignette'
-  > &
+  Pick<NegativeAdjustments, 'blackPoint' | 'whitePoint' | 'midtoneGamma'> &
   Pick<FrameEdits, 'crop' | 'orientation' | 'process'> & {
+    positiveBrightness: number;
+    vignetteBounds: VignetteCorrection['bounds'];
+    vignetteCorrection: Omit<VignetteCorrection, 'bounds'>;
     matchEmbeddedJpeg: boolean;
     baselineExposure: number;
     metadata: Omit<
@@ -67,7 +71,10 @@ const groupsBySection: Partial<
   vignette: {
     title: 'Vignette Correction',
     module: 'vignette',
-    controls: [['vignette', 'Frame bounds, amount and radii']],
+    controls: [
+      ['vignetteCorrection', 'Amount and radii'],
+      ['vignetteBounds', 'Frame bounds'],
+    ],
   },
   'color-by-tone': colorByTone,
   orientation: {
@@ -92,7 +99,31 @@ export const copySettingGroups = photoSidebarOrder.flatMap((id) => {
   return group ? [group] : [];
 });
 
-export function copySettingsSnapshot(frame: FrameEdits): CopyableSettings {
+const rollCopyModules = new Set<AutoEnablePhotoModule>([
+  'color',
+  'tone',
+  'input-levels',
+  'color-by-tone',
+  'vignette',
+]);
+
+const frameBrightnessGroup: CopySettingGroup = {
+  title: 'Negative Conversion',
+  module: 'inversion',
+  controls: [['positiveBrightness', 'Frame brightness']],
+};
+
+export const rollCopySettingGroups = [
+  frameBrightnessGroup,
+  ...copySettingGroups.filter(
+    ({ module }) => module && rollCopyModules.has(module),
+  ),
+];
+
+export function copySettingsSnapshot(
+  frame: FrameEdits,
+  colorBalance?: Pick<ColorSettings, 'temperature' | 'tint'>,
+): CopyableSettings {
   const adjustments: NegativeAdjustments =
     frame.adjustments ?? defaultNegativeAdjustments;
   const {
@@ -101,12 +132,17 @@ export function copySettingsSnapshot(frame: FrameEdits): CopyableSettings {
     film = '',
     author = '',
   } = frame.metadata ?? {};
+  const { bounds, ...vignetteCorrection } =
+    adjustments.vignette ?? defaultVignette;
   return {
     ...snapshotColorSettings(adjustments),
+    ...colorBalance,
     blackPoint: adjustments.blackPoint,
     midtoneGamma: adjustments.midtoneGamma,
     whitePoint: adjustments.whitePoint,
-    vignette: adjustments.vignette,
+    positiveBrightness: adjustments.positiveBrightness ?? 0,
+    vignetteBounds: bounds,
+    vignetteCorrection,
     crop: frame.crop,
     orientation: frame.orientation ?? originalOrientation,
     process: frame.process ?? 'color-negative',

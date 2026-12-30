@@ -47,12 +47,18 @@ async function withRaw<T>(
   }
 }
 
-function linear(bytes: ArrayBuffer, halfSize: boolean, signal?: AbortSignal) {
+function linear(
+  bytes: ArrayBuffer,
+  halfSize: boolean,
+  signal?: AbortSignal,
+  forRoll = false,
+) {
   return withRaw(
     bytes,
     {
       halfSize,
-      useCameraWb: true,
+      useCameraWb: !forRoll,
+      ...(forRoll ? { userMul: [1, 1, 1, 1], adjustMaximumThr: 0 } : {}),
       noAutoBright: true,
       outputColor: 0,
       outputBps: 16,
@@ -89,13 +95,25 @@ export const webRaw: Pick<
 > = {
   identifyRaw: (bytes) =>
     withRaw(bytes, {}, async (raw) => {
-      const metadata = await raw.metadata();
+      const metadata = await raw.metadata(true);
       if (!metadata) return undefined;
       const rotated = (metadata.flip & 4) !== 0;
       const width = rotated ? metadata.height : metadata.width;
       const height = rotated ? metadata.width : metadata.height;
       validateImageSize(width, height);
-      return { width, height, flip: metadata.flip };
+      return {
+        width,
+        height,
+        flip: metadata.flip,
+        exposure: {
+          camera:
+            metadata.normalized_model || metadata.camera_model || undefined,
+          lens: metadata.lens?.Lens || undefined,
+          seconds: metadata.shutter || undefined,
+          iso: metadata.iso_speed || undefined,
+          aperture: metadata.aperture || undefined,
+        },
+      };
     }),
   extractRawPreview: (bytes) =>
     withRaw(bytes, {}, async (raw) => {
@@ -140,6 +158,8 @@ export const webRaw: Pick<
         await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.98 })
       ).arrayBuffer();
     }),
-  decodeRawPhotoLinear: (bytes, signal) => linear(bytes, true, signal),
-  decodeRawPhotoLinearFull: (bytes, signal) => linear(bytes, false, signal),
+  decodeRawPhotoLinear: (bytes, signal, forRoll) =>
+    linear(bytes, true, signal, forRoll),
+  decodeRawPhotoLinearFull: (bytes, signal, forRoll) =>
+    linear(bytes, false, signal, forRoll),
 };

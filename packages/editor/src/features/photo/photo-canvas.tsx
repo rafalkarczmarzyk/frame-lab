@@ -86,6 +86,7 @@ export function PhotoCanvas({
   loadingLabel,
   onCancelLoading,
   draggingPhoto,
+  addToRoll = false,
   embeddedLabel,
   size,
   layer,
@@ -93,6 +94,7 @@ export function PhotoCanvas({
   alphaMatte,
   comparisonRaw,
   displayImage,
+  rollPreview,
   positive,
   comparisonSplit,
   embeddedSideLabel,
@@ -169,6 +171,7 @@ export function PhotoCanvas({
   loadingLabel: string | undefined;
   onCancelLoading: (() => void) | undefined;
   draggingPhoto: boolean;
+  addToRoll?: boolean;
   embeddedLabel: 'Embedded JPG' | 'Embedded Preview';
   size: { width: number; height: number };
   layer: RefObject<Konva.Layer | null>;
@@ -176,6 +179,7 @@ export function PhotoCanvas({
   alphaMatte: string;
   comparisonRaw: Preview | undefined;
   displayImage: ImageBitmap | HTMLImageElement | undefined;
+  rollPreview?: { src?: string; failed: boolean };
   positive: Preview | undefined;
   comparisonSplit: number;
   embeddedSideLabel: 'JPG' | 'Preview';
@@ -470,7 +474,25 @@ export function PhotoCanvas({
             </div>
           </div>
         )}
-        {photo ? (
+        {rollPreview ? (
+          <div className="relative grid min-h-0 flex-1 place-items-center overflow-hidden">
+            {rollPreview.src ? (
+              <img
+                src={rollPreview.src}
+                alt="Developed frame preview"
+                className="absolute inset-0 h-full w-full object-contain p-6"
+                draggable={false}
+              />
+            ) : (
+              <p role="status" className="text-sm text-content-secondary">
+                {rollPreview.failed
+                  ? 'Positive preview unavailable'
+                  : 'Preparing positive preview…'}
+              </p>
+            )}
+            {draggingPhoto && <PhotoDropOverlay addToRoll={addToRoll} />}
+          </div>
+        ) : photo ? (
           <>
             {(detailLoading === photo || rawDetailPending) && (
               <div
@@ -492,7 +514,7 @@ export function PhotoCanvas({
                 onCancel={onCancelLoading}
               />
             )}
-            {draggingPhoto && <PhotoDropOverlay />}
+            {draggingPhoto && <PhotoDropOverlay addToRoll={addToRoll} />}
             <div
               role="img"
               aria-label={
@@ -780,7 +802,7 @@ export function PhotoCanvas({
           </>
         ) : (
           <EmptyPhotoCanvas
-            {...{ loadingLabel, onCancelLoading, draggingPhoto }}
+            {...{ loadingLabel, onCancelLoading, draggingPhoto, addToRoll }}
           />
         )}
       </div>

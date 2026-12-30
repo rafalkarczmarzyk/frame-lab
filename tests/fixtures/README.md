@@ -12,6 +12,12 @@ Zasady użycia zdjęć opisuje [LICENSING.md](../../LICENSING.md#photographs-and
 
 `synthetic-cfa.dng` zawiera wygenerowaną mozaikę Bayera 128 × 96 bez
 osadzonego podglądu. Służy do sprawdzania dekodowania RAW i eksportu TIFF
-w pełnej rozdzielczości. Jest objęty licencją repozytorium.
+w pełnej rozdzielczości. `synthetic-film-base.dng` ma te same metadane aparatu,
+wymiary i układ Bayera oraz jednolite wartości kanałów CFA (3200, 3000, 3000,
+1800). Służy jako oddzielny skan referencyjny do kalibracji syntetycznej klatki.
+Oba pliki są objęte licencją repozytorium.
 
-Sceny wizualne pojedynczej klatki i rolki używają rzeczywistych CR3.
+Scena pojedynczej klatki oraz test ponownego otwarcia i eksportu rolki używają
+rzeczywistych CR3. Te skany mają różne ustawienia aparatu. Testowa rolka v1
+pomija EXIF skanu referencyjnego, więc oba wejścia RAW można wywołać bez korekty
+czasu ekspozycji.

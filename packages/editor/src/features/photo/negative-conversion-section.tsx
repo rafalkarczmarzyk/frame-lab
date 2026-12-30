@@ -5,7 +5,7 @@ import { NumberField } from '@/components/ui/number-field';
 import { RangeField } from '@/components/ui/range-field';
 import { Select } from '@/components/ui/select';
 import { Crop, Lightbulb, RotateCcw } from 'lucide-react';
-import { type Dispatch, type SetStateAction } from 'react';
+import { type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import {
   defaultNegativeAdjustments,
   inversionRatio,
@@ -60,6 +60,7 @@ export function NegativeConversionSection({
   fullResult,
   conversion,
   negativeConversion,
+  filmControls,
 }: {
   moduleSwitch: (
     id: PhotoModule,
@@ -89,6 +90,7 @@ export function NegativeConversionSection({
           scope: {
             documentKey: string;
             negativeConversion: boolean;
+            filmControls?: ReactNode;
             loading: boolean;
             source: File | undefined;
             filmBasePoint: NeutralPoint | undefined;
@@ -119,6 +121,7 @@ export function NegativeConversionSection({
   areaScope: {
     documentKey: string;
     negativeConversion: boolean;
+    filmControls?: ReactNode;
     loading: boolean;
     source: File | undefined;
     filmBasePoint: NeutralPoint | undefined;
@@ -147,6 +150,7 @@ export function NegativeConversionSection({
   fullResult: ConversionResult | undefined;
   conversion: ConversionResult | undefined;
   negativeConversion: boolean;
+  filmControls?: ReactNode;
 }) {
   return (
     <>
@@ -158,6 +162,7 @@ export function NegativeConversionSection({
         iconTone="primary"
       >
         <div className="space-y-2">
+          {filmControls}
           <Field label="Conversion Type">
             {(id) => (
               <Select

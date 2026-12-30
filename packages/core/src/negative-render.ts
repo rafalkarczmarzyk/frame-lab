@@ -7,17 +7,20 @@ import {
   tonalInputHistogramBins,
   type NegativeAdjustments,
 } from './negative-adjustments';
-import {
-  calibrateColorNegative,
-  type CalibratedFrame,
-} from './negative-calibration';
+import { type CalibratedFrame } from './negative-calibration';
 import { prepareInversion } from './negative-inversion';
 import { prepareVignette } from './vignette';
+
+type RenderableFrame = CalibratedFrame & {
+  highlightShoulder?: number;
+  midtonePower?: number;
+  brightness?: number;
+};
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 export function renderColorNegative(
-  frame: ReturnType<typeof calibrateColorNegative>,
+  frame: RenderableFrame,
   adjustments: NegativeAdjustments,
   step: number,
   measureTonalInput = false,
@@ -34,7 +37,7 @@ export function renderColorNegative(
 }
 
 export function renderColorNegative16(
-  frame: ReturnType<typeof calibrateColorNegative>,
+  frame: RenderableFrame,
   adjustments: NegativeAdjustments,
   step = 1,
 ) {
@@ -100,7 +103,7 @@ const outputTransfer8 = Uint8Array.from({ length: tableSize }, (_, index) =>
 );
 
 function render(
-  frame: CalibratedFrame,
+  frame: RenderableFrame,
   adjustments: NegativeAdjustments,
   step: number,
   bitDepth: 8 | 16,
@@ -128,7 +131,10 @@ function render(
       });
   const { pivot } = automatic;
   const { black, white } = effectiveTonalRange(automatic, adjustments);
-  const exposure = 2 ** adjustments.exposure;
+  const exposure = 2 ** (adjustments.exposure + (frame.brightness ?? 0));
+  const shoulder = frame.highlightShoulder ?? 0.7;
+  const shoulderRoom = 1 - shoulder;
+  const midtonePower = frame.midtonePower ?? 1;
   const range = white - black;
   const gamma = adjustments.midtoneGamma ?? 1;
   const vignetteGain = prepareVignette(adjustments.vignette, width, height);
@@ -205,14 +211,16 @@ function render(
       }
       const normalized =
         Math.max(0, (inputLight - black) / range) * (vignetteGain?.(x, y) ?? 1);
+      const profiled =
+        midtonePower === 1 ? normalized : normalized ** midtonePower;
       const shaped =
-        gamma === 1 || normalized >= 1 ? normalized : normalized ** (1 / gamma);
+        gamma === 1 || profiled >= 1 ? profiled : profiled ** (1 / gamma);
       // Map luminance once for all channels, with a continuous highlight shoulder.
       const light = bypassInversion
         ? Math.min(1, shaped)
-        : shaped <= 0.7
+        : shaped <= shoulder
           ? shaped
-          : 1 - 0.09 / (shaped - 0.4);
+          : 1 - shoulderRoom ** 2 / (shaped - shoulder + shoulderRoom);
       const scale = luminance > 0 ? light / luminance : 0;
       const peak = Math.max(r, g, b) * scale - light;
       const chroma = peak > 1 - light ? (1 - light) / peak : 1;

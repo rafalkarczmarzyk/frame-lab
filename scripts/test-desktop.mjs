@@ -1,13 +1,18 @@
 import { assertDesktopTestEnvironment } from './desktop-test-environment.mjs';
+import { stopDesktopSmoke } from './stop-desktop-smoke.mjs';
 import { _electron as electron, expect } from '@playwright/test';
 import { desktopExecutable } from './desktop-runtime.mjs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   checkPhotoWorkflow,
-  prepareRawExport,
+  discardRoll,
   verifyRawTiff,
 } from '../tests/photo-workflow.mjs';
+import {
+  chooseDesktopSavePath,
+  saveAndReopenDesktopRoll,
+} from '../tests/desktop-roll-workflow.mjs';
 
 assertDesktopTestEnvironment(process.platform, process.env);
 const executablePath =
@@ -24,12 +29,10 @@ try {
     ],
   });
   const page = await electronApp.firstWindow();
+  page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await expect(page).toHaveTitle('FrameLab');
-  const about = page.getByRole('button', { name: 'Close about FrameLab' });
-  await expect(about).toBeVisible();
-  await about.click();
   const identity = await electronApp.evaluate(({ app }) => ({
     name: app.getName(),
     userData: app.getPath('userData'),
@@ -46,12 +49,11 @@ try {
     );
   await resize(1280, 800);
   await checkPhotoWorkflow(page, () => resize(970, 660));
+  await discardRoll(page);
   if (process.env.FRAMELAB_LIBRAW || process.env.FRAMELAB_PACKAGED) {
     const output = resolve(profileRoot, 'raw-output.tif');
-    await electronApp.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
-    }, output);
-    await prepareRawExport(page);
+    await saveAndReopenDesktopRoll(electronApp, page, profileRoot);
+    await chooseDesktopSavePath(electronApp, output);
     await electronApp.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0].webContents.send(
         'menu-command',
@@ -69,13 +71,11 @@ try {
       )
       .toBeGreaterThan(0);
     verifyRawTiff(await readFile(output));
-    // Remove the test rotation so shutdown can close the disposable profile.
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     console.log('FrameLab desktop RAW export via menu command passed.');
   }
   expect(errors).toEqual([]);
   console.log('FrameLab desktop photo workflow passed.');
 } finally {
-  await electronApp?.close();
+  await stopDesktopSmoke(electronApp);
   await rm(profileRoot, { recursive: true, force: true });
 }

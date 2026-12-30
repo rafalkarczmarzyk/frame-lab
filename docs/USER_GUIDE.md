@@ -1,193 +1,123 @@
-# Inspecting a photo roll
+# Develop a roll
 
-[Open the FrameLab web app](https://framelabapp.netlify.app/) to follow this guide in your browser.
+When no roll is open, choose **Create roll** or **Open roll…**. Drop scans
+anywhere on the start screen or use **Choose files…** to start a new roll
+with those scans. **Settings** and **User guide** are below **Recent rolls**.
+**Continue editing** highlights the last roll you
+opened, with a grid of all available frame thumbnails. If the history only
+records recent activity, the card shows the most recent roll with the label
+**Last opened or saved**. **Recent rolls** lists
+saved roll projects by recent activity, including the highlighted roll. Each
+card uses a grid of available 3:2 thumbnails. Both sections show the scan
+count when the project metadata is available. Use
+**Open roll** on a card or remove the entry from the history. Use
+**Recent rolls → … → Clear Recent** to clear the history. You can also find
+rolls in **File → Open Recent** and manage the history in **Settings**.
+FrameLab removes entries when it detects their files are missing. If the
+browser can no longer access a file, choose **Locate file…** to select it again.
 
-1. Choose **Add photos** and select RAW, JPEG, or PNG scans. You can also drop files
-   on the viewport.
-2. Click a thumbnail in the film roll to change frames. Add more files at any
-   time after the current import finishes.
-3. Zoom with the toolbar or Navigator. Pan the photo using the Navigator
-   overview, the middle mouse button, or Space and drag. Choose **Fit** to
-   center the whole frame. Each frame keeps its own view while the session is open.
-4. Hover over a thumbnail or focus it with the keyboard to reveal its close
-   button in the upper-right corner. Use **Photo actions** to close the
-   selected frame or dispose of the roll.
+1. Choose **Create roll** and select a **Film profile**. Use **Add scans** or drop RAW, JPEG or PNG scans into the workspace. A roll can contain a single scan.
+2. In **Calibration**, choose **Default** for a matching setup or **Custom** to sample
+   a separate scan of unexposed film. Drop it into the reference area or choose **Open reference scan**.
+   Pick a clean patch away from markings and perforations, then choose **Apply to roll**.
+   The sampled calibration is stored in the roll when you save it. FrameLab
+   keeps a local copy of the reference scan. In **Calibration**, click the thumbnail
+   to resample it or choose **Remove calibration** to delete the local copy.
+   The original file stays in its original location.
+3. Review the positives and their filenames in the setup grid. Choose **Open roll** to return to the
+   main photo workspace with the roll loaded. Use the film strip, photo canvas,
+   orientation, crop and export tools as usual. The roll profile supplies shared inversion. You can adjust color,
+   tone, levels and vignette on individual frames before exporting.
+4. Choose an export format in the main workspace. Export a
+   positive or create a ZIP of frames. When
+   frames are unavailable, FrameLab lists them and asks before saving a
+   partial roll. Choose **TIFF · 16-bit** for further editing in Lightroom.
 
-**View → Show Film Roll** toggles the strip below the photo.
-FrameLab remembers the choice and keeps the selected photo and its edits open.
+If scans are already open, **Create roll** starts with those scans and their
+geometry. You can drop more scans directly into the roll setup in the main window.
 
-**File → Open Recent** lists up to ten successfully opened photos.
-Use **Clear Recent** to clear the list. In the browser, the list lasts
-until you reload or close the tab, and **File → Close** closes the current roll
-with the usual confirmation.
+## Film base calibration
 
-A thumbnail dims while its updated image is being prepared. The spinner
-disappears when the new image is ready.
+Use the same film stock, camera, lens, aperture, ISO and scan light. Exposure
+time may vary for camera RAW. FrameLab uses the reference and frame EXIF to
+normalize the scan before turning it into a positive. A missing EXIF value
+needed for compensation leaves the exposure unchanged and adds a notice to the
+frame. A detected setup mismatch requires a compatible calibration. A RAW
+calibration and a JPEG/PNG calibration are specific to their input paths.
 
-FrameLab decodes camera RAW files locally with LibRaw on desktop and in the
-browser. Supported cameras and RAW variants depend on the decoder build.
-The current file limits are 100 MB, 50 megapixels and 16,384 pixels per edge.
-RAW files with a readable embedded raster preview can display it immediately and load more detail when you zoom
-in. FrameLab keeps a copy of the RAW source for the open session.
+Kodak ColorPlus 200 includes a provisional reference measured on a Canon EOS RP
+with the RF 100 mm macro lens at ISO 100, f/8 and 1/100 s. Use it with the same
+scan light and setup. In **Roll settings → Calibration**, choose **Custom**
+for a different setup. Custom calibrations are stored with their rolls.
 
-In **Crop**, changing **Angle** rotates the photo beneath the frame and
-its rule-of-thirds grid. Select **Done** to keep the crop you see inside
-the frame. In **Analysis area**, the outline rotates over the stationary
-photo.
+FrameLab can estimate a shared starting level for a new roll with a supported
+profile. In **Roll settings → Starting brightness**, choose **Estimate starting brightness**
+to recalculate it from compatible scans. The progress bar shows how many
+available scans have been checked. Choose **Clear estimate** to reset the result.
+After opening the roll, use **Negative Conversion → Frame brightness** to
+adjust each frame. Negative EV darkens the positive.
 
-## Matching the camera RAW preview
+## Save and reopen
 
-For RAW files, open **RAW Decoder**. **Match Embedded Preview** jointly
-adjusts brightness, contrast and color using the camera’s embedded raster preview.
-For JPEG previews, the switch is labeled **Match Embedded JPEG**. The
-automatic fit keeps adjustments that improve the comparison. **Baseline
-Exposure** adds a manual offset to the RAW before the regular editing tools.
-The same settings apply to preview and export, before Negative Conversion
-and other edits. When developing a negative, FrameLab limits the color
-correction to protect the RAW channel values used for automatic levels.
-Turn off matching to keep only your manual Baseline Exposure.
-If a saved `.framelab` file has no matching setting, reopening it leaves matching off,
-while newly imported RAW frames start with matching enabled.
+Saved edit files and rolls embed 3:2 JPEG previews of the developed
+image. Roll projects include previews for as many frames as the roll file size
+limit allows. A portrait image fits
+inside the preview with side bars. Recent cards use
+these saved previews when available or generate them from accessible source scans.
+Files with embedded previews use format
+version 2 and require a FrameLab build with version 2 support. FrameLab
+continues to open version 1 files.
 
-When FrameLab can read the embedded raster, **Compare with Embedded Preview**
-shows that image on the left and the rendered RAW on the right, with the same
-crop, orientation, and zoom. For JPEG previews the switch reads **Compare with
-Embedded JPG**. The RAW side uses **Match
-Embedded JPEG** and **Baseline Exposure** settings and bypasses the other
-image adjustments, including Negative Conversion. **JPG** and **RAW** labels
-identify each side.
-Drag the split left or right to change how much of each image is visible.
-The handle appears when you hover over the split, drag it, or focus it with
-the keyboard. Use the arrow keys to move it. The **Preview Only** banner names the active comparison. Use **Close comparison** to return to the edited preview.
-Comparison does not affect exports.
+After **Open roll**, use **Save roll** or the regular save shortcut to save the
+whole roll. FrameLab records each frame’s current geometry and export metadata
+and manual corrections in the roll file alongside its profile and calibration.
+Use **Add scans → Roll settings** or click the cassette to open
+the full-window roll setup. It reuses the editor’s thumbnails and keeps them visible while new development
+settings render in the background. Click
+the cassette under **Roll color** to choose one of 15 label colors. The roll saves the chosen color.
+Roll and film development settings are in collapsible sidebar sections. Drop scans into the scrollable frame grid or use the **Add scans** tile at the end of the grid.
+The cancel and apply controls stay at the bottom of the sidebar. **Apply roll settings** returns to the editor with the updated roll.
+Use the main photo workspace for individual frame adjustments. Opening a saved roll
+lists all its frames immediately. FrameLab opens the selected scan first
+and prepares missing thumbnails in the background. Saving includes ready
+JPEG previews that fit within the roll file size limit.
+After the first desktop save, the save shortcut updates the same project file.
+Change **Roll name** and save to rename that file and update the recent entry.
+If the new filename already exists, choose another roll name. On the web,
+saving a renamed project downloads it under the new name and updates its
+recent entry.
 
-## Sample locations
+While a roll is open, **Add scans** and dropping scans onto the workspace add
+frames to that roll with its current film profile and calibration. **Remove
+from roll** on a film-strip thumbnail asks for confirmation before removing
+the frame and its edits from the roll. The original scan stays on disk.
+Use **Undo** to restore a removed frame with its edits and position. Undo and
+redo follow the order of frame edits, scan imports and roll settings changes.
+History lasts while the roll is open. **Apply roll settings** updates the open
+roll. Choose **Save roll** to write the changes to disk. You can
+add scans again after removing the last frame. Use **Close roll** beside the save icon in the toolbar, or **Close roll…** in the **Add scans** menu, to return to the start screen. If the roll has unsaved changes, FrameLab asks whether to save or discard them before closing.
+The same command is available in **File → Close roll**. **File → Roll settings** opens the roll settings.
 
-FrameLab saves the location of each picked sample and the boundaries of a custom
-analysis area. It resamples those locations when the input to the module changes,
-including after changes in **RAW Decoder**. If a location becomes unusable,
-FrameLab keeps it and shows the automatic or neutral fallback. Changing a
-sample-controlled ratio, temperature, or tint manually replaces the associated
-sample with manual controls.
+Use **Copy settings** in the sidebar or the frame actions on the film strip
+to select corrections from a frame. Use **Paste settings** on another frame.
+You can copy Temperature, Tint, Saturation, tone, frame brightness, levels
+and vignette. For sampled color, Copy settings transfers the calculated
+Temperature and Tint values. The sample location stays with its original frame.
+Select **Frame bounds** in the vignette group to copy its outline as well.
+Pasting changes only the selected corrections and can be undone in one step.
 
-While a sample picker is active and the preview zoom is below 200%, a loupe
-magnifies the area under the pointer. The center marker shows where the next
-click will sample. The loupe also shows the exposed scan edge when you pick
-the film base.
+Saving a roll writes a `.framelab-roll.json` file with the ordered frames,
+geometry and a copy of the active film profile and calibration. Keep the original scans. Select **Add scans → Open roll** to reopen a
+roll. On desktop, the roll dialogs start in `Rolls` beside the FrameLab
+configuration, normally `~/FrameLab/Rolls`. Rolls saved in this folder can
+reopen the selected originals from their saved locations. Portable rolls
+can reopen originals beside or below the roll file’s folder. On the web, saving
+downloads the roll file. For moved or missing scans, use **Locate folder**
+or **Locate files**. If multiple files match, use **Locate scan** on the
+individual frame.
 
-Applying a color preset can replace a saved color sample or a pair of neutral
-spots. FrameLab asks for confirmation before replacing either sample. Use Undo
-to restore the sample after applying the preset.
-
-Older edit files with sample coordinates reopen using those locations. A legacy
-film-base value without coordinates falls back to **Auto**.
-
-## Bypassing a processing module
-
-After **Negative Conversion**, use **Orientation** to rotate or flip the scan
-and **Crop** to trim its edges before adjusting color and tone.
-**Copy settings** lists these groups in the same order.
-
-New photos start with all modules off. The first edit or applied sample turns
-on its module. Crop turns on when you apply a changed crop. Opening a picker
-without applying a sample leaves the switch as it was.
-
-Turning off a module after use preserves its settings. You can continue
-editing the correction while it is off and use the header switch to restore
-its effect. Switch states apply to preview and export and are saved with the
-frame edits.
-
-New photos open with **Negative Conversion** off. Enable it for a negative
-and choose **Color Negative** under **Conversion Type**. Turning the module
-off keeps the selected conversion and its values. Other enabled modules
-continue working on the source image. **Input Levels** off uses automatic black and white
-points and neutral gamma. **Metadata** controls optional metadata in
-exported files.
-
-**Copy settings** includes orientation, crop, RAW Decoder, Negative Conversion,
-Input Levels, Vignette Correction, Color, Tone, Color by tone, and reusable
-export metadata. Settings in disabled modules start unchecked and can be
-selected explicitly. Pasting enables each module that receives settings.
-RAW Decoder settings apply only to RAW targets. Sample locations, settings
-controlled by samples, the analysis area, and capture time stay with their
-original photo.
-
-## Correcting vignetting
-
-Open **Vignette Correction** on an inverted photo and select **Set Frame
-Bounds**. Fit the outline to the exposed part of the full scan. Drag inside
-the outline to move it, drag a handle to resize it, or drag just outside an
-edge to rotate it. If part of the frame is missing, extend the outline beyond
-the scan to estimate the original frame center. Select **Apply**.
-
-Use **Amount** to darken the edges down to −4 EV or brighten them up to +4 EV.
-The midpoint is **0 EV**, which leaves brightness unchanged. **Start Radius**
-sets where the correction begins and **Full Strength Radius** sets where
-it reaches the selected amount. Radii are percentages of the distance from
-the frame center to a corner. The defaults are 50% and 100%.
-
-Turn on **Show Guides** to see the center and the two colored rings. Drag the
-turquoise **Start Radius** or the yellow **Full Strength Radius** ring on the
-photo. The hollow handle on the diagonal slider adjusts **Amount**. The strip
-at the bottom shows both radii and the amount. Select **Hide guides** above
-the photo to turn the guides off.
-
-The correction follows the original frame through crop, rotation and flips,
-including in exported images. Saving photo edits preserves the bounds and all
-three slider values. Older FrameLab versions may reject files with vignette
-settings. Readers that only support brightening reject negative amounts.
-
-## Choosing an appearance
-
-Open **Settings → Appearance → Theme** and choose **Emulsion**, **Dark** or
-**Light**. Select **Save** to apply the choice. A selection in the
-**Appearance** menu applies immediately. FrameLab remembers the choice for
-the current profile and uses Emulsion when there is no saved preference.
-
-## Checking for a new version
-
-On the web, choose **FrameLab → Check for Updates…** to check the published
-build. Save your work and reload the tab to load an available update.
-
-The desktop app checks GitHub Releases when it opens. If a newer version is
-available, **Open release** takes you to the downloads. You can turn the check
-off in **Settings → On startup → Check for updates at startup**.
-Use **Check for Updates…** in the application menu to check at any time.
-
-## Saving photo edits
-
-Use the disk icon or **Cmd/Ctrl+S** to save the active photo's edits. Use
-**Cmd/Ctrl+Shift+S** to save all changed photos in the roll. Desktop also
-offers both actions in **File**. An asterisk (`*`) on a thumbnail marks unsaved
-changes. Closing a photo or the roll offers to keep editing, save, or
-discard changes.
-
-On desktop, **Settings → Editing → Edit storage** chooses the FrameLab
-folder or a companion file next to the photo, such as
-`scan.CR3.framelab`. FrameLab looks in the preferred location first and
-tries the other when there is no file there. **Open FrameLab folder**
-opens the global edit files in the system file manager. In the browser,
-saved edits are local to the current profile. Use **Download edits…** and
-**Import edits…** in the photo edit actions menu to transfer a
-`.framelab` file with its source photo.
-
-Use **Clear all edits…** in the photo edit actions menu or desktop
-**Edit** to reset the active photo and remove its saved edits. The
-confirmation lists the saved locations. Undo can restore the edits
-in the session, and **Save edits** saves them again.
-
-## Exporting images
-
-Choose the format under **Export settings** in the sidebar. For JPG, you
-can also set the JPEG quality there. Click the main **Export** button to
-save the current positive, or choose **Export all** from the adjacent
-menu to save the roll as a ZIP with one image per frame.
-
-Export renders from the full-resolution source on demand and applies each
-frame's crop, corrections and orientation. For RAW files, the exported
-dimensions before cropping follow the RAW decoder's output and can differ
-from the nominal dimensions reported by file managers. Source metadata
-is not copied and the original files remain unchanged.
-
-PNG preserves transparency. JPEG and TIFF fill transparent areas of the scan
-with white. Any crop area outside the scan is black.
+To bring over an old `.framelab` sidecar, select the matching frame in the main editor and choose **File →**
+**Import old geometry and metadata**. FrameLab checks that the sidecar belongs
+to that original and imports the crop, orientation and export metadata. Color
+and tone use the active roll profile. The sidecar stays available for use in a
+compatible older FrameLab version.
